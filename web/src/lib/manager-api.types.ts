@@ -1305,3 +1305,31 @@ export type DiagnosticsMessageParams = DiagnosticsCommonParams & (
   | { clientMsgNo?: never; channelKey: string; messageSeq: number }
 )
 export type DiagnosticsEventsParams = DiagnosticsCommonParams & { stage?: string; result?: string }
+
+export type ManagerServiceHealthCheckResponse = {
+  generated_at: string
+  local_node: {
+    node_id: number
+    name: string
+  }
+  cluster: {
+    controller_leader_id: number
+    total_nodes: number
+    alive_nodes: number
+    suspect_nodes: number
+    dead_nodes: number
+  }
+  services: ManagerServiceHealthCheckService[]
+}
+
+export type ManagerServiceHealthCheckService = {
+  name: string
+  type: string
+  listen_addr: string
+  network: string
+  protocol: string
+  status: string
+  description: string
+  pid: number
+  uptime_seconds: number
+}

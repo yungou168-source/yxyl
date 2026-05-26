@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import { Navigate } from "react-router-dom"
 
+import { AppShell } from "@/app/layout/app-shell"
 import { useAuthStore } from "@/auth/auth-store"
 
 type RouteGateProps = {
@@ -35,4 +36,8 @@ export function PublicOnlyRoute({ children }: RouteGateProps) {
   }
 
   return <>{children}</>
+}
+
+export function NoAuthLayoutRoute({ children }: RouteGateProps) {
+  return <AppShell>{children}</AppShell>
 }

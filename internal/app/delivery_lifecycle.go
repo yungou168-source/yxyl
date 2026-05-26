@@ -153,6 +153,10 @@ func (o deliveryRuntimeMetricsObserver) OnRouteExpired(event deliveryruntime.Rou
 	o.metrics.ObserveRouteExpired(deliveryChannelTypeLabel(event.ChannelType))
 }
 
+func (o deliveryRuntimeMetricsObserver) OnRouteDelivered(deliveryruntime.RouteDeliveredEvent) {
+	// Metrics observer does not record delivered events.
+}
+
 func (o deliveryRuntimeMetricsObserver) OnMaintenanceSnapshot(snapshot deliveryruntime.MaintenanceSnapshot) {
 	if o.metrics == nil {
 		return

@@ -1,7 +1,7 @@
 import { Navigate, createBrowserRouter, type RouteObject } from "react-router-dom"
 
 import { AppShell } from "@/app/layout/app-shell"
-import { ProtectedRoute, PublicOnlyRoute } from "@/auth/protected-route"
+import { NoAuthLayoutRoute, ProtectedRoute, PublicOnlyRoute } from "@/auth/protected-route"
 import { ChannelClusterPage } from "@/pages/channel-cluster/page"
 import { ChannelClusterListPage } from "@/pages/channel-cluster/list/page"
 import { ChannelClusterUnhealthyPage } from "@/pages/channel-cluster/unhealthy/page"
@@ -18,6 +18,7 @@ import { NodesPage } from "@/pages/nodes/page"
 import { OnboardingPage } from "@/pages/onboarding/page"
 import { PermissionsPage } from "@/pages/settings/permissions/page"
 import { SlotLogsPage } from "@/pages/slot-logs/page"
+import { ServiceHealthCheckPage } from "@/pages/service-health-check/page"
 import { SlotsPage } from "@/pages/slots/page"
 import { SystemUsersPage } from "@/pages/system-users/page"
 import { TopologyPage } from "@/pages/topology/page"
@@ -31,6 +32,14 @@ export const routes: RouteObject[] = [
       <PublicOnlyRoute>
         <LoginPage />
       </PublicOnlyRoute>
+    ),
+  },
+  {
+    path: "/service-health-check",
+    element: (
+      <NoAuthLayoutRoute>
+        <ServiceHealthCheckPage />
+      </NoAuthLayoutRoute>
     ),
   },
   {

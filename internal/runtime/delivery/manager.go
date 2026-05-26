@@ -141,6 +141,13 @@ func (m *Manager) notifyRouteExpired(events []RouteExpiredEvent) {
 	}
 }
 
+func (m *Manager) notifyRouteDelivered(event RouteDeliveredEvent) {
+	if m == nil || m.observer == nil {
+		return
+	}
+	m.observer.OnRouteDelivered(event)
+}
+
 func (m *Manager) shardFor(key ChannelKey) *shard {
 	if len(m.shards) == 1 {
 		return m.shards[0]

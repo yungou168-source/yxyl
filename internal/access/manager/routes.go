@@ -17,6 +17,9 @@ func (s *Server) registerRoutes() {
 	if s.auth.enabled() {
 		s.engine.POST("/manager/login", s.handleLogin)
 	}
+	// service-health-check 是公开接口，不需要认证
+	s.engine.GET("/manager/service-health-check", s.handleServiceHealthCheck)
+
 	nodes := s.engine.Group("/manager")
 	if s.auth.enabled() {
 		nodes.Use(s.requirePermission("cluster.node", "r"))

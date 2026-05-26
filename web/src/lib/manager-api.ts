@@ -35,6 +35,7 @@ import type {
   ManagerOverviewResponse,
   ManagerPermission,
   ManagerPermissionsResponse,
+  ManagerServiceHealthCheckResponse,
   ManagerUserDetailResponse,
   ManagerUsersResponse,
   ManagerSlotDetailResponse,
@@ -347,6 +348,10 @@ export async function loginManager(credentials: ManagerLoginCredentials): Promis
 
 export function getOverview() {
   return jsonManagerFetch<ManagerOverviewResponse>("/manager/overview")
+}
+
+export function getServiceHealthCheck() {
+  return jsonManagerFetch<ManagerServiceHealthCheckResponse>("/manager/service-health-check")
 }
 
 export function getPermissions() {

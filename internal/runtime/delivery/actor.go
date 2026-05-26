@@ -59,6 +59,13 @@ func (a *actor) handleRouteAck(ctx context.Context, event RouteAcked) error {
 	if msg == nil {
 		return nil
 	}
+	a.shard.manager.notifyRouteDelivered(RouteDeliveredEvent{
+		ChannelID:   a.key.ChannelID,
+		ChannelType: a.key.ChannelType,
+		MessageID:   event.MessageID,
+		MessageSeq:  msg.MessageSeq,
+		Route:      event.Route,
+	})
 	if err := a.finishRoute(ctx, msg, event.Route); err != nil {
 		return err
 	}

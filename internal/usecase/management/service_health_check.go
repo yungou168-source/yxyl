@@ -10,57 +10,57 @@ import (
 // ServiceHealthCheck is the manager-facing service health check response DTO.
 type ServiceHealthCheck struct {
 	// GeneratedAt is the UTC time when the health check was produced.
-	GeneratedAt time.Time
+	GeneratedAt time.Time `json:"generated_at"`
 	// LocalNode is the local node identity for this manager instance.
-	LocalNode ServiceHealthCheckNode
+	LocalNode ServiceHealthCheckNode `json:"local_node"`
 	// Cluster summarizes cluster-wide status.
-	Cluster ServiceHealthCheckCluster
+	Cluster ServiceHealthCheckCluster `json:"cluster"`
 	// Services lists the status of all relevant services on this node.
-	Services []ServiceHealthCheckService
+	Services []ServiceHealthCheckService `json:"services"`
 }
 
 // ServiceHealthCheckNode describes the local node identity for this manager.
 type ServiceHealthCheckNode struct {
 	// NodeID is the cluster node identifier.
-	NodeID uint64
+	NodeID uint64 `json:"node_id"`
 	// Name is the cluster node display name.
-	Name string
+	Name string `json:"name"`
 }
 
 // ServiceHealthCheckCluster summarizes cluster-wide health.
 type ServiceHealthCheckCluster struct {
 	// ControllerLeaderID is the current controller leader node ID.
-	ControllerLeaderID uint64
+	ControllerLeaderID uint64 `json:"controller_leader_id"`
 	// TotalNodes is the total number of cluster nodes.
-	TotalNodes int
+	TotalNodes int `json:"total_nodes"`
 	// AliveNodes is the count of nodes in alive status.
-	AliveNodes int
+	AliveNodes int `json:"alive_nodes"`
 	// SuspectNodes is the count of nodes in suspect status.
-	SuspectNodes int
+	SuspectNodes int `json:"suspect_nodes"`
 	// DeadNodes is the count of nodes in dead status.
-	DeadNodes int
+	DeadNodes int `json:"dead_nodes"`
 }
 
 // ServiceHealthCheckService describes one service on this node.
 type ServiceHealthCheckService struct {
 	// Name is a short stable service identifier.
-	Name string
+	Name string `json:"name"`
 	// Type is the service category: manager, gateway, or cluster.
-	Type string
+	Type string `json:"type"`
 	// ListenAddr is the bound listen address for this service.
-	ListenAddr string
+	ListenAddr string `json:"listen_addr"`
 	// Network is the transport type: tcp, websocket, etc.
-	Network string
+	Network string `json:"network"`
 	// Protocol is the application protocol: wkproto, wsmux, http, etc.
-	Protocol string
+	Protocol string `json:"protocol"`
 	// Status is the derived health status: healthy, warning, unhealthy.
-	Status string
+	Status string `json:"status"`
 	// Description explains the current status.
-	Description string
+	Description string `json:"description"`
 	// PID is the process ID of the service (if available).
-	PID int
+	PID int `json:"pid"`
 	// UptimeSeconds is how long the service has been running.
-	UptimeSeconds int64
+	UptimeSeconds int64 `json:"uptime_seconds"`
 }
 
 // GetServiceHealthCheck returns the service health check for the local manager node.

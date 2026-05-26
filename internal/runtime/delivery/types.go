@@ -71,6 +71,15 @@ type RouteExpiredEvent struct {
 	Attempt     int
 }
 
+// RouteDeliveredEvent describes a realtime route successfully delivered to a receiver.
+type RouteDeliveredEvent struct {
+	ChannelID   string
+	ChannelType uint8
+	MessageID  uint64
+	MessageSeq uint64
+	Route      RouteKey
+}
+
 // MaintenanceSnapshot captures delivery runtime gauge values after maintenance passes.
 type MaintenanceSnapshot struct {
 	InflightRoutes int
@@ -80,6 +89,7 @@ type MaintenanceSnapshot struct {
 // Observer receives delivery runtime lifecycle and route expiry notifications.
 type Observer interface {
 	OnRouteExpired(RouteExpiredEvent)
+	OnRouteDelivered(RouteDeliveredEvent)
 	OnMaintenanceSnapshot(MaintenanceSnapshot)
 }
 
