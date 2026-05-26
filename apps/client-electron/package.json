@@ -1,0 +1,85 @@
+{
+  "name": "@tsdaodao/client-electron",
+  "version": "1.0.8",
+  "private": true,
+  "description": "颐享养老桌面客户端（独立打包，不依赖Web前端）",
+  "main": "out/main/index.js",
+  "homepage": "./",
+  "scripts": {
+    "dev": "concurrently -k -n=renderer,ele -c=green,blue \"yarn start:renderer\" \"wait-on http://localhost:3001 && yarn start:electron\"",
+    "start:renderer": "cross-env BROWSER=none PORT=3001 REACT_APP_VERSION=$npm_package_version react-app-rewired start",
+    "start:electron": "cross-env NODE_ENV=development electron .",
+    "build": "cross-env NODE_ENV=production REACT_APP_VERSION=$npm_package_version react-app-rewired build",
+    "build:win": "npm-run-all build electron:build:win",
+    "build:mac": "npm-run-all build electron:build:mac",
+    "build:linux": "npm-run-all build electron:build:linux",
+    "build:all": "npm-run-all build electron:build:all",
+    "build-ele:win": "npm-run-all build electron:build:win",
+    "build-ele:mac": "npm-run-all build electron:build:mac",
+    "build-ele:linux": "npm-run-all build electron:build:linux",
+    "build-ele:all": "npm-run-all build electron:build:all",
+    "compile:electron": "tsc -p tsconfig.json",
+    "electron:build:win": "tsc -p tsconfig.json && electron-builder -c electron-builder.js --win",
+    "electron:build:mac": "tsc -p tsconfig.json && electron-builder -c electron-builder.js --mac",
+    "electron:build:linux": "tsc -p tsconfig.json && electron-builder -c electron-builder.js --linux",
+    "electron:build:all": "tsc -p tsconfig.json && electron-builder -c electron-builder.js -mw",
+    "clean": "rimraf node_modules build out dist .turbo",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@tsdaodao/bankcard": "*",
+    "@tsdaodao/base": "*",
+    "@tsdaodao/bill": "*",
+    "@tsdaodao/contacts": "*",
+    "@tsdaodao/datasource": "*",
+    "@tsdaodao/login": "*",
+    "@tsdaodao/wallet": "*",
+    "copy-webpack-plugin": "^10",
+    "electron-log": "^5.1.2",
+    "electron-screenshots": "^0.5.26",
+    "electron-updater": "^6.1.8",
+    "howler": "^2.2.4",
+    "react": "^17.0.2",
+    "react-dom": "^17.0.2",
+    "react-lazyload": "^3.2.0",
+    "react-mentions": "^4.3.1",
+    "react-virtualized": "^9.22.5",
+    "react-virtuoso": "^4.5.0",
+    "tmp": "^0.2.2"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "^4.2.4",
+    "@testing-library/react": "^9.3.2",
+    "@testing-library/user-event": "^7.1.2",
+    "@types/howler": "^2.2.11",
+    "@types/node": "^20.10.5",
+    "@types/react": "^16.9.0",
+    "concurrently": "^8.2.2",
+    "cross-env": "^7.0.3",
+    "customize-cra": "^1.0.0",
+    "electron": "26.0.0",
+    "electron-builder": "^26.0.12",
+    "npm-run-all": "^4.1.5",
+    "react-app-rewired": "^2.1.8",
+    "react-scripts": "5.0.0",
+    "terser-webpack-plugin": "^5.3.9",
+    "typescript": "^5.3.3",
+    "wait-on": "^7.2.0",
+    "webpack-bundle-analyzer": "^4.5.0"
+  },
+  "eslintConfig": {
+    "extends": "react-app"
+  },
+  "browserslist": {
+    "production": [
+      ">0.2%",
+      "not dead",
+      "not op_mini all"
+    ],
+    "development": [
+      "last 1 chrome version",
+      "last 1 firefox version",
+      "last 1 safari version"
+    ]
+  }
+}

@@ -1,0 +1,3 @@
+provider: generic
+url: https://www.backback.org/v1/common/pcupdater/
+updaterCacheDirName: 'yixiang-web-updater'

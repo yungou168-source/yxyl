@@ -1,0 +1,1444 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>颐享养老 API 文档</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+            background: #0f0f23;
+            color: #e0e6f0;
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+        .header {
+            background: linear-gradient(135deg, #1a1a3e, #2d1b4e);
+            border-bottom: 1px solid rgba(255,255,255,0.08);
+            padding: 32px 40px;
+        }
+        .header h1 {
+            font-size: 24px;
+            font-weight: 700;
+            color: #fff;
+            margin-bottom: 8px;
+        }
+        .header .version {
+            font-size: 12px;
+            color: rgba(255,255,255,0.5);
+        }
+        .header .badge {
+            display: inline-block;
+            background: rgba(52,199,85,0.15);
+            color: #34c759;
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+            margin-left: 12px;
+            vertical-align: middle;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 32px 40px;
+            display: grid;
+            grid-template-columns: 260px 1fr;
+            gap: 32px;
+        }
+        .sidebar {
+            position: sticky;
+            top: 32px;
+            height: fit-content;
+        }
+        .sidebar h3 {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: rgba(255,255,255,0.3);
+            margin-bottom: 12px;
+        }
+        .sidebar ul {
+            list-style: none;
+        }
+        .sidebar li {
+            margin-bottom: 4px;
+        }
+        .sidebar a {
+            display: block;
+            padding: 8px 12px;
+            color: rgba(255,255,255,0.6);
+            text-decoration: none;
+            border-radius: 8px;
+            font-size: 13px;
+            transition: all 0.15s;
+        }
+        .sidebar a:hover, .sidebar a.active {
+            background: rgba(255,255,255,0.08);
+            color: #fff;
+        }
+        .sidebar a.section-title {
+            font-size: 12px;
+            font-weight: 600;
+            color: rgba(255,255,255,0.4);
+            margin-top: 16px;
+            cursor: default;
+        }
+        .sidebar a.section-title:hover { background: none; color: rgba(255,255,255,0.4); }
+        .content h2 {
+            font-size: 20px;
+            font-weight: 700;
+            color: #fff;
+            margin-bottom: 24px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid rgba(255,255,255,0.08);
+        }
+        .endpoint {
+            background: rgba(255,255,255,0.04);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 12px;
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+        .endpoint-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 16px 20px;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .endpoint-header:hover { background: rgba(255,255,255,0.04); }
+        .method {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 700;
+            font-family: monospace;
+            min-width: 52px;
+            text-align: center;
+        }
+        .method.GET { background: rgba(52,199,85,0.15); color: #34c759; }
+        .method.POST { background: rgba(0,122,255,0.15); color: #007aff; }
+        .method.PUT { background: rgba(255,149,0,0.15); color: #ff9500; }
+        .method.DELETE { background: rgba(255,69,58,0.15); color: #ff453a; }
+        .endpoint-path {
+            font-family: monospace;
+            font-size: 14px;
+            color: #e0e6f0;
+        }
+        .endpoint-title {
+            font-size: 13px;
+            color: rgba(255,255,255,0.6);
+            margin-left: auto;
+        }
+        .endpoint-body {
+            display: none;
+            padding: 0 20px 20px;
+            border-top: 1px solid rgba(255,255,255,0.05);
+        }
+        .endpoint-body.open { display: block; }
+        .endpoint-desc {
+            padding: 16px 0;
+            font-size: 13px;
+            color: rgba(255,255,255,0.65);
+            line-height: 1.8;
+        }
+        .endpoint-desc code {
+            background: rgba(255,255,255,0.08);
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        .param-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 12px;
+        }
+        .param-table th {
+            text-align: left;
+            padding: 8px 12px;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: rgba(255,255,255,0.35);
+            border-bottom: 1px solid rgba(255,255,255,0.08);
+        }
+        .param-table td {
+            padding: 10px 12px;
+            font-size: 13px;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+        .param-name {
+            font-family: monospace;
+            color: #fff;
+        }
+        .param-loc {
+            color: rgba(255,255,255,0.4);
+            font-size: 11px;
+        }
+        .param-type {
+            font-family: monospace;
+            color: #7a6ff0;
+            font-size: 12px;
+        }
+        .param-required {
+            display: inline-block;
+            padding: 1px 6px;
+            border-radius: 4px;
+            font-size: 10px;
+            background: rgba(255,69,58,0.15);
+            color: #ff453a;
+        }
+        .param-default {
+            font-family: monospace;
+            color: rgba(255,255,255,0.4);
+            font-size: 12px;
+        }
+        .response-example {
+            margin-top: 16px;
+            background: #0a0a1a;
+            border: 1px solid rgba(255,255,255,0.06);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        .response-example-header {
+            padding: 8px 14px;
+            background: rgba(255,255,255,0.04);
+            font-size: 11px;
+            color: rgba(255,255,255,0.4);
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+        }
+        .response-example pre {
+            padding: 14px;
+            font-family: "Fira Code", "Cascadia Code", Consolas, monospace;
+            font-size: 12px;
+            line-height: 1.6;
+            overflow-x: auto;
+            color: #a8d8ea;
+            white-space: pre;
+        }
+        .tag-section {
+            margin-bottom: 40px;
+        }
+        .tag-section h3 {
+            font-size: 14px;
+            font-weight: 600;
+            color: rgba(255,255,255,0.8);
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .tag-section h3::before {
+            content: '';
+            display: inline-block;
+            width: 3px;
+            height: 16px;
+            border-radius: 2px;
+            background: linear-gradient(180deg, #ffd700, #ff8c00);
+        }
+        .model-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 12px;
+        }
+        .model-table th {
+            text-align: left;
+            padding: 8px 12px;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: rgba(255,255,255,0.35);
+            border-bottom: 1px solid rgba(255,255,255,0.08);
+        }
+        .model-table td {
+            padding: 10px 12px;
+            font-size: 13px;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            vertical-align: top;
+        }
+        .model-table .prop-name { font-family: monospace; color: #7a6ff0; }
+        .model-table .prop-type { font-family: monospace; color: #34c759; font-size: 12px; }
+        .model-table .prop-desc { color: rgba(255,255,255,0.5); font-size: 12px; }
+        .collapse-icon {
+            margin-left: auto;
+            color: rgba(255,255,255,0.3);
+            transition: transform 0.2s;
+        }
+        .collapse-icon.expanded { transform: rotate(90deg); }
+        .notice {
+            background: rgba(255,215,0,0.08);
+            border: 1px solid rgba(255,215,0,0.2);
+            border-radius: 8px;
+            padding: 12px 16px;
+            font-size: 12px;
+            color: rgba(255,215,0,0.8);
+            margin-bottom: 24px;
+        }
+
+        /* Live Demo Styles */
+        .demo-section {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 12px;
+            margin-bottom: 24px;
+            overflow: hidden;
+        }
+        .demo-header {
+            padding: 14px 20px;
+            background: rgba(255,255,255,0.03);
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .demo-header h4 {
+            font-size: 13px;
+            font-weight: 600;
+            color: #fff;
+        }
+        .live-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #34c759;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(1.3); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+        .demo-controls {
+            padding: 16px 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .demo-controls .url-input {
+            flex: 1;
+            min-width: 200px;
+            background: #0a0a1a;
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 8px;
+            padding: 8px 12px;
+            font-family: monospace;
+            font-size: 13px;
+            color: #a8d8ea;
+            outline: none;
+        }
+        .demo-controls .url-input:focus {
+            border-color: rgba(52,199,85,0.4);
+        }
+        .btn {
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+            transition: all 0.15s;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #34c759, #28a745);
+            color: #fff;
+        }
+        .btn-primary:hover {
+            opacity: 0.9;
+            transform: translateY(-1px);
+        }
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .btn-secondary {
+            background: rgba(255,255,255,0.08);
+            color: rgba(255,255,255,0.7);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .btn-secondary:hover {
+            background: rgba(255,255,255,0.12);
+        }
+        .demo-meta {
+            padding: 8px 20px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            font-size: 12px;
+            color: rgba(255,255,255,0.4);
+            border-top: 1px solid rgba(255,255,255,0.04);
+        }
+        .demo-meta .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .demo-meta .meta-item .label {
+            color: rgba(255,255,255,0.3);
+        }
+        .demo-meta .meta-item .value {
+            font-family: monospace;
+            color: rgba(255,255,255,0.7);
+        }
+        .demo-meta .meta-item .value.green { color: #34c759; }
+        .demo-meta .meta-item .value.red { color: #ff453a; }
+        .demo-meta .meta-item .value.yellow { color: #ffd700; }
+        .demo-meta .meta-item .value.blue { color: #007aff; }
+        .demo-response {
+            max-height: 400px;
+            overflow-y: auto;
+            background: #0a0a1a;
+        }
+        .demo-response::-webkit-scrollbar {
+            width: 6px;
+        }
+        .demo-response::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .demo-response::-webkit-scrollbar-thumb {
+            background: rgba(255,255,255,0.1);
+            border-radius: 3px;
+        }
+        .demo-response pre {
+            padding: 16px;
+            font-family: "Fira Code", "Cascadia Code", Consolas, monospace;
+            font-size: 12px;
+            line-height: 1.7;
+            color: #a8d8ea;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+        .demo-table-wrap {
+            max-height: 300px;
+            overflow-y: auto;
+            background: #0a0a1a;
+            border-radius: 0 0 8px 8px;
+        }
+        .demo-table-wrap::-webkit-scrollbar { width: 6px; }
+        .demo-table-wrap::-webkit-scrollbar-track { background: transparent; }
+        .demo-table-wrap::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+        .demo-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .demo-table th {
+            position: sticky;
+            top: 0;
+            background: #0a0a1a;
+            text-align: left;
+            padding: 8px 12px;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: rgba(255,255,255,0.35);
+            border-bottom: 1px solid rgba(255,255,255,0.08);
+            z-index: 1;
+        }
+        .demo-table td {
+            padding: 8px 12px;
+            font-size: 12px;
+            border-bottom: 1px solid rgba(255,255,255,0.04);
+            color: rgba(255,255,255,0.7);
+        }
+        .demo-table tr:hover td {
+            background: rgba(255,255,255,0.03);
+        }
+        .demo-table .amount-cell {
+            color: #ffd700;
+            font-weight: 600;
+        }
+        .demo-table .gender-cell {
+            text-align: center;
+        }
+        .demo-table .gender-m {
+            color: #007aff;
+        }
+        .demo-table .gender-f {
+            color: #ff69b4;
+        }
+        .progress-bar-wrap {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+        }
+        .progress-bar {
+            flex: 1;
+            height: 6px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+        .progress-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #ffd700, #ff8c00);
+            border-radius: 3px;
+            transition: width 0.5s ease;
+        }
+        .progress-label {
+            font-family: monospace;
+            color: rgba(255,255,255,0.6);
+            min-width: 40px;
+            text-align: right;
+        }
+        .pool-status {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .pool-stat {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 8px;
+            padding: 10px 14px;
+            min-width: 120px;
+        }
+        .pool-stat .stat-label {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: rgba(255,255,255,0.35);
+            margin-bottom: 4px;
+        }
+        .pool-stat .stat-value {
+            font-size: 20px;
+            font-weight: 700;
+            color: #ffd700;
+            font-family: monospace;
+        }
+        .pool-stat .stat-desc {
+            font-size: 11px;
+            color: rgba(255,255,255,0.35);
+            margin-top: 2px;
+        }
+        .spinner {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            border: 2px solid rgba(255,255,255,0.2);
+            border-top-color: #34c759;
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .error-msg {
+            color: #ff453a;
+            padding: 16px;
+            font-size: 13px;
+        }
+        .auto-refresh-toggle {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            color: rgba(255,255,255,0.5);
+            cursor: pointer;
+        }
+        .auto-refresh-toggle input { display: none; }
+        .toggle-track {
+            width: 32px;
+            height: 18px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 9px;
+            position: relative;
+            transition: background 0.2s;
+        }
+        .auto-refresh-toggle input:checked + .toggle-track {
+            background: rgba(52,199,85,0.4);
+        }
+        .toggle-track::after {
+            content: '';
+            position: absolute;
+            width: 14px;
+            height: 14px;
+            background: #fff;
+            border-radius: 50%;
+            top: 2px;
+            left: 2px;
+            transition: transform 0.2s;
+        }
+        .auto-refresh-toggle input:checked + .toggle-track::after {
+            transform: translateX(14px);
+        }
+        .tab-bar {
+            display: flex;
+            border-bottom: 1px solid rgba(255,255,255,0.08);
+            margin-bottom: 0;
+        }
+        .tab-btn {
+            padding: 8px 16px;
+            font-size: 12px;
+            color: rgba(255,255,255,0.4);
+            cursor: pointer;
+            border: none;
+            background: none;
+            border-bottom: 2px solid transparent;
+            transition: all 0.15s;
+        }
+        .tab-btn:hover { color: rgba(255,255,255,0.7); }
+        .tab-btn.active {
+            color: #fff;
+            border-bottom-color: #ffd700;
+        }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>颐享养老 API 文档</h1>
+        <div class="version">v1.0.0 &nbsp;|&nbsp; Base URL: https://www.backback.org/v1 &nbsp;<span class="badge">Interactive</span></div>
+    </div>
+
+    <div class="container">
+        <div class="sidebar">
+            <h3>分类</h3>
+            <ul>
+                <li><a href="#withdrawal-sim" class="active">养老金每日提现模拟</a></li>
+                <li><a href="#common">通用接口</a></li>
+                <li><a href="#user">用户</a></li>
+                <li><a href="#message">消息</a></li>
+                <li><a href="#workplace">工作台</a></li>
+                <li><a href="#wallet">钱包/银行卡</a></li>
+            </ul>
+        </div>
+
+        <div class="content">
+
+            <!-- ==================== 养老金每日提现模拟 ==================== -->
+            <div class="tag-section" id="withdrawal-sim">
+                <h3>养老金每日提现模拟</h3>
+
+                <!-- ==================== 交互式在线测试 ==================== -->
+                <div class="demo-section" id="live-demo">
+                    <div class="demo-header">
+                        <div class="live-dot"></div>
+                        <h4>交互式在线测试</h4>
+                    </div>
+
+                    <!-- Pool Overview -->
+                    <div style="padding: 16px 20px 0">
+                        <div class="pool-status" id="poolStatus">
+                            <div class="pool-stat">
+                                <div class="stat-label">总记录数</div>
+                                <div class="stat-value" id="statTotal">--</div>
+                                <div class="stat-desc">30天 x 200条/天</div>
+                            </div>
+                            <div class="pool-stat">
+                                <div class="stat-label">模拟天数</div>
+                                <div class="stat-value">30</div>
+                                <div class="stat-desc">覆盖未来30天</div>
+                            </div>
+                            <div class="pool-stat">
+                                <div class="stat-label">每日起始</div>
+                                <div class="stat-value" id="statStart">--</div>
+                                <div class="stat-desc">数据模拟开始日</div>
+                            </div>
+                            <div class="pool-stat">
+                                <div class="stat-label">模拟结束</div>
+                                <div class="stat-value" id="statEnd">--</div>
+                                <div class="stat-desc">数据模拟结束日</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Controls -->
+                    <div class="demo-controls">
+                        <input class="url-input" id="demoUrl" type="text"
+                            value="/v1/withdrawal/simulation/daily"
+                            placeholder="输入API路径，例如 /v1/withdrawal/simulation/daily">
+                        <button class="btn btn-primary" id="btnCall" onclick="callApi()">
+                            发送请求
+                        </button>
+                        <button class="btn btn-secondary" onclick="callDailyApi()">
+                            测试 daily
+                        </button>
+                        <button class="btn btn-secondary" onclick="callPoolApi()">
+                            测试 pool
+                        </button>
+                        <label class="auto-refresh-toggle">
+                            <input type="checkbox" id="autoRefresh" onchange="toggleAutoRefresh()">
+                            <span class="toggle-track"></span>
+                            <span>自动刷新</span>
+                        </label>
+                    </div>
+
+                    <!-- Tab bar -->
+                    <div class="tab-bar">
+                        <button class="tab-btn active" onclick="showTab('table', this)" data-target="table-tab">表格视图</button>
+                        <button class="tab-btn" onclick="showTab('raw', this)" data-target="raw-tab">原始JSON</button>
+                        <button class="tab-btn" onclick="showTab('meta', this)" data-target="meta-tab">元信息</button>
+                    </div>
+
+                    <!-- Table view tab -->
+                    <div id="table-tab" class="tab-content active">
+                        <div class="demo-meta">
+                            <div class="meta-item">
+                                <span class="label">服务器时间：</span>
+                                <span class="value" id="metaServerTime">--</span>
+                            </div>
+                            <div class="meta-item">
+                                <span class="label">今日数据：</span>
+                                <span class="value blue" id="metaTodayCount">--</span>
+                            </div>
+                            <div class="meta-item">
+                                <span class="label">昨日数据：</span>
+                                <span class="value yellow" id="metaYesterdayCount">--</span>
+                            </div>
+                            <div class="meta-item">
+                                <span class="label">过渡进度：</span>
+                                <div class="progress-bar-wrap" style="display:flex;align-items:center;gap:6px;">
+                                    <div class="progress-bar" style="width:80px;height:6px;background:rgba(255,255,255,0.1);border-radius:3px;overflow:hidden;">
+                                        <div class="progress-bar-fill" id="metaProgressBar" style="height:100%;width:0;background:linear-gradient(90deg,#ffd700,#ff8c00);border-radius:3px;transition:width 0.5s;"></div>
+                                    </div>
+                                    <span class="value" id="metaProgress">--</span>
+                                </div>
+                            </div>
+                            <div class="meta-item" style="margin-left:auto">
+                                <span class="label">响应记录：</span>
+                                <span class="value green" id="metaRecordCount">--</span>
+                            </div>
+                        </div>
+                        <div class="demo-table-wrap" id="tableWrap">
+                            <table class="demo-table">
+                                <thead>
+                                    <tr>
+                                        <th>序号</th>
+                                        <th>日期时间</th>
+                                        <th>姓名</th>
+                                        <th>性别</th>
+                                        <th>卡号后4位</th>
+                                        <th>到账金额</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tableBody">
+                                    <tr><td colspan="6" style="text-align:center;color:rgba(255,255,255,0.3);padding:40px;font-size:13px;">点击「发送请求」获取实时数据</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Raw JSON tab -->
+                    <div id="raw-tab" class="tab-content">
+                        <div class="demo-response" id="rawResponse">
+                            <pre id="rawPre">点击「发送请求」获取原始响应</pre>
+                        </div>
+                    </div>
+
+                    <!-- Meta tab -->
+                    <div id="meta-tab" class="tab-content">
+                        <div class="demo-response" id="metaResponse">
+                            <pre id="metaPre">点击「发送请求」获取详细信息</pre>
+                        </div>
+                    </div>
+
+                    <!-- Response meta -->
+                    <div class="demo-meta" id="responseMeta" style="display:none">
+                        <div class="meta-item">
+                            <span class="label">状态码：</span>
+                            <span class="value green" id="resStatusCode">--</span>
+                        </div>
+                        <div class="meta-item">
+                            <span class="label">耗时：</span>
+                            <span class="value" id="resDuration">--</span>
+                        </div>
+                        <div class="meta-item">
+                            <span class="label">时间：</span>
+                            <span class="value" id="resTime">--</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="notice">
+                    数据说明：本模块提供养老金每日提现的模拟数据。<br>
+                    数据库预存 6000 条记录，覆盖未来 30 天，每天 200 条独立的模拟数据。<br>
+                    北京时间每天凌晨 00:00 触发数据过渡：00:00-01:00 逐渐从昨日数据切换到今日数据，01:00 后完全显示今日数据。<br>
+                    所有记录包含不同的姓名/性别/银行/金额，确保每天的数据独一无二。
+                </div>
+
+                <!-- /withdrawal/simulation/daily -->
+                <div class="endpoint">
+                    <div class="endpoint-header" onclick="toggleEndpoint(this)">
+                        <span class="method GET">GET</span>
+                        <span class="endpoint-path">/v1/withdrawal/simulation/daily</span>
+                        <span class="endpoint-title">获取今日模拟提现数据</span>
+                        <span class="collapse-icon">▶</span>
+                    </div>
+                    <div class="endpoint-body">
+                        <div class="endpoint-desc">
+                            获取今日模拟提现数据（带北京 00:00 数据过渡逻辑）。<br><br>
+                            <strong>过渡逻辑说明：</strong><br>
+                            - <strong>00:00 之前</strong>：返回 60% 昨日数据 + 40% 今日数据的混合<br>
+                            - <strong>00:00-01:00</strong>：逐渐从昨日数据切换到今日数据（线性过渡，每分钟约 1.67%）<br>
+                            - <strong>01:00 之后</strong>：100% 今日数据<br><br>
+                            返回固定 200 条记录（通过 <code>today_count</code> 和 <code>yesterday_count</code> 可观察过渡状态）。<br>
+                            此接口无需登录鉴权，前端可直接调用。
+                        </div>
+
+                        <table class="param-table">
+                            <thead>
+                                <tr>
+                                    <th>参数名</th>
+                                    <th>位置</th>
+                                    <th>类型</th>
+                                    <th>必填</th>
+                                    <th>说明</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td class="param-name">X-Auth-Token</td>
+                                    <td class="param-loc">header</td>
+                                    <td class="param-type">string</td>
+                                    <td><span class="param-default">否</span></td>
+                                    <td>用户认证 Token（可选，该接口无需登录也可访问）</td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                        <div class="response-example">
+                            <div class="response-example-header">响应示例</div>
+<pre>{
+  "code": 0,
+  "msg": "ok",
+  "data": {
+    "records": [
+      {
+        "date": "05-16 14:32",
+        "name": "张*",
+        "gender": "男",
+        "account_tail": "1234",
+        "amount": "216万到账"
+      },
+      {
+        "date": "05-15 23:58",
+        "name": "王*",
+        "gender": "女",
+        "account_tail": "5678",
+        "amount": "128万到账"
+      }
+      // ... 共200条
+    ],
+    "progress": 0.65,
+    "today_count": 130,
+    "yesterday_count": 70,
+    "server_time": "2026-05-16 14:30:00"
+  }
+}</pre>
+                        </div>
+
+                        <table class="param-table" style="margin-top:16px">
+                            <thead>
+                                <tr>
+                                    <th>字段</th>
+                                    <th>类型</th>
+                                    <th>说明</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td class="param-name">records</td>
+                                    <td class="param-type">array</td>
+                                    <td>提现记录数组，共200条（见 WithdrawRecord 模型）</td>
+                                </tr>
+                                <tr>
+                                    <td class="param-name">progress</td>
+                                    <td class="param-type">float</td>
+                                    <td>过渡进度 0.0~1.0。0.0=全昨日数据，1.0=全今日数据</td>
+                                </tr>
+                                <tr>
+                                    <td class="param-name">today_count</td>
+                                    <td class="param-type">int</td>
+                                    <td>当前返回结果中今日数据的条数</td>
+                                </tr>
+                                <tr>
+                                    <td class="param-name">yesterday_count</td>
+                                    <td class="param-type">int</td>
+                                    <td>当前返回结果中昨日数据的条数</td>
+                                </tr>
+                                <tr>
+                                    <td class="param-name">server_time</td>
+                                    <td class="param-type">string</td>
+                                    <td>服务器当前北京时间，格式 <code>YYYY-MM-DD HH:mm:ss</code></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- /withdrawal/simulation/pool -->
+                <div class="endpoint">
+                    <div class="endpoint-header" onclick="toggleEndpoint(this)">
+                        <span class="method GET">GET</span>
+                        <span class="endpoint-path">/v1/withdrawal/simulation/pool</span>
+                        <span class="endpoint-title">获取全部6000条模拟数据</span>
+                        <span class="collapse-icon">▶</span>
+                    </div>
+                    <div class="endpoint-body">
+                        <div class="endpoint-desc">
+                            返回全部 6000 条模拟数据（未来 30 天 x 每天 200 条）。<br>
+                            按 <code>sim_date</code> 升序、<code>record_index</code> 升序排列。<br><br>
+                            <strong>注意</strong>：此接口数据量大，建议仅用于管理后台调试或初始化数据同步。
+                        </div>
+
+                        <table class="param-table">
+                            <thead>
+                                <tr>
+                                    <th>参数名</th>
+                                    <th>位置</th>
+                                    <th>类型</th>
+                                    <th>必填</th>
+                                    <th>说明</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td class="param-name">X-Auth-Token</td>
+                                    <td class="param-loc">header</td>
+                                    <td class="param-type">string</td>
+                                    <td><span class="param-default">否</span></td>
+                                    <td>用户认证 Token（可选）</td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                        <div class="response-example">
+                            <div class="response-example-header">响应示例（截断）</div>
+<pre>{
+  "code": 0,
+  "msg": "ok",
+  "data": {
+    "total": 6000,
+    "records": [
+      {
+        "sim_date": "2026-05-16",
+        "record_index": 0,
+        "name": "张伟",
+        "gender": "男",
+        "bank_name": "中国工商银行",
+        "card_tail": "1234",
+        "amount_text": "216万到账",
+        "amount_value": 2160000,
+        "sim_time": "2026-05-16 08:12:34"
+      }
+      // ... 共6000条
+    ]
+  }
+}</pre>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 数据模型 -->
+                <div style="margin-top:32px">
+                    <h4 style="font-size:13px;font-weight:600;color:rgba(255,255,255,0.6);margin-bottom:12px">数据模型</h4>
+
+                    <div style="font-size:12px;color:rgba(255,255,255,0.4);margin-bottom:8px;font-family:monospace">WithdrawalRecord（提现记录 - 前端展示用）</div>
+                    <table class="model-table">
+                        <thead>
+                            <tr>
+                                <th>字段</th>
+                                <th>类型</th>
+                                <th>说明</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td class="prop-name">date</td>
+                                <td class="prop-type">string</td>
+                                <td class="prop-desc">日期时间，格式 <code>"05-16 14:32"</code></td>
+                            </tr>
+                            <tr>
+                                <td class="prop-name">name</td>
+                                <td class="prop-type">string</td>
+                                <td class="prop-desc">姓名（脱敏），只显示姓 + *</td>
+                            </tr>
+                            <tr>
+                                <td class="prop-name">gender</td>
+                                <td class="prop-type">string</td>
+                                <td class="prop-desc">性别，<code>"男"</code> 或 <code>"女"</code></td>
+                            </tr>
+                            <tr>
+                                <td class="prop-name">account_tail</td>
+                                <td class="prop-type">string</td>
+                                <td class="prop-desc">卡号后4位（不含前导****）</td>
+                            </tr>
+                            <tr>
+                                <td class="prop-name">amount</td>
+                                <td class="prop-type">string</td>
+                                <td class="prop-desc">到账金额文字，如 <code>"216万到账"</code></td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <div style="font-size:12px;color:rgba(255,255,255,0.4);margin:20px 0 8px;font-family:monospace">PoolRecord（完整模拟数据 - 数据库格式）</div>
+                    <table class="model-table">
+                        <thead>
+                            <tr>
+                                <th>字段</th>
+                                <th>类型</th>
+                                <th>说明</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td class="prop-name">sim_date</td>
+                                <td class="prop-type">string</td>
+                                <td class="prop-desc">模拟日期，格式 <code>"YYYY-MM-DD"</code></td>
+                            </tr>
+                            <tr>
+                                <td class="prop-name">record_index</td>
+                                <td class="prop-type">int</td>
+                                <td class="prop-desc">当天记录序号，范围 0-199</td>
+                            </tr>
+                            <tr>
+                                <td class="prop-name">name</td>
+                                <td class="prop-type">string</td>
+                                <td class="prop-desc">完整姓名</td>
+                            </tr>
+                            <tr>
+                                <td class="prop-name">gender</td>
+                                <td class="prop-type">string</td>
+                                <td class="prop-desc">性别</td>
+                            </tr>
+                            <tr>
+                                <td class="prop-name">bank_name</td>
+                                <td class="prop-type">string</td>
+                                <td class="prop-desc">银行名称</td>
+                            </tr>
+                            <tr>
+                                <td class="prop-name">card_tail</td>
+                                <td class="prop-type">string</td>
+                                <td class="prop-desc">卡号后4位</td>
+                            </tr>
+                            <tr>
+                                <td class="prop-name">amount_text</td>
+                                <td class="prop-type">string</td>
+                                <td class="prop-desc">到账金额文字</td>
+                            </tr>
+                            <tr>
+                                <td class="prop-name">amount_value</td>
+                                <td class="prop-type">int64</td>
+                                <td class="prop-desc">到账金额数值（单位：元）</td>
+                            </tr>
+                            <tr>
+                                <td class="prop-name">sim_time</td>
+                                <td class="prop-type">string</td>
+                                <td class="prop-desc">模拟时间，格式 <code>"YYYY-MM-DD HH:mm:ss"</code></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- ==================== 通用接口 ==================== -->
+            <div class="tag-section" id="common">
+                <h3>通用接口</h3>
+                <div class="endpoint">
+                    <div class="endpoint-header" onclick="toggleEndpoint(this)">
+                        <span class="method GET">GET</span>
+                        <span class="endpoint-path">/v1/common/appconfig</span>
+                        <span class="endpoint-title">应用设置</span>
+                        <span class="collapse-icon">▶</span>
+                    </div>
+                    <div class="endpoint-body">
+                        <div class="endpoint-desc">获取应用配置信息，包括版本信息、功能开关等。</div>
+                    </div>
+                </div>
+                <div class="endpoint">
+                    <div class="endpoint-header" onclick="toggleEndpoint(this)">
+                        <span class="method GET">GET</span>
+                        <span class="endpoint-path">/v1/common/appmodule</span>
+                        <span class="endpoint-title">App模块列表</span>
+                        <span class="collapse-icon">▶</span>
+                    </div>
+                    <div class="endpoint-body">
+                        <div class="endpoint-desc">获取App模块列表信息。</div>
+                    </div>
+                </div>
+                <div class="endpoint">
+                    <div class="endpoint-header" onclick="toggleEndpoint(this)">
+                        <span class="method GET">GET</span>
+                        <span class="endpoint-path">/v1/workplace/banner</span>
+                        <span class="endpoint-title">获取横幅</span>
+                        <span class="collapse-icon">▶</span>
+                    </div>
+                    <div class="endpoint-body">
+                        <div class="endpoint-desc">获取工作台横幅列表。</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ==================== 用户 ==================== -->
+            <div class="tag-section" id="user">
+                <h3>用户</h3>
+                <div class="endpoint">
+                    <div class="endpoint-header" onclick="toggleEndpoint(this)">
+                        <span class="method POST">POST</span>
+                        <span class="endpoint-path">/v1/user/login</span>
+                        <span class="endpoint-title">用户登录</span>
+                        <span class="collapse-icon">▶</span>
+                    </div>
+                    <div class="endpoint-body">
+                        <div class="endpoint-desc">用户登录接口，支持手机号+验证码登录。</div>
+                        <table class="param-table">
+                            <thead>
+                                <tr>
+                                    <th>参数名</th>
+                                    <th>类型</th>
+                                    <th>必填</th>
+                                    <th>说明</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td class="param-name">phone</td>
+                                    <td class="param-type">string</td>
+                                    <td><span class="param-required">是</span></td>
+                                    <td>手机号</td>
+                                </tr>
+                                <tr>
+                                    <td class="param-name">code</td>
+                                    <td class="param-type">string</td>
+                                    <td><span class="param-required">是</span></td>
+                                    <td>验证码</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="endpoint">
+                    <div class="endpoint-header" onclick="toggleEndpoint(this)">
+                        <span class="method POST">POST</span>
+                        <span class="endpoint-path">/v1/user/register</span>
+                        <span class="endpoint-title">用户注册</span>
+                        <span class="collapse-icon">▶</span>
+                    </div>
+                    <div class="endpoint-body">
+                        <div class="endpoint-desc">用户注册接口。</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ==================== 消息 ==================== -->
+            <div class="tag-section" id="message">
+                <h3>消息</h3>
+                <div class="endpoint">
+                    <div class="endpoint-header" onclick="toggleEndpoint(this)">
+                        <span class="method POST">POST</span>
+                        <span class="endpoint-path">/v1/message/send</span>
+                        <span class="endpoint-title">发送消息</span>
+                        <span class="collapse-icon">▶</span>
+                    </div>
+                    <div class="endpoint-body">
+                        <div class="endpoint-desc">发送消息接口。</div>
+                    </div>
+                </div>
+                <div class="endpoint">
+                    <div class="endpoint-header" onclick="toggleEndpoint(this)">
+                        <span class="method POST">POST</span>
+                        <span class="endpoint-path">/v1/message/sync</span>
+                        <span class="endpoint-title">同步消息</span>
+                        <span class="collapse-icon">▶</span>
+                    </div>
+                    <div class="endpoint-body">
+                        <div class="endpoint-desc">同步频道消息。</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ==================== 工作台 ==================== -->
+            <div class="tag-section" id="workplace">
+                <h3>工作台</h3>
+                <div class="endpoint">
+                    <div class="endpoint-header" onclick="toggleEndpoint(this)">
+                        <span class="method GET">GET</span>
+                        <span class="endpoint-path">/v1/workplace/app</span>
+                        <span class="endpoint-title">获取用户添加的app</span>
+                        <span class="collapse-icon">▶</span>
+                    </div>
+                    <div class="endpoint-body">
+                        <div class="endpoint-desc">获取用户已添加的应用列表（需登录）。</div>
+                    </div>
+                </div>
+                <div class="endpoint">
+                    <div class="endpoint-header" onclick="toggleEndpoint(this)">
+                        <span class="method GET">GET</span>
+                        <span class="endpoint-path">/v1/workplace/category</span>
+                        <span class="endpoint-title">获取分类</span>
+                        <span class="collapse-icon">▶</span>
+                    </div>
+                    <div class="endpoint-body">
+                        <div class="endpoint-desc">获取应用分类列表。</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ==================== 钱包/银行卡 ==================== -->
+            <div class="tag-section" id="wallet">
+                <h3>钱包/银行卡</h3>
+                <div class="endpoint">
+                    <div class="endpoint-header" onclick="toggleEndpoint(this)">
+                        <span class="method GET">GET</span>
+                        <span class="endpoint-path">/v1/manager/user/bank/list</span>
+                        <span class="endpoint-title">银行列表</span>
+                        <span class="collapse-icon">▶</span>
+                    </div>
+                    <div class="endpoint-body">
+                        <div class="endpoint-desc">
+                            获取系统支持的银行列表，用于银行卡管理模块中选择银行。<br>
+                            <strong>说明</strong>：普通登录用户即可访问，无需管理员权限。
+                        </div>
+                        <table class="param-table">
+                            <thead>
+                                <tr>
+                                    <th>参数名</th>
+                                    <th>位置</th>
+                                    <th>类型</th>
+                                    <th>必填</th>
+                                    <th>说明</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td class="param-name">X-Auth-Token</td>
+                                    <td class="param-loc">header</td>
+                                    <td class="param-type">string</td>
+                                    <td><span class="param-default">否</span></td>
+                                    <td>用户认证 Token</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <div class="response-example">
+                            <div class="response-example-header">响应示例</div>
+<pre>{
+  "data": [
+    {
+      "id": 1,
+      "name": "中国工商银行",
+      "code": "ICBC",
+      "short_name": "工行",
+      "logo": "https://xxx/icbc.png",
+      "sort": 100,
+      "status": 1,
+      "status_name": "启用",
+      "created_at": "2026-05-16T10:00:00Z"
+    }
+  ]
+}</pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // ===== Interactive Live Demo =====
+        var currentEndpoint = '/v1/withdrawal/simulation/daily';
+        var autoRefreshTimer = null;
+        var lastResponseData = null;
+
+        var BASE_URL = 'https://www.backback.org';
+
+        function getApiBase() {
+            // Use relative path if served from same origin, otherwise use BASE_URL
+            if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+                return window.location.origin;
+            }
+            return BASE_URL;
+        }
+
+        async function callApi() {
+            var url = document.getElementById('demoUrl').value.trim();
+            if (!url) return;
+            if (!url.startsWith('/')) url = '/' + url;
+
+            var btn = document.getElementById('btnCall');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner"></span> 请求中...';
+
+            var startTime = Date.now();
+            var statusEl = document.getElementById('resStatusCode');
+            var durationEl = document.getElementById('resDuration');
+            var timeEl = document.getElementById('resTime');
+            document.getElementById('responseMeta').style.display = 'flex';
+
+            try {
+                var apiBase = getApiBase();
+                var fullUrl = apiBase + url;
+                var resp = await fetch(fullUrl);
+                var elapsed = Date.now() - startTime;
+
+                statusEl.textContent = resp.status + ' ' + resp.statusText;
+                statusEl.className = 'value ' + (resp.ok ? 'green' : 'red');
+                durationEl.textContent = elapsed + 'ms';
+                timeEl.textContent = new Date().toLocaleString('zh-CN');
+
+                var json = await resp.json();
+                lastResponseData = json;
+
+                renderTable(json);
+                renderRaw(json);
+                renderMeta(json, url);
+                updatePoolMetaFromResponse(json);
+            } catch (e) {
+                statusEl.textContent = 'Error';
+                statusEl.className = 'value red';
+                durationEl.textContent = (Date.now() - startTime) + 'ms';
+                document.getElementById('tableBody').innerHTML =
+                    '<tr><td colspan="6" class="error-msg">请求失败：' + escapeHtml(e.message) +
+                    '<br><small style="color:rgba(255,255,255,0.3)">可能原因：跨域请求被阻止，或服务器未响应。<br>如果遇到CORS问题，可尝试在本地开发服务器代理，或直接在浏览器中访问 <a href="' + BASE_URL + url + '" target="_blank" style="color:#007aff">' + BASE_URL + url + '</a></small></td></tr>';
+                document.getElementById('rawPre').textContent = 'Error: ' + e.message;
+            }
+
+            btn.disabled = false;
+            btn.innerHTML = '发送请求';
+        }
+
+        function callDailyApi() {
+            document.getElementById('demoUrl').value = '/v1/withdrawal/simulation/daily';
+            currentEndpoint = '/v1/withdrawal/simulation/daily';
+            callApi();
+        }
+
+        function callPoolApi() {
+            document.getElementById('demoUrl').value = '/v1/withdrawal/simulation/pool';
+            currentEndpoint = '/v1/withdrawal/simulation/pool';
+            callApi();
+        }
+
+        function renderTable(json) {
+            var tbody = document.getElementById('tableBody');
+            var records = json.data && json.data.records ? json.data.records : [];
+
+            if (records.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:rgba(255,255,255,0.3);padding:40px">暂无数据</td></tr>';
+                document.getElementById('metaRecordCount').textContent = '0';
+                return;
+            }
+
+            var html = '';
+            records.forEach(function(rec, i) {
+                var genderIcon = rec.gender === '男' ? '♂' : '♀';
+                var genderClass = rec.gender === '男' ? 'gender-m' : 'gender-f';
+                var rowClass = i % 2 === 0 ? 'style="background:rgba(255,255,255,0.01)"' : '';
+                html += '<tr ' + rowClass + '>' +
+                    '<td style="color:rgba(255,255,255,0.25);font-size:11px;">' + (i + 1) + '</td>' +
+                    '<td style="font-family:monospace;color:#a8d8ea">' + escapeHtml(rec.date) + '</td>' +
+                    '<td style="font-weight:500;color:#fff">' + escapeHtml(rec.name) + '</td>' +
+                    '<td class="gender-cell ' + genderClass + '" style="font-weight:700;">' + genderIcon + '</td>' +
+                    '<td style="font-family:monospace;color:rgba(255,255,255,0.5)">****' + escapeHtml(rec.account_tail) + '</td>' +
+                    '<td class="amount-cell">' + escapeHtml(rec.amount) + '</td>' +
+                    '</tr>';
+            });
+            tbody.innerHTML = html;
+            document.getElementById('metaRecordCount').textContent = records.length;
+        }
+
+        function renderRaw(json) {
+            var pre = document.getElementById('rawPre');
+            pre.textContent = JSON.stringify(json, null, 2);
+        }
+
+        function renderMeta(json, url) {
+            var pre = document.getElementById('metaPre');
+            var data = json.data || {};
+            var info = {
+                '接口路径': url,
+                '响应状态': json.code === 0 ? '成功 (code=0)' : '失败 (code=' + json.code + ')',
+                '消息': json.msg || '',
+                '服务器时间': data.server_time || '--',
+                '今日数据条数': data.today_count !== undefined ? data.today_count + ' 条' : '--',
+                '昨日数据条数': data.yesterday_count !== undefined ? data.yesterday_count + ' 条' : '--',
+                '过渡进度': data.progress !== undefined ? (data.progress * 100).toFixed(2) + '%' : '--',
+                '总记录数': data.records ? data.records.length + ' 条' : (data.total ? data.total + ' 条' : '--'),
+                '数据池总量': data.total || '--',
+                'API说明': url.indexOf('pool') >= 0
+                    ? 'pool接口返回全部6000条数据，适合初始化同步'
+                    : 'daily接口返回当日过渡后的200条数据，适合前端实时展示'
+            };
+            pre.textContent = JSON.stringify(info, null, 2);
+        }
+
+        function updatePoolMetaFromResponse(json) {
+            // Update stats from response
+            var data = json.data || {};
+            if (data.server_time) {
+                document.getElementById('metaServerTime').textContent = data.server_time;
+            }
+            if (data.today_count !== undefined) {
+                document.getElementById('metaTodayCount').textContent = data.today_count + ' 条';
+            }
+            if (data.yesterday_count !== undefined) {
+                document.getElementById('metaYesterdayCount').textContent = data.yesterday_count + ' 条';
+            }
+            if (data.progress !== undefined) {
+                var pct = (data.progress * 100).toFixed(1) + '%';
+                document.getElementById('metaProgress').textContent = pct;
+                document.getElementById('metaProgressBar').style.width = pct;
+            }
+        }
+
+        function showTab(tabName, btn) {
+            document.querySelectorAll('.tab-content').forEach(function(el) { el.classList.remove('active'); });
+            document.querySelectorAll('.tab-btn').forEach(function(b) { b.classList.remove('active'); });
+            document.getElementById(tabName + '-tab').classList.add('active');
+            btn.classList.add('active');
+        }
+
+        function toggleAutoRefresh() {
+            var checked = document.getElementById('autoRefresh').checked;
+            if (checked) {
+                callApi();
+                autoRefreshTimer = setInterval(callApi, 30000);
+            } else {
+                clearInterval(autoRefreshTimer);
+                autoRefreshTimer = null;
+            }
+        }
+
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        // Auto-call daily on load
+        window.addEventListener('load', function() {
+            setTimeout(callDailyApi, 500);
+        });
+    </script>
+    <script>
+        function toggleEndpoint(el) {
+            var body = el.nextElementSibling;
+            var icon = el.querySelector('.collapse-icon');
+            if (body.classList.contains('open')) {
+                body.classList.remove('open');
+                icon.classList.remove('expanded');
+            } else {
+                body.classList.add('open');
+                icon.classList.add('expanded');
+            }
+        }
+        // Auto-expand the withdrawal-sim section
+        document.querySelectorAll('.endpoint .endpoint-header').forEach(function(h) {
+            if (h.closest('#withdrawal-sim')) {
+                h.click();
+            }
+        });
+    </script>
+</body>
+</html>

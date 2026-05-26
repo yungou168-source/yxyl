@@ -1,0 +1,244 @@
+.wk-conversation-page {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background-color: #f5f5f5;
+  overflow: hidden;
+}
+
+.wk-conversation-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 48px;
+  padding: 0 16px;
+  background-color: #fff;
+  border-bottom: 1px solid #eee;
+  flex-shrink: 0;
+}
+
+.wk-conversation-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #333;
+}
+
+.wk-conversation-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wk-conversation-refresh-btn {
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  color: #666;
+  transition: background-color 0.2s;
+}
+
+.wk-conversation-refresh-btn:hover {
+  background-color: #f0f0f0;
+  color: #333;
+}
+
+.wk-conversation-refresh-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.wk-conversation-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 0;
+}
+
+.wk-conversation-item {
+  display: flex;
+  align-items: center;
+  padding: 12px 16px;
+  cursor: pointer;
+  transition: background-color 0.15s;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.wk-conversation-item:hover {
+  background-color: #ebebeb;
+}
+
+.wk-conversation-item:active {
+  background-color: #e0e0e0;
+}
+
+.wk-conversation-avatar-wrapper {
+  position: relative;
+  flex-shrink: 0;
+  margin-right: 12px;
+}
+
+.wk-conversation-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 4px;
+  object-fit: cover;
+  background-color: #e0e0e0;
+}
+
+.wk-conversation-top-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  background-color: #E46342;
+  color: #fff;
+  font-size: 9px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  line-height: 1.2;
+}
+
+.wk-conversation-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.wk-conversation-item-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.wk-conversation-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: #1a1a1a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.wk-conversation-mute-icon {
+  color: #999;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+
+.wk-conversation-time {
+  font-size: 11px;
+  color: #999;
+  flex-shrink: 0;
+  margin-left: 8px;
+}
+
+.wk-conversation-item-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 2px;
+}
+
+.wk-conversation-lastmsg {
+  font-size: 12px;
+  color: #999;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+
+.wk-conversation-unread {
+  flex-shrink: 0;
+  margin-left: 8px;
+}
+
+/* Empty & Loading States */
+.wk-conversation-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 20px;
+  color: #999;
+  gap: 12px;
+}
+
+.wk-conversation-empty-icon svg,
+.wk-conversation-error-icon svg {
+  width: 48px;
+  height: 48px;
+  color: #ccc;
+}
+
+.wk-conversation-error-icon svg {
+  color: #e57373;
+}
+
+.wk-conversation-empty span {
+  font-size: 14px;
+}
+
+.wk-conversation-spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid #e0e0e0;
+  border-top-color: #E46342;
+  border-radius: 50%;
+  animation: wk-conversation-spin 0.8s linear infinite;
+}
+
+@keyframes wk-conversation-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.wk-conversation-retry-btn {
+  margin-top: 8px;
+  padding: 6px 20px;
+  background-color: #E46342;
+  color: #fff;
+  border: none;
+  border-radius: 4px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.wk-conversation-retry-btn:hover {
+  background-color: #c9523a;
+}
+
+/* Scrollbar */
+.wk-conversation-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.wk-conversation-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.wk-conversation-list::-webkit-scrollbar-thumb {
+  background-color: #d0d0d0;
+  border-radius: 3px;
+}
+
+.wk-conversation-list::-webkit-scrollbar-thumb:hover {
+  background-color: #bbb;
+}

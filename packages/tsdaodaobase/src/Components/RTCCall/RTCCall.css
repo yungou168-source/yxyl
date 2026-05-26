@@ -1,0 +1,192 @@
+/* Global overlay backdrop */
+.rtc-call-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10000;
+}
+
+/* Call card */
+.rtc-call-card {
+  width: 300px;
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 32px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25);
+  animation: rtc-card-appear 0.3s ease-out;
+}
+
+body[theme-mode=dark] .rtc-call-card {
+  background: #2a2a2a;
+  color: #e0e0e0;
+}
+
+/* Avatar */
+.rtc-call-avatar {
+  width: 80px;
+  height: 80px;
+  margin-bottom: 16px;
+  border-radius: 50%;
+  overflow: hidden;
+  position: relative;
+  background: #f0f0f0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rtc-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  border-radius: 50%;
+}
+
+.rtc-avatar-fallback {
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+}
+
+body[theme-mode=dark] .rtc-call-avatar {
+  background: #3a3a3a;
+}
+
+body[theme-mode=dark] .rtc-avatar-fallback circle,
+body[theme-mode=dark] .rtc-avatar-fallback ellipse {
+  fill: #555;
+}
+
+/* Nickname */
+.rtc-call-name {
+  font-size: 18px;
+  font-weight: 600;
+  margin-bottom: 4px;
+  color: inherit;
+}
+
+/* Call timer */
+.rtc-call-timer {
+  font-size: 32px;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+  color: inherit;
+  margin-bottom: 16px;
+}
+
+/* Status text */
+.rtc-call-status-text {
+  font-size: 14px;
+  color: #888;
+  margin-bottom: 24px;
+}
+
+body[theme-mode=dark] .rtc-call-status-text {
+  color: #aaa;
+}
+
+/* Call animation (sound waves) */
+.rtc-call-animation {
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 32px;
+}
+
+.rtc-waves {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 40px;
+}
+
+.rtc-waves span {
+  display: block;
+  width: 4px;
+  background: #3b82f6;
+  border-radius: 2px;
+  animation: rtc-wave 1s ease-in-out infinite;
+}
+
+.rtc-waves span:nth-child(1) { height: 12px; animation-delay: 0s; }
+.rtc-waves span:nth-child(2) { height: 24px; animation-delay: 0.15s; }
+.rtc-waves span:nth-child(3) { height: 12px; animation-delay: 0.3s; }
+
+.rtc-waves.active span {
+  animation-duration: 0.8s;
+}
+
+@keyframes rtc-wave {
+  0%, 100% { transform: scaleY(0.5); opacity: 0.5; }
+  50% { transform: scaleY(1.2); opacity: 1; }
+}
+
+/* Action buttons */
+.rtc-call-actions {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+}
+
+.rtc-btn {
+  min-width: 90px;
+  height: 44px;
+  border: none;
+  border-radius: 22px;
+  font-size: 16px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.1s;
+  padding: 0 20px;
+}
+
+.rtc-btn:active {
+  transform: scale(0.97);
+}
+
+.rtc-btn-accept { background: #22c55e; color: #ffffff; }
+.rtc-btn-refuse { background: #ef4444; color: #ffffff; }
+.rtc-btn-cancel { background: #6b7280; color: #ffffff; }
+.rtc-btn-hangup { background: #ef4444; color: #ffffff; }
+.rtc-btn-mute { background: #6b7280; color: #ffffff; }
+.rtc-btn-mute.active { background: #3b82f6; }
+
+/* Card appear animation */
+@keyframes rtc-card-appear {
+  from { opacity: 0; transform: scale(0.9); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+/* Header call button */
+.wk-channel-header-call-btn {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 8px;
+  border-radius: 4px;
+  transition: background 0.2s;
+  color: inherit;
+}
+
+.wk-channel-header-call-btn:hover {
+  background: rgba(0, 0, 0, 0.08);
+}
+
+body[theme-mode=dark] .wk-channel-header-call-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+}

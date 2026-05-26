@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "outDir": "./out",
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
+    "noEmit": false,
+    "baseUrl": "./",
+    "skipLibCheck": true,
+    "sourceMap": false,
+    "strict": false,
+    "jsx": "react",
+    "lib": ["dom", "esnext"]
+  },
+  "include": ["src/main/**/*", "src/preload/**/*"]
+}

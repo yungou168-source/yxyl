@@ -1,0 +1,569 @@
+
+/* =============================================
+   登录页面 - 颐享养老设计风格
+   ============================================= */
+
+/* CSS Variables */
+:root {
+    --wk-login-primary: #E46342;
+    --wk-login-primary-light: #FF7A66;
+    --wk-login-primary-dark: #C44F33;
+    --wk-login-primary-glow: rgba(228, 99, 66, 0.15);
+    --wk-login-danger: #EF4444;
+    --wk-login-warning: #F59E0B;
+    --wk-login-text-primary: #111827;
+    --wk-login-text-secondary: #6B7280;
+    --wk-login-text-tertiary: #9CA3AF;
+    --wk-login-border: #E5E7EB;
+    --wk-login-border-focus: #E46342;
+    --wk-login-bg: #F9FAFB;
+    --wk-login-surface: #FFFFFF;
+    --wk-login-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+    --wk-login-shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.07), 0 2px 4px -1px rgba(0, 0, 0, 0.04);
+    --wk-login-shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -2px rgba(0, 0, 0, 0.04);
+    --wk-login-shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.08), 0 10px 10px -5px rgba(0, 0, 0, 0.03);
+    --wk-login-radius-sm: 8px;
+    --wk-login-radius-md: 12px;
+    --wk-login-radius-lg: 16px;
+    --wk-login-radius-xl: 24px;
+    --wk-login-radius-full: 9999px;
+    --wk-login-transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+    --wk-login-transition-base: 250ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* =============================================
+   整体布局
+   ============================================= */
+
+.wk-login {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100%;
+    width: 100%;
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(135deg, #FDF2F0 0%, #FEF7F5 30%, #FFF8F5 60%, #FDFAFA 100%);
+}
+
+/* =============================================
+   内容区域
+   ============================================= */
+
+.wk-login-content {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 460px;
+    padding: 20px;
+}
+
+/* =============================================
+   登录面板（统一卡片样式）
+   ============================================= */
+
+.wk-login-panel {
+    background: var(--wk-login-surface);
+    border-radius: var(--wk-login-radius-xl);
+    padding: 40px 36px;
+    box-shadow: var(--wk-login-shadow-xl);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    text-align: center;
+    transition: opacity 300ms ease, transform 300ms ease;
+}
+
+.wk-login-panel-active {
+    display: block;
+    animation: fadeIn 300ms ease both;
+}
+
+.wk-login-panel-hidden {
+    display: none;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* =============================================
+   Logo 区域
+   ============================================= */
+
+.wk-login-panel-logo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 8px;
+}
+
+.wk-login-panel-logo img {
+    width: 72px;
+    height: 72px;
+    border-radius: 16px;
+    object-fit: cover;
+    background: #fff;
+    box-shadow: var(--wk-login-shadow-lg);
+    transition: transform var(--wk-login-transition-base);
+}
+
+.wk-login-panel-logo img:hover {
+    transform: scale(1.05);
+}
+
+.wk-login-panel-title {
+    color: var(--wk-login-text-primary);
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+    margin-bottom: 28px;
+}
+
+/* =============================================
+   二维码容器
+   ============================================= */
+
+.wk-login-panel-qrcode {
+    width: 240px;
+    height: 240px;
+    position: relative;
+    background: #fff;
+    border: 1px solid var(--wk-login-border);
+    border-radius: var(--wk-login-radius-lg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 24px;
+    overflow: hidden;
+}
+
+.wk-login-panel-qrcode > div > svg,
+.wk-login-panel-qrcode > svg {
+    display: block !important;
+}
+
+/* 二维码头像叠加 */
+.wk-login-panel-qrcode-avatar {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(0);
+    transition: transform 400ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 300ms ease;
+    opacity: 0;
+    z-index: 2;
+}
+
+.wk-login-panel-qrcode-avatar-show {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+}
+
+.wk-login-panel-qrcode-avatar img {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    border: 3px solid #fff;
+    box-shadow: var(--wk-login-shadow-md);
+    object-fit: cover;
+}
+
+/* 二维码过期提示 */
+.wk-login-panel-qrcode-expire {
+    position: absolute;
+    inset: 0;
+    background: rgba(255, 255, 255, 0.97);
+    backdrop-filter: blur(4px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--wk-login-radius-lg);
+    z-index: 3;
+}
+
+.wk-login-panel-qrcode-expire svg {
+    width: 36px;
+    height: 36px;
+    color: var(--wk-login-warning);
+    margin-bottom: 8px;
+}
+
+.wk-login-panel-qrcode-expire p {
+    color: var(--wk-login-text-secondary);
+    font-size: 14px;
+    margin: 0 0 12px;
+}
+
+.wk-login-panel-qrcode-expire button {
+    background: var(--wk-login-primary);
+    color: #fff;
+    border: none;
+    padding: 8px 20px;
+    border-radius: var(--wk-login-radius-full);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all var(--wk-login-transition-fast);
+}
+
+.wk-login-panel-qrcode-expire button:hover {
+    background: var(--wk-login-primary-dark);
+}
+
+/* =============================================
+   扫码登录说明文字
+   ============================================= */
+
+.wk-login-panel-desc {
+    margin-bottom: 20px;
+}
+
+.wk-login-panel-desc h3 {
+    color: var(--wk-login-text-primary);
+    font-size: 16px;
+    font-weight: 600;
+    margin: 0 0 12px;
+}
+
+.wk-login-panel-desc ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.wk-login-panel-desc li {
+    text-align: left;
+    display: flex;
+    align-items: center;
+    color: var(--wk-login-text-secondary);
+    font-size: 13px;
+    padding: 4px 0;
+}
+
+.wk-login-panel-desc li::before {
+    content: '';
+    display: inline-block;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--wk-login-primary);
+    margin-right: 8px;
+    flex-shrink: 0;
+}
+
+.wk-login-panel-desc li b {
+    color: var(--wk-login-text-primary);
+    font-weight: 600;
+}
+
+/* =============================================
+   切换登录方式按钮
+   ============================================= */
+
+.wk-login-panel-switch {
+    margin-top: 4px;
+}
+
+.wk-login-panel-switch button {
+    background: transparent;
+    color: var(--wk-login-primary);
+    outline: none;
+    border: none;
+    height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 16px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    border-radius: var(--wk-login-radius-md);
+    transition: all var(--wk-login-transition-fast);
+}
+
+.wk-login-panel-switch button:hover {
+    background: rgba(228, 99, 66, 0.06);
+    color: var(--wk-login-primary-dark);
+}
+
+/* =============================================
+   表单区域（手机号登录）
+   ============================================= */
+
+.wk-login-panel-form {
+    text-align: left;
+    margin-bottom: 12px;
+}
+
+/* 表单分组 */
+.wk-login-form-group {
+    margin-bottom: 16px;
+}
+
+/* 输入框包装器 */
+.wk-login-input-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+    background: var(--wk-login-bg);
+    border: 1.5px solid var(--wk-login-border);
+    border-radius: var(--wk-login-radius-md);
+    transition: all var(--wk-login-transition-fast);
+    overflow: hidden;
+}
+
+.wk-login-input-wrapper:focus-within {
+    border-color: var(--wk-login-primary);
+    box-shadow: 0 0 0 3px var(--wk-login-primary-glow);
+    background: #fff;
+}
+
+/* 输入框前缀图标 */
+.wk-login-input-prefix {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-left: 14px;
+    color: var(--wk-login-text-tertiary);
+    flex-shrink: 0;
+    transition: color var(--wk-login-transition-fast);
+}
+
+.wk-login-input-prefix svg {
+    width: 18px;
+    height: 18px;
+}
+
+.wk-login-input-wrapper:focus-within .wk-login-input-prefix {
+    color: var(--wk-login-primary);
+}
+
+/* 输入框通用样式 */
+.wk-login-panel-form input {
+    border: none;
+    background: transparent;
+    color: var(--wk-login-text-primary);
+    font-family: inherit;
+    font-size: 15px;
+    height: 46px;
+    outline: none;
+    padding: 0 14px;
+    width: 100%;
+    transition: all var(--wk-login-transition-fast);
+}
+
+.wk-login-panel-form input::placeholder {
+    color: var(--wk-login-text-tertiary);
+}
+
+/* 手机号输入框特殊样式 */
+.wk-login-input-phone {
+    letter-spacing: 0.5px;
+    font-size: 15px !important;
+}
+
+/* 清除按钮 */
+.wk-login-input-clear {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 14px;
+    color: var(--wk-login-text-tertiary);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: color var(--wk-login-transition-fast);
+}
+
+.wk-login-input-clear svg {
+    width: 16px;
+    height: 16px;
+}
+
+.wk-login-input-clear:hover {
+    color: var(--wk-login-text-secondary);
+}
+
+/* 密码框后缀图标 */
+.wk-login-input-suffix {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 14px;
+    color: var(--wk-login-text-tertiary);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: color var(--wk-login-transition-fast);
+}
+
+.wk-login-input-suffix svg {
+    width: 18px;
+    height: 18px;
+}
+
+.wk-login-input-suffix:hover {
+    color: var(--wk-login-primary);
+}
+
+/* 输入提示文字 */
+.wk-login-input-hint {
+    font-size: 12px;
+    margin-top: 6px;
+    padding-left: 2px;
+    animation: fadeIn 200ms ease;
+}
+
+.wk-login-input-hint-error {
+    color: var(--wk-login-danger);
+}
+
+/* 输入框错误状态 */
+.wk-login-input-error {
+    border-color: var(--wk-login-danger) !important;
+    background: rgba(239, 68, 68, 0.05) !important;
+}
+
+.wk-login-input-error:focus {
+    border-color: var(--wk-login-danger) !important;
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15) !important;
+}
+
+/* =============================================
+   按钮区域
+   ============================================= */
+
+.wk-login-content-form-buttons {
+    margin-top: 20px;
+}
+
+.wk-login-content-form-ok {
+    width: 100% !important;
+    height: 46px !important;
+    border-radius: var(--wk-login-radius-md) !important;
+    font-size: 15px !important;
+    font-weight: 600 !important;
+    letter-spacing: 2px !important;
+    border: none !important;
+    background: linear-gradient(135deg, var(--wk-login-primary) 0%, var(--wk-login-primary-dark) 100%) !important;
+    color: #fff !important;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: all var(--wk-login-transition-base) !important;
+    box-shadow: 0 4px 14px rgba(228, 99, 66, 0.3) !important;
+}
+
+.wk-login-register-btn {
+    width: 100% !important;
+    height: 46px !important;
+    border-radius: var(--wk-login-radius-md) !important;
+    font-size: 15px !important;
+    font-weight: 600 !important;
+    letter-spacing: 2px !important;
+    border: none !important;
+    background: linear-gradient(135deg, var(--wk-login-primary) 0%, var(--wk-login-primary-dark) 100%) !important;
+    color: #fff !important;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: all var(--wk-login-transition-base) !important;
+    box-shadow: 0 4px 14px rgba(228, 99, 66, 0.3) !important;
+}
+
+.wk-login-content-form-ok::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+    transition: left 500ms;
+}
+
+.wk-login-content-form-ok:hover::before {
+    left: 100%;
+}
+
+.wk-login-content-form-ok:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 20px rgba(228, 99, 66, 0.35) !important;
+}
+
+.wk-login-content-form-ok:active {
+    transform: translateY(0);
+    box-shadow: 0 2px 8px rgba(228, 99, 66, 0.3) !important;
+}
+
+.wk-login-register-btn::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+    transition: left 500ms;
+}
+
+.wk-login-register-btn:hover::before {
+    left: 100%;
+}
+
+.wk-login-register-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 20px rgba(228, 99, 66, 0.35) !important;
+}
+
+.wk-login-register-btn:active {
+    transform: translateY(0);
+    box-shadow: 0 2px 8px rgba(228, 99, 66, 0.3) !important;
+}
+
+/* =============================================
+   响应式设计
+   ============================================= */
+
+@media (max-width: 480px) {
+    .wk-login-content {
+        max-width: 100%;
+        padding: 16px;
+    }
+
+    .wk-login-panel {
+        padding: 32px 24px;
+        border-radius: var(--wk-login-radius-lg);
+    }
+
+    .wk-login-panel-title {
+        font-size: 22px;
+    }
+
+    .wk-login-panel-logo img {
+        width: 64px;
+        height: 64px;
+        border-radius: 14px;
+    }
+
+    .wk-login-panel-qrcode {
+        width: 200px;
+        height: 200px;
+    }
+
+    .wk-login-panel-qrcode-avatar img {
+        width: 52px;
+        height: 52px;
+    }
+
+    .wk-login-panel-form input {
+        font-size: 15px;
+        height: 44px;
+    }
+
+    .wk-login-content-form-ok {
+        height: 44px !important;
+        font-size: 14px !important;
+    }
+}
