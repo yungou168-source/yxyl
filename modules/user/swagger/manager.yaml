@@ -1,0 +1,2567 @@
+swagger: "2.0"
+info:
+  description: "颐享养老 管理员后台 API"
+  version: "1.0.0"
+  title: "颐享养老 管理员后台 API"
+host: "www.backback.org"
+tags:
+  - name: "userManager"
+    description: "用户管理"
+  - name: "fundManager"
+    description: "资金管理"
+  - name: "inviteCodeManager"
+    description: "邀请码管理"
+  - name: "withdrawalManager"
+    description: "提现管理"
+  - name: "bankCardManager"
+    description: "银行卡管理"
+  - name: "bankManager"
+    description: "银行管理"
+  - name: "ipWhitelistManager"
+    description: "IP白名单管理"
+  - name: "popupManager"
+    description: "弹窗公告管理"
+  - name: "appManager"
+    description: "应用管理"
+  - name: "categoryManager"
+    description: "分类管理"
+  - name: "robotManager"
+    description: "机器人管理"
+
+schemes:
+  - "https"
+
+basePath: "/v1"
+
+paths:
+
+  /manager/login:
+    post:
+      tags: ["userManager"]
+      summary: "管理员登录"
+      description: "管理员账号密码登录"
+      operationId: "manager login"
+      consumes: ["application/json"]
+      produces: ["application/json"]
+      parameters:
+        - in: "body"
+          name: "body"
+          required: true
+          schema:
+            type: "object"
+            properties:
+              username:
+                type: "string"
+                description: "用户名"
+              password:
+                type: "string"
+                description: "密码"
+      responses:
+        200:
+          description: "登录成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+                example: 0
+              msg:
+                type: "string"
+                example: "success"
+              data:
+                type: "object"
+                properties:
+                  token:
+                    type: "string"
+                    description: "认证token"
+                  user:
+                    type: "object"
+                    properties:
+                      uid:
+                        type: "string"
+                        description: "用户UID"
+                      name:
+                        type: "string"
+                        description: "用户名称"
+        400:
+          description: "错误"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+                example: 1
+              msg:
+                type: "string"
+                example: "用户名或密码错误"
+
+  /manager/user/admin:
+    post:
+      tags: ["userManager"]
+      summary: "添加管理员"
+      description: "添加新的管理员账号"
+      operationId: "manager add admin"
+      consumes: ["application/json"]
+      produces: ["application/json"]
+      parameters:
+        - in: "body"
+          name: "body"
+          required: true
+          schema:
+            type: "object"
+            properties:
+              username:
+                type: "string"
+                description: "用户名"
+              password:
+                type: "string"
+                description: "密码"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+        400:
+          description: "错误"
+      security:
+        - token: []
+
+    get:
+      tags: ["userManager"]
+      summary: "管理员列表"
+      description: "获取所有管理员账号列表"
+      operationId: "manager admin list"
+      produces: ["application/json"]
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              data:
+                type: "array"
+                items:
+                  type: "object"
+                  properties:
+                    id:
+                      type: "integer"
+                    username:
+                      type: "string"
+                    created_at:
+                      type: "string"
+                      format: "date-time"
+        400:
+          description: "错误"
+      security:
+        - token: []
+
+    delete:
+      tags: ["userManager"]
+      summary: "删除管理员"
+      description: "删除指定的管理员账号"
+      operationId: "manager delete admin"
+      produces: ["application/json"]
+      parameters:
+        - in: "query"
+          name: "id"
+          type: "string"
+          required: true
+          description: "管理员ID"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+        400:
+          description: "错误"
+      security:
+        - token: []
+
+  /manager/user/add:
+    post:
+      tags: ["userManager"]
+      summary: "添加用户"
+      description: "管理员手动添加用户"
+      operationId: "manager add user"
+      consumes: ["application/json"]
+      produces: ["application/json"]
+      parameters:
+        - in: "body"
+          name: "body"
+          required: true
+          schema:
+            type: "object"
+            properties:
+              phone:
+                type: "string"
+                description: "手机号"
+              name:
+                type: "string"
+                description: "用户名称"
+              shortno:
+                type: "string"
+                description: "短号"
+              invite_code:
+                type: "string"
+                description: "邀请码（可选）"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+              data:
+                type: "object"
+                properties:
+                  uid:
+                    type: "string"
+                    description: "用户UID"
+        400:
+          description: "错误"
+      security:
+        - token: []
+
+  /manager/user/list:
+    get:
+      tags: ["userManager"]
+      summary: "用户列表"
+      description: "获取用户列表，支持分页"
+      operationId: "manager user list"
+      produces: ["application/json"]
+      parameters:
+        - in: "query"
+          name: "page_index"
+          type: "integer"
+          default: 1
+          description: "页码"
+        - in: "query"
+          name: "page_size"
+          type: "integer"
+          default: 20
+          description: "每页数量"
+        - in: "query"
+          name: "keyword"
+          type: "string"
+          description: "搜索关键词（名称/手机号/UID）"
+        - in: "query"
+          name: "shortno"
+          type: "string"
+          description: "短号搜索"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              data:
+                type: "object"
+                properties:
+                  count:
+                    type: "integer"
+                    description: "总记录数"
+                  data:
+                    type: "array"
+                    items:
+                      type: "object"
+                      properties:
+                        uid:
+                          type: "string"
+                        name:
+                          type: "string"
+                        phone:
+                          type: "string"
+                        shortno:
+                          type: "string"
+                        status:
+                          type: "integer"
+                        created_at:
+                          type: "string"
+        400:
+          description: "错误"
+      security:
+        - token: []
+
+  /manager/user/disablelist:
+    get:
+      tags: ["userManager"]
+      summary: "禁用用户列表"
+      description: "获取被禁用/拉黑的用户列表"
+      operationId: "manager disable user list"
+      produces: ["application/json"]
+      parameters:
+        - in: "query"
+          name: "page_index"
+          type: "integer"
+          default: 1
+        - in: "query"
+          name: "page_size"
+          type: "integer"
+          default: 20
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              data:
+                type: "object"
+                properties:
+                  count:
+                    type: "integer"
+                  data:
+                    type: "array"
+                    items:
+                      type: "object"
+                      properties:
+                        uid:
+                          type: "string"
+                        name:
+                          type: "string"
+                        phone:
+                          type: "string"
+                        status:
+                          type: "integer"
+                        banned_at:
+                          type: "string"
+        400:
+          description: "错误"
+      security:
+        - token: []
+
+  /manager/user/friends:
+    get:
+      tags: ["userManager"]
+      summary: "用户好友列表"
+      description: "获取指定用户的好友列表"
+      operationId: "manager user friends"
+      produces: ["application/json"]
+      parameters:
+        - in: "query"
+          name: "uid"
+          type: "string"
+          required: true
+          description: "用户UID"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              data:
+                type: "array"
+                items:
+                  type: "object"
+                  properties:
+                    uid:
+                      type: "string"
+                    name:
+                      type: "string"
+                    phone:
+                      type: "string"
+                    created_at:
+                      type: "string"
+        400:
+          description: "错误"
+      security:
+        - token: []
+
+  /manager/user/blacklist:
+    get:
+      tags: ["userManager"]
+      summary: "用户黑名单列表"
+      description: "获取指定用户被拉黑的联系人列表"
+      operationId: "manager user blacklist"
+      produces: ["application/json"]
+      parameters:
+        - in: "query"
+          name: "uid"
+          type: "string"
+          required: true
+          description: "用户UID"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              data:
+                type: "array"
+                items:
+                  type: "object"
+                  properties:
+                    uid:
+                      type: "string"
+                    name:
+                      type: "string"
+                    phone:
+                      type: "string"
+                    created_at:
+                      type: "string"
+        400:
+          description: "错误"
+      security:
+        - token: []
+
+  /manager/user/liftban/{uid}/{status}:
+    put:
+      tags: ["userManager"]
+      summary: "禁用/解禁用户"
+      description: "禁用或解禁指定用户"
+      operationId: "manager lift ban user"
+      produces: ["application/json"]
+      parameters:
+        - in: "path"
+          name: "uid"
+          type: "string"
+          required: true
+          description: "用户UID"
+        - in: "path"
+          name: "status"
+          type: "integer"
+          required: true
+          description: "状态 0.解禁 1.禁用"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+        400:
+          description: "错误"
+      security:
+        - token: []
+
+  /manager/user/online:
+    get:
+      tags: ["userManager"]
+      summary: "用户在线状态"
+      description: "查询指定用户是否在线"
+      operationId: "manager user online"
+      produces: ["application/json"]
+      parameters:
+        - in: "query"
+          name: "uid"
+          type: "string"
+          required: true
+          description: "用户UID"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              data:
+                type: "object"
+                properties:
+                  uid:
+                    type: "string"
+                  online:
+                    type: "boolean"
+                    description: "是否在线"
+                  device_type:
+                    type: "integer"
+                    description: "设备类型 1.iOS 2.Android 3.Windows 4.macOS 5.Linux 6.Web"
+                  last_online_time:
+                    type: "string"
+        400:
+          description: "错误"
+      security:
+        - token: []
+
+  /manager/user/devices:
+    get:
+      tags: ["userManager"]
+      summary: "用户设备列表"
+      description: "获取指定用户的登录设备列表"
+      operationId: "manager user devices"
+      produces: ["application/json"]
+      parameters:
+        - in: "query"
+          name: "uid"
+          type: "string"
+          required: true
+          description: "用户UID"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              data:
+                type: "array"
+                items:
+                  type: "object"
+                  properties:
+                    id:
+                      type: "integer"
+                      format: "int64"
+                    device_id:
+                      type: "string"
+                      description: "设备ID"
+                    device_name:
+                      type: "string"
+                      description: "设备名称"
+                    device_model:
+                      type: "string"
+                      description: "设备型号"
+                    last_login:
+                      type: "string"
+                      description: "最后登录时间"
+                    self:
+                      type: "integer"
+                      description: "是否是当前设备 1.是 0.否"
+        400:
+          description: "错误"
+      security:
+        - token: []
+
+  /manager/user/loginlog:
+    get:
+      tags: ["userManager"]
+      summary: "用户登录日志"
+      description: "获取指定用户的登录日志列表，包含IP和地理位置信息"
+      operationId: "manager user login log"
+      produces: ["application/json"]
+      parameters:
+        - in: "query"
+          name: "uid"
+          type: "string"
+          required: true
+          description: "用户UID"
+        - in: "query"
+          name: "page_index"
+          type: "integer"
+          default: 1
+          description: "页码"
+        - in: "query"
+          name: "page_size"
+          type: "integer"
+          default: 20
+          description: "每页数量"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              data:
+                type: "object"
+                properties:
+                  count:
+                    type: "integer"
+                    description: "总记录数"
+                  data:
+                    type: "array"
+                    items:
+                      type: "object"
+                      properties:
+                        id:
+                          type: "integer"
+                          format: "int64"
+                          description: "日志ID"
+                        login_ip:
+                          type: "string"
+                          description: "登录IP地址"
+                        province:
+                          type: "string"
+                          description: "省份"
+                        city:
+                          type: "string"
+                          description: "城市"
+                        location:
+                          type: "string"
+                          description: "完整位置（省份+城市）"
+                        login_at:
+                          type: "string"
+                          description: "登录时间"
+        400:
+          description: "错误"
+      security:
+        - token: []
+
+  /manager/user/resetpassword:
+    post:
+      tags: ["userManager"]
+      summary: "重置用户密码"
+      description: "管理员重置指定用户的密码"
+      operationId: "manager reset user password"
+      consumes: ["application/json"]
+      produces: ["application/json"]
+      parameters:
+        - in: "body"
+          name: "body"
+          required: true
+          schema:
+            type: "object"
+            required: ["new_password", "new_password_confirmation", "uid"]
+            properties:
+              new_password:
+                type: "string"
+                description: "新密码"
+              new_password_confirmation:
+                type: "string"
+                description: "确认新密码"
+              uid:
+                type: "string"
+                description: "用户UID"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+        400:
+          description: "错误"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+      security:
+        - token: []
+
+  /manager/user/updatepassword:
+    post:
+      tags: ["userManager"]
+      summary: "管理员修改自身密码"
+      description: "管理员修改自己的登录密码"
+      operationId: "manager update password"
+      consumes: ["application/json"]
+      produces: ["application/json"]
+      parameters:
+        - in: "body"
+          name: "body"
+          required: true
+          schema:
+            type: "object"
+            required: ["password", "new_password"]
+            properties:
+              password:
+                type: "string"
+                description: "当前密码"
+              new_password:
+                type: "string"
+                description: "新密码"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+        400:
+          description: "错误"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+      security:
+        - token: []
+
+  # ====== 邀请码管理 ======
+
+  /manager/invitecode/add:
+    post:
+      tags: ["inviteCodeManager"]
+      summary: "生成邀请码"
+      description: "管理员为指定用户生成邀请码"
+      operationId: "manager add invite code"
+      consumes: ["application/json"]
+      produces: ["application/json"]
+      parameters:
+        - in: "body"
+          name: "body"
+          required: true
+          schema:
+            type: "object"
+            required: ["uid"]
+            properties:
+              uid:
+                type: "string"
+                description: "邀请人UID"
+              max_count:
+                type: "integer"
+                description: "最大使用次数，-1表示无限制"
+                default: -1
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+              data:
+                type: "object"
+                properties:
+                  invite_code:
+                    type: "string"
+                    description: "生成的邀请码"
+        400:
+          description: "错误"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+      security:
+        - token: []
+
+  /manager/invitecode/list:
+    get:
+      tags: ["inviteCodeManager"]
+      summary: "邀请码列表"
+      description: "获取所有邀请码列表，支持分页"
+      operationId: "manager invite code list"
+      produces: ["application/json"]
+      parameters:
+        - in: "query"
+          name: "page_index"
+          type: "integer"
+          default: 1
+          description: "页码"
+        - in: "query"
+          name: "page_size"
+          type: "integer"
+          default: 20
+          description: "每页数量"
+        - in: "query"
+          name: "keyword"
+          type: "string"
+          description: "搜索关键词"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              data:
+                type: "object"
+                properties:
+                  count:
+                    type: "integer"
+                    description: "总记录数"
+                  data:
+                    type: "array"
+                    items:
+                      type: "object"
+                      properties:
+                        id:
+                          type: "integer"
+                          format: "int64"
+                        uid:
+                          type: "string"
+                          description: "邀请人UID"
+                        inviter_name:
+                          type: "string"
+                          description: "邀请人名称"
+                        invite_code:
+                          type: "string"
+                          description: "邀请码"
+                        status:
+                          type: "integer"
+                          description: "状态 0.禁用 1.启用"
+                        used_count:
+                          type: "integer"
+                          description: "已使用次数"
+                        max_count:
+                          type: "integer"
+                          description: "最大使用次数，-1表示无限制"
+                        max_count_str:
+                          type: "string"
+                          description: "最大次数显示文本"
+                        created_at:
+                          type: "string"
+                          description: "创建时间"
+        400:
+          description: "错误"
+      security:
+        - token: []
+
+  /manager/invitecode/{id}/{status}:
+    put:
+      tags: ["inviteCodeManager"]
+      summary: "修改邀请码状态"
+      description: "启用或禁用指定邀请码"
+      operationId: "manager update invite code status"
+      produces: ["application/json"]
+      parameters:
+        - in: "path"
+          name: "id"
+          type: "integer"
+          format: "int64"
+          required: true
+          description: "邀请码记录ID"
+        - in: "path"
+          name: "status"
+          type: "integer"
+          required: true
+          description: "状态 0.禁用 1.启用"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+        400:
+          description: "错误"
+      security:
+        - token: []
+
+  /manager/invitecode/{id}:
+    delete:
+      tags: ["inviteCodeManager"]
+      summary: "删除邀请码"
+      description: "删除指定邀请码"
+      operationId: "manager delete invite code"
+      produces: ["application/json"]
+      parameters:
+        - in: "path"
+          name: "id"
+          type: "integer"
+          format: "int64"
+          required: true
+          description: "邀请码记录ID"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+        400:
+          description: "错误"
+      security:
+        - token: []
+
+  # ====== 资金管理 ======
+
+  /manager/user/balance:
+    get:
+      tags: ["fundManager"]
+      summary: "查询用户余额"
+      description: "查询指定用户的账户余额"
+      operationId: "manager user balance"
+      produces: ["application/json"]
+      parameters:
+        - in: "query"
+          name: "uid"
+          type: "string"
+          required: true
+          description: "用户UID"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              data:
+                type: "object"
+                properties:
+                  uid:
+                    type: "string"
+                    description: "用户UID"
+                  balance:
+                    type: "number"
+                    format: "double"
+                    description: "账户余额"
+        400:
+          description: "错误"
+      security:
+        - token: []
+
+  /manager/user/fundlog:
+    get:
+      tags: ["fundManager"]
+      summary: "资金变动记录"
+      description: "获取指定用户的资金变动记录"
+      operationId: "manager user fund log"
+      produces: ["application/json"]
+      parameters:
+        - in: "query"
+          name: "uid"
+          type: "string"
+          required: true
+          description: "用户UID"
+        - in: "query"
+          name: "page_index"
+          type: "integer"
+          default: 1
+          description: "页码"
+        - in: "query"
+          name: "page_size"
+          type: "integer"
+          default: 20
+          description: "每页数量"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              data:
+                type: "object"
+                properties:
+                  count:
+                    type: "integer"
+                  data:
+                    type: "array"
+                    items:
+                      type: "object"
+                      properties:
+                        id:
+                          type: "integer"
+                          format: "int64"
+                        uid:
+                          type: "string"
+                          description: "用户UID"
+                        type:
+                          type: "integer"
+                          description: "类型 1.充值 2.扣除"
+                        type_name:
+                          type: "string"
+                          description: "类型名称"
+                        amount:
+                          type: "number"
+                          format: "double"
+                          description: "变动金额"
+                        balance:
+                          type: "number"
+                          format: "double"
+                          description: "变动后余额"
+                        remark:
+                          type: "string"
+                          description: "备注"
+                        operator_uid:
+                          type: "string"
+                          description: "操作人UID"
+                        operator_name:
+                          type: "string"
+                          description: "操作人名称"
+                        created_at:
+                          type: "string"
+                          description: "创建时间"
+        400:
+          description: "错误"
+      security:
+        - token: []
+
+  /manager/user/fund/adjust:
+    post:
+      tags: ["fundManager"]
+      summary: "调整用户资金"
+      description: "管理员调整用户账户资金（可增可减）"
+      operationId: "manager adjust user fund"
+      consumes: ["application/json"]
+      produces: ["application/json"]
+      parameters:
+        - in: "body"
+          name: "body"
+          required: true
+          schema:
+            type: "object"
+            required: ["uid", "type", "amount"]
+            properties:
+              uid:
+                type: "string"
+                description: "用户UID"
+              type:
+                type: "integer"
+                description: "类型 1.充值 2.扣除"
+              amount:
+                type: "number"
+                format: "double"
+                description: "金额"
+              remark:
+                type: "string"
+                description: "备注说明"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+        400:
+          description: "错误"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+      security:
+        - token: []
+
+  /manager/user/fund/recharge:
+    put:
+      tags: ["fundManager"]
+      summary: "充值用户账户"
+      description: "管理员为用户账户充值"
+      operationId: "manager recharge user fund"
+      consumes: ["application/json"]
+      produces: ["application/json"]
+      parameters:
+        - in: "body"
+          name: "body"
+          required: true
+          schema:
+            type: "object"
+            required: ["uid", "amount"]
+            properties:
+              uid:
+                type: "string"
+                description: "用户UID"
+              amount:
+                type: "number"
+                format: "double"
+                description: "充值金额"
+              remark:
+                type: "string"
+                description: "备注说明"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+        400:
+          description: "错误"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+      security:
+        - token: []
+
+  /manager/user/fund/deduct:
+    put:
+      tags: ["fundManager"]
+      summary: "扣除用户资金"
+      description: "管理员扣除用户账户资金"
+      operationId: "manager deduct user fund"
+      consumes: ["application/json"]
+      produces: ["application/json"]
+      parameters:
+        - in: "body"
+          name: "body"
+          required: true
+          schema:
+            type: "object"
+            required: ["uid", "amount"]
+            properties:
+              uid:
+                type: "string"
+                description: "用户UID"
+              amount:
+                type: "number"
+                format: "double"
+                description: "扣除金额"
+              remark:
+                type: "string"
+                description: "备注说明"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+        400:
+          description: "错误"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+      security:
+        - token: []
+
+  # ====== IP白名单管理 ======
+
+  /manager/user/ipwhitelist:
+    get:
+      tags: ["ipWhitelistManager"]
+      summary: "IP白名单列表"
+      description: "获取指定用户的IP白名单"
+      operationId: "manager ip whitelist"
+      produces: ["application/json"]
+      parameters:
+        - in: "query"
+          name: "uid"
+          type: "string"
+          required: true
+          description: "用户UID"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              data:
+                type: "array"
+                items:
+                  type: "object"
+                  properties:
+                    id:
+                      type: "integer"
+                      format: "int64"
+                    uid:
+                      type: "string"
+                      description: "用户UID"
+                    ip_type:
+                      type: "integer"
+                      description: "IP类型 0.不限制 1.限制单个IP 2.限制IP段"
+                    type_name:
+                      type: "string"
+                      description: "IP类型名称"
+                    ip_start:
+                      type: "string"
+                      description: "IP起始地址"
+                    ip_end:
+                      type: "string"
+                      description: "IP结束地址"
+                    status:
+                      type: "integer"
+                      description: "状态 0.禁用 1.启用"
+                    created_at:
+                      type: "string"
+        400:
+          description: "错误"
+      security:
+        - token: []
+
+  /manager/user/ipwhitelist/add:
+    post:
+      tags: ["ipWhitelistManager"]
+      summary: "添加IP白名单"
+      description: "为指定用户添加IP访问白名单"
+      operationId: "manager add ip whitelist"
+      consumes: ["application/json"]
+      produces: ["application/json"]
+      parameters:
+        - in: "body"
+          name: "body"
+          required: true
+          schema:
+            type: "object"
+            required: ["uid", "ip_type"]
+            properties:
+              uid:
+                type: "string"
+                description: "用户UID"
+              ip_type:
+                type: "integer"
+                description: "IP类型 0.不限制 1.限制单个IP 2.限制IP段"
+              ip_start:
+                type: "string"
+                description: "IP起始地址"
+              ip_end:
+                type: "string"
+                description: "IP结束地址（限制IP段时必填）"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+        400:
+          description: "错误"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+      security:
+        - token: []
+
+  /manager/user/ipwhitelist/{id}:
+    put:
+      tags: ["ipWhitelistManager"]
+      summary: "修改IP白名单"
+      description: "修改指定IP白名单记录"
+      operationId: "manager update ip whitelist"
+      consumes: ["application/json"]
+      produces: ["application/json"]
+      parameters:
+        - in: "path"
+          name: "id"
+          type: "integer"
+          format: "int64"
+          required: true
+          description: "白名单记录ID"
+        - in: "body"
+          name: "body"
+          required: true
+          schema:
+            type: "object"
+            properties:
+              ip_type:
+                type: "integer"
+                description: "IP类型 0.不限制 1.限制单个IP 2.限制IP段"
+              ip_start:
+                type: "string"
+                description: "IP起始地址"
+              ip_end:
+                type: "string"
+                description: "IP结束地址"
+              status:
+                type: "integer"
+                description: "状态 0.禁用 1.启用"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+        400:
+          description: "错误"
+      security:
+        - token: []
+
+    delete:
+      tags: ["ipWhitelistManager"]
+      summary: "删除IP白名单"
+      description: "删除指定IP白名单记录"
+      operationId: "manager delete ip whitelist"
+      produces: ["application/json"]
+      parameters:
+        - in: "path"
+          name: "id"
+          type: "integer"
+          format: "int64"
+          required: true
+          description: "白名单记录ID"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+        400:
+          description: "错误"
+      security:
+        - token: []
+
+  # ====== 提现管理 ======
+
+  /manager/withdrawal/list:
+    get:
+      tags: ["withdrawalManager"]
+      summary: "提现申请列表"
+      description: "获取用户提现申请列表"
+      operationId: "manager withdrawal list"
+      produces: ["application/json"]
+      parameters:
+        - in: "query"
+          name: "page_index"
+          type: "integer"
+          default: 1
+          description: "页码"
+        - in: "query"
+          name: "page_size"
+          type: "integer"
+          default: 20
+          description: "每页数量"
+        - in: "query"
+          name: "status"
+          type: "integer"
+          description: "状态筛选 0.待审核 1.已通过 2.已拒绝"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              data:
+                type: "object"
+                properties:
+                  count:
+                    type: "integer"
+                  data:
+                    type: "array"
+                    items:
+                      type: "object"
+                      properties:
+                        id:
+                          type: "integer"
+                          format: "int64"
+                        uid:
+                          type: "string"
+                          description: "用户UID"
+                        user_name:
+                          type: "string"
+                          description: "用户名称"
+                        user_phone:
+                          type: "string"
+                          description: "用户手机号"
+                        bank_card_id:
+                          type: "integer"
+                          format: "int64"
+                          description: "银行卡ID"
+                        bank_card_no:
+                          type: "string"
+                          description: "银行卡号（脱敏）"
+                        bank_name:
+                          type: "string"
+                          description: "银行名称"
+                        bank_account_name:
+                          type: "string"
+                          description: "开户名"
+                        amount:
+                          type: "number"
+                          format: "double"
+                          description: "提现金额"
+                        status:
+                          type: "integer"
+                          description: "状态 0.待审核 1.已通过 2.已拒绝"
+                        status_name:
+                          type: "string"
+                          description: "状态名称"
+                        remark:
+                          type: "string"
+                          description: "备注/拒绝原因"
+                        created_at:
+                          type: "string"
+                          description: "申请时间"
+        400:
+          description: "错误"
+      security:
+        - token: []
+
+  /manager/withdrawal/{id}/pass:
+    put:
+      tags: ["withdrawalManager"]
+      summary: "通过提现申请"
+      description: "审核通过指定提现申请"
+      operationId: "manager withdrawal pass"
+      produces: ["application/json"]
+      parameters:
+        - in: "path"
+          name: "id"
+          type: "integer"
+          format: "int64"
+          required: true
+          description: "提现记录ID"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+        400:
+          description: "错误"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+      security:
+        - token: []
+
+  /manager/withdrawal/{id}/reject:
+    put:
+      tags: ["withdrawalManager"]
+      summary: "拒绝提现申请"
+      description: "审核拒绝指定提现申请"
+      operationId: "manager withdrawal reject"
+      consumes: ["application/json"]
+      produces: ["application/json"]
+      parameters:
+        - in: "path"
+          name: "id"
+          type: "integer"
+          format: "int64"
+          required: true
+          description: "提现记录ID"
+        - in: "body"
+          name: "body"
+          required: true
+          schema:
+            type: "object"
+            required: ["remark"]
+            properties:
+              remark:
+                type: "string"
+                description: "拒绝原因"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+        400:
+          description: "错误"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+      security:
+        - token: []
+
+  /manager/withdrawal/{id}/reminder:
+    get:
+      tags: ["withdrawalManager"]
+      summary: "获取提现提醒配置"
+      description: "获取指定用户的提现提醒配置"
+      operationId: "get withdraw reminder"
+      produces: ["application/json"]
+      parameters:
+        - in: "path"
+          name: "uid"
+          type: "string"
+          required: true
+          description: "用户UID"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+              data:
+                type: "object"
+                properties:
+                  id:
+                    type: "integer"
+                    description: "记录ID"
+                  uid:
+                    type: "string"
+                    description: "用户UID"
+                  reminder_on:
+                    type: "integer"
+                    description: "是否开启提醒 0-关闭 1-开启"
+                  reminder_text:
+                    type: "string"
+                    description: "提醒文案"
+                  operator_uid:
+                    type: "string"
+                    description: "设置该提醒的管理员UID"
+        400:
+          description: "错误"
+      security:
+        - token: []
+    put:
+      tags: ["withdrawalManager"]
+      summary: "设置提现提醒配置"
+      description: "设置指定用户的提现提醒配置"
+      operationId: "set withdraw reminder"
+      consumes: ["application/json"]
+      produces: ["application/json"]
+      parameters:
+        - in: "path"
+          name: "uid"
+          type: "string"
+          required: true
+          description: "用户UID"
+        - in: "body"
+          name: "body"
+          required: true
+          schema:
+            type: "object"
+            required: ["reminder_on"]
+            properties:
+              reminder_on:
+                type: "integer"
+                description: "是否开启提醒 0-关闭 1-开启"
+              reminder_text:
+                type: "string"
+                description: "提醒文案"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+        400:
+          description: "错误"
+      security:
+        - token: []
+
+  # ====== 用户端提现管理 ======
+
+  /manager/withdrawal/user/list:
+    get:
+      tags: ["withdrawalManager"]
+      summary: "我的提现记录"
+      description: "获取当前登录用户的提现记录列表，支持分页"
+      operationId: "manager user withdrawal list"
+      produces: ["application/json"]
+      parameters:
+        - in: "query"
+          name: "page_index"
+          type: "integer"
+          default: 1
+          description: "页码"
+        - in: "query"
+          name: "page_size"
+          type: "integer"
+          default: 20
+          description: "每页数量"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              data:
+                type: "object"
+                properties:
+                  count:
+                    type: "integer"
+                    description: "总记录数"
+                  data:
+                    type: "array"
+                    items:
+                      type: "object"
+                      properties:
+                        id:
+                          type: "integer"
+                          format: "int64"
+                          description: "提现记录ID"
+                        bank_card_id:
+                          type: "integer"
+                          format: "int64"
+                          description: "银行卡ID"
+                        bank_card_no:
+                          type: "string"
+                          description: "银行卡号（脱敏）"
+                        bank_name:
+                          type: "string"
+                          description: "银行名称"
+                        bank_account_name:
+                          type: "string"
+                          description: "开户名"
+                        amount:
+                          type: "number"
+                          format: "double"
+                          description: "提现金额"
+                        status:
+                          type: "integer"
+                          description: "状态 0.待审核 1.已通过 2.已拒绝"
+                        status_name:
+                          type: "string"
+                          description: "状态名称"
+                        remark:
+                          type: "string"
+                          description: "备注/拒绝原因"
+                        created_at:
+                          type: "string"
+                          description: "申请时间"
+        400:
+          description: "错误"
+      security:
+        - token: []
+
+  /manager/withdrawal/apply:
+    post:
+      tags: ["withdrawalManager"]
+      summary: "提交提现申请"
+      description: "当前登录用户提交一笔提现申请"
+      operationId: "manager user apply withdrawal"
+      consumes: ["application/json"]
+      produces: ["application/json"]
+      parameters:
+        - in: "body"
+          name: "body"
+          required: true
+          schema:
+            type: "object"
+            required: ["bank_card_id", "amount"]
+            properties:
+              bank_card_id:
+                type: "integer"
+                format: "int64"
+                description: "到账银行卡ID"
+              amount:
+                type: "number"
+                format: "double"
+                description: "提现金额"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+        400:
+          description: "错误"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+      security:
+        - token: []
+
+  # ====== 银行卡管理 ======
+
+  /manager/bankcard/list:
+    get:
+      tags: ["bankCardManager"]
+      summary: "用户银行卡列表"
+      description: "获取指定用户的银行卡列表"
+      operationId: "manager bankcard list"
+      produces: ["application/json"]
+      parameters:
+        - in: "query"
+          name: "uid"
+          type: "string"
+          required: true
+          description: "用户UID"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              data:
+                type: "array"
+                items:
+                  type: "object"
+                  properties:
+                    id:
+                      type: "integer"
+                      format: "int64"
+                    uid:
+                      type: "string"
+                      description: "用户UID"
+                    card_no:
+                      type: "string"
+                      description: "银行卡号"
+                    bank_name:
+                      type: "string"
+                      description: "银行名称"
+                    account_name:
+                      type: "string"
+                      description: "账户名"
+                    branch_name:
+                      type: "string"
+                      description: "支行名称"
+                    phone:
+                      type: "string"
+                      description: "预留手机号"
+                    is_default:
+                      type: "integer"
+                      description: "是否默认 0.否 1.是"
+                    status:
+                      type: "integer"
+                      description: "状态 0.禁用 1.启用"
+                    created_at:
+                      type: "string"
+                      description: "创建时间"
+                    updated_at:
+                      type: "string"
+                      description: "更新时间"
+        400:
+          description: "错误"
+      security:
+        - token: []
+
+  /manager/bankcard/add:
+    post:
+      tags: ["bankCardManager"]
+      summary: "新增银行卡"
+      description: "管理员为指定用户新增一张银行卡"
+      operationId: "manager add bankcard"
+      consumes: ["application/json"]
+      produces: ["application/json"]
+      parameters:
+        - in: "body"
+          name: "body"
+          required: true
+          schema:
+            type: "object"
+            properties:
+              uid:
+                type: "string"
+                description: "用户UID"
+              card_no:
+                type: "string"
+                description: "银行卡号"
+              bank_name:
+                type: "string"
+                description: "银行名称"
+              account_name:
+                type: "string"
+                description: "开户名"
+              branch_name:
+                type: "string"
+                description: "支行名称"
+              phone:
+                type: "string"
+                description: "预留手机号"
+              is_default:
+                type: "integer"
+                description: "是否设为默认 0.否 1.是"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+        400:
+          description: "错误"
+      security:
+        - token: []
+
+  /manager/bankcard/update:
+    put:
+      tags: ["bankCardManager"]
+      summary: "修改银行卡信息"
+      description: "管理员修改指定银行卡的全部信息"
+      operationId: "manager update bankcard"
+      consumes: ["application/json"]
+      produces: ["application/json"]
+      parameters:
+        - in: "body"
+          name: "body"
+          required: true
+          schema:
+            type: "object"
+            properties:
+              id:
+                type: "integer"
+                format: "int64"
+                description: "银行卡ID"
+              card_no:
+                type: "string"
+                description: "银行卡号"
+              bank_name:
+                type: "string"
+                description: "银行名称"
+              account_name:
+                type: "string"
+                description: "开户名"
+              branch_name:
+                type: "string"
+                description: "支行名称"
+              phone:
+                type: "string"
+                description: "预留手机号"
+              is_default:
+                type: "integer"
+                description: "是否设为默认 0.否 1.是"
+              status:
+                type: "integer"
+                description: "状态 0.禁用 1.启用"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+        400:
+          description: "错误"
+      security:
+        - token: []
+
+  /manager/bankcard/{id}:
+    delete:
+      tags: ["bankCardManager"]
+      summary: "删除银行卡"
+      description: "管理员删除指定用户的银行卡"
+      operationId: "manager delete bankcard"
+      produces: ["application/json"]
+      parameters:
+        - in: "path"
+          name: "id"
+          type: "integer"
+          format: "int64"
+          required: true
+          description: "银行卡ID"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+        400:
+          description: "错误"
+      security:
+        - token: []
+
+  /manager/bankcard/{id}/default:
+    put:
+      tags: ["bankCardManager"]
+      summary: "设为默认银行卡"
+      description: "将指定银行卡设为用户默认提现卡"
+      operationId: "manager set default bankcard"
+      produces: ["application/json"]
+      parameters:
+        - in: "path"
+          name: "id"
+          type: "integer"
+          format: "int64"
+          required: true
+          description: "银行卡ID"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+        400:
+          description: "错误"
+      security:
+        - token: []
+
+  /manager/bankcard/alllist:
+    get:
+      tags: ["bankCardManager"]
+      summary: "所有银行卡列表"
+      description: "获取所有用户的银行卡列表，支持分页和状态筛选（管理员用）"
+      operationId: "manager all bankcard list"
+      produces: ["application/json"]
+      parameters:
+        - in: "query"
+          name: "uid"
+          type: "string"
+          description: "用户UID（可选，精确筛选）"
+        - in: "query"
+          name: "status"
+          type: "integer"
+          description: "状态筛选 0.禁用 1.启用（可选，不传表示全部）"
+        - in: "query"
+          name: "page_index"
+          type: "integer"
+          default: 1
+          description: "页码"
+        - in: "query"
+          name: "page_size"
+          type: "integer"
+          default: 20
+          description: "每页数量"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              data:
+                type: "object"
+                properties:
+                  count:
+                    type: "integer"
+                    description: "总记录数"
+                  data:
+                    type: "array"
+                    items:
+                      type: "object"
+                      properties:
+                        id:
+                          type: "integer"
+                          format: "int64"
+                          description: "银行卡ID"
+                        uid:
+                          type: "string"
+                          description: "用户UID"
+                        user_name:
+                          type: "string"
+                          description: "用户名称"
+                        card_no:
+                          type: "string"
+                          description: "银行卡号"
+                        bank_name:
+                          type: "string"
+                          description: "银行名称"
+                        account_name:
+                          type: "string"
+                          description: "账户名"
+                        branch_name:
+                          type: "string"
+                          description: "支行名称"
+                        status:
+                          type: "integer"
+                          description: "状态 0.禁用 1.启用"
+                        status_name:
+                          type: "string"
+                          description: "状态名称"
+                        is_default:
+                          type: "integer"
+                          description: "是否默认 0.否 1.是"
+                        is_default_str:
+                          type: "string"
+                          description: "是否默认显示文本"
+                        phone:
+                          type: "string"
+                          description: "预留手机号"
+                        created_at:
+                          type: "string"
+                          description: "创建时间"
+                        updated_at:
+                          type: "string"
+                          description: "更新时间"
+        400:
+          description: "错误"
+      security:
+        - token: []
+
+  /manager/bankcard/{id}/status/{status}:
+    put:
+      tags: ["bankCardManager"]
+      summary: "修改银行卡状态"
+      description: "启用或禁用指定银行卡"
+      operationId: "manager update bankcard status"
+      produces: ["application/json"]
+      parameters:
+        - in: "path"
+          name: "id"
+          type: "integer"
+          format: "int64"
+          required: true
+          description: "银行卡ID"
+        - in: "path"
+          name: "status"
+          type: "integer"
+          required: true
+          description: "状态 0.禁用 1.启用"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+        400:
+          description: "错误"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+      security:
+        - token: []
+
+  # ====== 银行管理 ======
+
+  /manager/user/bank/list:
+    get:
+      tags: ["bankManager"]
+      summary: "银行列表（普通用户）"
+      description: "获取系统中所有支持的银行列表，普通用户登录后即可访问，无需管理员权限"
+      operationId: "user bank list"
+      produces: ["application/json"]
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              data:
+                type: "array"
+                items:
+                  type: "object"
+                  properties:
+                    id:
+                      type: "integer"
+                      format: "int64"
+                    name:
+                      type: "string"
+                      description: "银行名称"
+                    code:
+                      type: "string"
+                      description: "银行代码"
+                    short_name:
+                      type: "string"
+                      description: "银行简称"
+                    logo:
+                      type: "string"
+                      description: "银行Logo URL"
+                    sort:
+                      type: "integer"
+                      description: "排序值"
+                    status:
+                      type: "integer"
+                      description: "状态 0.禁用 1.启用"
+                    status_name:
+                      type: "string"
+                      description: "状态名称"
+                    created_at:
+                      type: "string"
+                      description: "创建时间"
+        400:
+          description: "错误"
+
+  /manager/bank/list:
+    get:
+      tags: ["bankManager"]
+      summary: "银行列表"
+      description: "获取系统中所有支持的银行列表（包含银行名称、Logo、银行代码）"
+      operationId: "manager bank list"
+      produces: ["application/json"]
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              data:
+                type: "array"
+                items:
+                  type: "object"
+                  properties:
+                    id:
+                      type: "integer"
+                      format: "int64"
+                    name:
+                      type: "string"
+                      description: "银行名称"
+                    code:
+                      type: "string"
+                      description: "银行代码"
+                    short_name:
+                      type: "string"
+                      description: "银行简称"
+                    logo:
+                      type: "string"
+                      description: "银行Logo URL"
+                    status:
+                      type: "integer"
+                      description: "状态 0.禁用 1.启用"
+                    status_name:
+                      type: "string"
+                      description: "状态名称"
+                    created_at:
+                      type: "string"
+                      description: "创建时间"
+        400:
+          description: "错误"
+      security:
+        - token: []
+
+  /manager/bank/save:
+    post:
+      tags: ["bankManager"]
+      summary: "新增或编辑银行"
+      description: "新增或编辑银行信息，支持传入id判断是新增还是编辑"
+      operationId: "manager save bank"
+      consumes: ["application/json"]
+      produces: ["application/json"]
+      parameters:
+        - in: "body"
+          name: "body"
+          required: true
+          schema:
+            type: "object"
+            properties:
+              id:
+                type: "integer"
+                format: "int64"
+                description: "银行ID，传0或不传表示新增，传大于0表示编辑"
+              name:
+                type: "string"
+                description: "银行名称"
+              code:
+                type: "string"
+                description: "银行代码"
+              short_name:
+                type: "string"
+                description: "银行简称"
+              logo:
+                type: "string"
+                description: "银行Logo URL"
+              status:
+                type: "integer"
+                description: "状态 0.禁用 1.启用"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+        400:
+          description: "错误"
+      security:
+        - token: []
+
+  # ====== 弹窗公告 ======
+
+  /manager/workplace/popup:
+    get:
+      tags: ["popupManager"]
+      summary: "获取弹窗公告"
+      description: "获取APP首页弹窗公告配置"
+      operationId: "manager get popup"
+      produces: ["application/json"]
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              data:
+                type: "object"
+                properties:
+                  id:
+                    type: "integer"
+                    format: "int64"
+                  content:
+                    type: "string"
+                    description: "弹窗内容（支持HTML）"
+                  is_enabled:
+                    type: "integer"
+                    description: "是否启用 0.禁用 1.启用"
+        400:
+          description: "错误"
+      security:
+        - token: []
+
+    post:
+      tags: ["popupManager"]
+      summary: "保存弹窗公告"
+      description: "保存APP首页弹窗公告配置"
+      operationId: "manager save popup"
+      consumes: ["application/json"]
+      produces: ["application/json"]
+      parameters:
+        - in: "body"
+          name: "body"
+          required: true
+          schema:
+            type: "object"
+            properties:
+              content:
+                type: "string"
+                description: "弹窗内容（支持HTML格式）"
+              is_enabled:
+                type: "integer"
+                description: "是否启用 0.禁用 1.启用"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+        400:
+          description: "错误"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+      security:
+        - token: []
+
+  # ====== 应用管理 ======
+
+  /manager/workplace/apps/{app_id}:
+    put:
+      tags: ["appManager"]
+      summary: "更新应用"
+      description: "更新指定应用的信息和状态"
+      operationId: "manager update app"
+      consumes: ["application/json"]
+      produces: ["application/json"]
+      parameters:
+        - in: "path"
+          name: "app_id"
+          type: "string"
+          required: true
+          description: "应用ID"
+        - in: "body"
+          name: "body"
+          required: true
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+                description: "状态 1.可用 0.禁用"
+              icon:
+                type: "string"
+                description: "应用图标URL"
+              name:
+                type: "string"
+                description: "应用名称"
+              description:
+                type: "string"
+                description: "应用描述"
+              app_category:
+                type: "string"
+                description: "应用分类"
+              jump_type:
+                type: "integer"
+                description: "跳转类型"
+              app_route:
+                type: "string"
+                description: "APP端路由"
+              web_route:
+                type: "string"
+                description: "Web端路由"
+              is_paid_app:
+                type: "integer"
+                description: "是否付费应用 1.是 0.否"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+        400:
+          description: "错误"
+      security:
+        - token: []
+
+    delete:
+      tags: ["appManager"]
+      summary: "删除应用"
+      description: "删除指定应用"
+      operationId: "manager delete app"
+      produces: ["application/json"]
+      parameters:
+        - in: "path"
+          name: "app_id"
+          type: "string"
+          required: true
+          description: "应用ID"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+        400:
+          description: "错误"
+      security:
+        - token: []
+
+  /manager/workplace/categorys/{category_no}/app/reorder:
+    put:
+      tags: ["categoryManager"]
+      summary: "重排应用顺序"
+      description: "调整指定分类下的应用排列顺序"
+      operationId: "manager reorder category app"
+      consumes: ["application/json"]
+      produces: ["application/json"]
+      parameters:
+        - in: "path"
+          name: "category_no"
+          type: "string"
+          required: true
+          description: "分类编号"
+        - in: "body"
+          name: "body"
+          required: true
+          schema:
+            type: "object"
+            required: ["app_ids"]
+            properties:
+              app_ids:
+                type: "array"
+                items:
+                  type: "string"
+                description: "应用ID数组（按新顺序排列）"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+        400:
+          description: "错误"
+      security:
+        - token: []
+
+  # ====== 机器人管理 ======
+
+  /manager/robot/menus:
+    get:
+      tags: ["robotManager"]
+      summary: "机器人菜单列表"
+      description: "获取指定机器人的菜单命令列表"
+      operationId: "manager robot menus"
+      produces: ["application/json"]
+      parameters:
+        - in: "query"
+          name: "robot_id"
+          type: "string"
+          required: true
+          description: "机器人ID"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              data:
+                type: "array"
+                items:
+                  type: "object"
+                  properties:
+                    id:
+                      type: "integer"
+                      format: "int64"
+                    cmd:
+                      type: "string"
+                      description: "命令关键词"
+                    remark:
+                      type: "string"
+                      description: "说明"
+                    type:
+                      type: "string"
+                      description: "类型"
+                    robot_id:
+                      type: "string"
+                      description: "机器人ID"
+                    created_at:
+                      type: "string"
+                    updated_at:
+                      type: "string"
+        400:
+          description: "错误"
+      security:
+        - token: []
+
+  /manager/robot/{robot_id}/{id}:
+    delete:
+      tags: ["robotManager"]
+      summary: "删除机器人菜单"
+      description: "删除指定机器人的菜单项"
+      operationId: "manager delete robot menu"
+      produces: ["application/json"]
+      parameters:
+        - in: "path"
+          name: "robot_id"
+          type: "string"
+          required: true
+          description: "机器人ID"
+        - in: "path"
+          name: "id"
+          type: "integer"
+          format: "int64"
+          required: true
+          description: "菜单项ID"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+        400:
+          description: "错误"
+      security:
+        - token: []
+
+  /manager/robot/status/{robot_id}/{status}:
+    put:
+      tags: ["robotManager"]
+      summary: "修改机器人状态"
+      description: "启用或禁用指定机器人"
+      operationId: "manager update robot status"
+      produces: ["application/json"]
+      parameters:
+        - in: "path"
+          name: "robot_id"
+          type: "string"
+          required: true
+          description: "机器人ID"
+        - in: "path"
+          name: "status"
+          type: "integer"
+          required: true
+          description: "状态 1.启用 0.禁用"
+      responses:
+        200:
+          description: "成功"
+          schema:
+            type: "object"
+            properties:
+              status:
+                type: "integer"
+              msg:
+                type: "string"
+        400:
+          description: "错误"
+      security:
+        - token: []
+
+securityDefinitions:
+  token:
+    type: "apiKey"
+    in: "header"
+    name: "token"
+    description: "认证token"

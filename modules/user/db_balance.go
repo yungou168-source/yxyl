@@ -1,0 +1,329 @@
+package user
+
+import (
+	"github.com/YiXiang/YiXiangServerLib/config"
+	"github.com/YiXiang/YiXiangServerLib/pkg/db"
+	"github.com/YiXiang/YiXiangServerLib/pkg/util"
+	"github.com/gocraft/dbr/v2"
+)
+
+// balanceDB 用户余额DB操作
+type balanceDB struct {
+	session *dbr.Session
+	ctx     *config.Context
+}
+
+func newBalanceDB(ctx *config.Context) *balanceDB {
+	return &balanceDB{
+		session: ctx.DB(),
+		ctx:     ctx,
+	}
+}
+
+// QueryByUID 查询用户余额
+func (d *balanceDB) QueryByUID(uid string) (*BalanceModel, error) {
+	var model *BalanceModel
+	_, err := d.session.Select("*").From("user_balance").Where("uid=?", uid).Load(&model)
+	return model, err
+}
+
+// InsertOrUpdate 插入或更新余额
+func (d *balanceDB) InsertOrUpdate(m *BalanceModel) error {
+	var existing *BalanceModel
+	_, err := d.session.Select("*").From("user_balance").Where("uid=?", m.UID).Load(&existing)
+	if err != nil {
+		return err
+	}
+	if existing != nil && existing.UID != "" {
+		_, err = d.session.Update("user_balance").SetMap(map[string]interface{}{
+			"balance": m.Balance,
+		}).Where("uid=?", m.UID).Exec()
+	} else {
+		_, err = d.session.InsertInto("user_balance").Columns(util.AttrToUnderscore(m)...).Record(m).Exec()
+	}
+	return err
+}
+
+// UpdateBalance 更新余额（直接设置）
+func (d *balanceDB) UpdateBalance(uid string, balance float64) error {
+	var existing *BalanceModel
+	_, err := d.session.Select("*").From("user_balance").Where("uid=?", uid).Load(&existing)
+	if err != nil {
+		return err
+	}
+	if existing != nil && existing.UID != "" {
+		_, err = d.session.Update("user_balance").Set("balance", balance).Where("uid=?", uid).Exec()
+	} else {
+		_, err = d.session.InsertInto("user_balance").Columns("uid", "balance").Values(uid, balance).Exec()
+	}
+	return err
+}
+
+// AdjustBalance 调整余额（增加或减少）
+func (d *balanceDB) AdjustBalance(tx *dbr.Tx, uid string, amount float64, typ int, remark string, operatorUID string) error {
+	var existing *BalanceModel
+	var queryErr error
+	if tx != nil {
+		var m *BalanceModel
+		_, queryErr = tx.Select("*").From("user_balance").Where("uid=?", uid).Load(&m)
+		if queryErr == nil && m != nil && m.UID != "" {
+			existing = m
+		}
+	} else {
+		var m *BalanceModel
+		_, queryErr = d.session.Select("*").From("user_balance").Where("uid=?", uid).Load(&m)
+		if queryErr == nil && m != nil && m.UID != "" {
+			existing = m
+		}
+	}
+
+	newBalance := amount
+	if existing != nil {
+		newBalance = existing.Balance + amount
+	}
+	if newBalance < 0 {
+		newBalance = 0
+	}
+
+	logModel := &FundLogModel{
+		UID:       uid,
+		Type:      typ,
+		Amount:    amount,
+		Balance:   newBalance,
+		Remark:    remark,
+		OperatorUID: operatorUID,
+	}
+
+	if tx != nil {
+		_, err := tx.Update("user_balance").Set("balance", newBalance).Where("uid=?", uid).Exec()
+		if err != nil {
+			return err
+		}
+		_, err = tx.InsertInto("user_fund_log").Columns(util.AttrToUnderscore(logModel)...).Record(logModel).Exec()
+		return err
+	}
+
+	// 开启事务
+	session := d.session
+	sesstx, err := session.Begin()
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err := recover(); err != nil {
+			sesstx.Rollback()
+			panic(err)
+		}
+	}()
+
+	var existBalance *BalanceModel
+	_, err = sesstx.Select("*").From("user_balance").Where("uid=?", uid).Load(&existBalance)
+	if err != nil {
+		sesstx.Rollback()
+		return err
+	}
+
+	if existBalance != nil && existBalance.UID != "" {
+		_, err = sesstx.Update("user_balance").Set("balance", newBalance).Where("uid=?", uid).Exec()
+	} else {
+		_, err = sesstx.InsertInto("user_balance").Columns("uid", "balance").Values(uid, newBalance).Exec()
+	}
+	if err != nil {
+		sesstx.Rollback()
+		return err
+	}
+
+	_, err = sesstx.InsertInto("user_fund_log").Columns(util.AttrToUnderscore(logModel)...).Record(logModel).Exec()
+	if err != nil {
+		sesstx.Rollback()
+		return err
+	}
+
+	return sesstx.Commit()
+}
+
+// AdjustFrozenBalance 调整冻结金额（增加或减少，amount 为正数增加冻结，为负数清除冻结）
+func (d *balanceDB) AdjustFrozenBalance(tx *dbr.Tx, uid string, amount float64) error {
+	var existing *BalanceModel
+	var queryErr error
+	if tx != nil {
+		var m *BalanceModel
+		_, queryErr = tx.Select("*").From("user_balance").Where("uid=?", uid).Load(&m)
+		if queryErr == nil && m != nil && m.UID != "" {
+			existing = m
+		}
+	} else {
+		var m *BalanceModel
+		_, queryErr = d.session.Select("*").From("user_balance").Where("uid=?", uid).Load(&m)
+		if queryErr == nil && m != nil && m.UID != "" {
+			existing = m
+		}
+	}
+
+	newFrozenBalance := amount
+	if existing != nil {
+		newFrozenBalance = existing.FrozenBalance + amount
+	}
+	if newFrozenBalance < 0 {
+		newFrozenBalance = 0
+	}
+
+	var err error
+	if existing != nil && existing.UID != "" {
+		if tx != nil {
+			_, err = tx.Update("user_balance").Set("frozen_balance", newFrozenBalance).Where("uid=?", uid).Exec()
+		} else {
+			_, err = d.session.Update("user_balance").Set("frozen_balance", newFrozenBalance).Where("uid=?", uid).Exec()
+		}
+	} else {
+		if tx != nil {
+			_, err = tx.InsertInto("user_balance").Columns("uid", "balance", "frozen_balance").Values(uid, 0, newFrozenBalance).Exec()
+		} else {
+			_, err = d.session.InsertInto("user_balance").Columns("uid", "balance", "frozen_balance").Values(uid, 0, newFrozenBalance).Exec()
+		}
+	}
+	return err
+}
+
+// ClearFrozenBalance 解冻金额
+func (d *balanceDB) ClearFrozenBalance(uid string) error {
+	var existBalance *BalanceModel
+	_, err := d.session.Select("*").From("user_balance").Where("uid=?", uid).Load(&existBalance)
+	if err != nil {
+		return err
+	}
+	if existBalance != nil && existBalance.UID != "" {
+		_, err = d.session.Update("user_balance").Set("frozen_balance", 0).Where("uid=?", uid).Exec()
+	}
+	return err
+}
+
+// ClearBalance 清零可用余额和冻结金额（保留记录）
+func (d *balanceDB) ClearBalance(uid string, operatorUID string, remark string) error {
+	// 查询当前余额
+	var existBalance *BalanceModel
+	_, err := d.session.Select("*").From("user_balance").Where("uid=?", uid).Load(&existBalance)
+	if err != nil {
+		return err
+	}
+	if existBalance == nil || existBalance.UID == "" {
+		return nil // 用户没有余额记录，直接返回
+	}
+
+	currentBalance := existBalance.Balance
+	currentFrozenBalance := existBalance.FrozenBalance
+	if currentBalance <= 0 && currentFrozenBalance <= 0 {
+		return nil // 余额和冻结金额都已经是0，无需操作
+	}
+
+	// 开启事务，同时清零余额和冻结金额
+	session := d.session
+	sesstx, err := session.Begin()
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			sesstx.Rollback()
+			panic(r)
+		}
+	}()
+
+	_, err = sesstx.Update("user_balance").
+		Set("balance", 0).
+		Set("frozen_balance", 0).
+		Where("uid=?", uid).
+		Exec()
+	if err != nil {
+		sesstx.Rollback()
+		return err
+	}
+
+	// 扣除可用余额（记录）
+	if currentBalance > 0 {
+		logModel := &FundLogModel{
+			UID:         uid,
+			Type:        2, // 扣除
+			Amount:      currentBalance,
+			Balance:     0,
+			Remark:      remark,
+			OperatorUID:  operatorUID,
+		}
+		_, err = sesstx.InsertInto("user_fund_log").Columns(util.AttrToUnderscore(logModel)...).Record(logModel).Exec()
+		if err != nil {
+			sesstx.Rollback()
+			return err
+		}
+	}
+
+	return sesstx.Commit()
+}
+
+// BalanceModel 用户余额模型
+type BalanceModel struct {
+	Id            int64   `json:"id"`
+	UID           string  `json:"uid"`
+	Balance       float64 `json:"balance"`
+	FrozenBalance float64 `json:"frozen_balance"`
+	db.BaseModel
+}
+
+// ==================== 资金明细日志 ====================
+
+// fundLogDB 资金明细DB操作
+type fundLogDB struct {
+	session *dbr.Session
+	ctx     *config.Context
+}
+
+func newFundLogDB(ctx *config.Context) *fundLogDB {
+	return &fundLogDB{
+		session: ctx.DB(),
+		ctx:     ctx,
+	}
+}
+
+// Insert 添加资金变动记录
+func (d *fundLogDB) Insert(m *FundLogModel) error {
+	_, err := d.session.InsertInto("user_fund_log").Columns(util.AttrToUnderscore(m)...).Record(m).Exec()
+	return err
+}
+
+// InsertTx 添加资金变动记录（事务）
+func (d *fundLogDB) InsertTx(tx *dbr.Tx, m *FundLogModel) error {
+	_, err := tx.InsertInto("user_fund_log").Columns(util.AttrToUnderscore(m)...).Record(m).Exec()
+	return err
+}
+
+// QueryByUID 查询用户的资金明细
+func (d *fundLogDB) QueryByUID(uid string, pageIndex, pageSize uint64) ([]*FundLogModel, error) {
+	var models []*FundLogModel
+	_, err := d.session.Select("user_fund_log.*").
+		From("user_fund_log").
+		Where("user_fund_log.uid=?", uid).
+		Offset((pageIndex-1)*pageSize).
+		Limit(pageSize).
+		OrderDir("user_fund_log.created_at", false).
+		Load(&models)
+	return models, err
+}
+
+// QueryCount 查询用户资金明细总数
+func (d *fundLogDB) QueryCount(uid string) (int64, error) {
+	var count int64
+	_, err := d.session.Select("count(*)").From("user_fund_log").Where("uid=?", uid).Load(&count)
+	return count, err
+}
+
+// FundLogModel 资金明细模型
+type FundLogModel struct {
+	Id          int64   `json:"id"`
+	UID         string  `json:"uid"`          // 用户UID
+	Type        int     `json:"type"`         // 类型 1.充值 2.扣除
+	Amount      float64 `json:"amount"`       // 变动金额
+	Balance     float64 `json:"balance"`      // 变动后余额
+	Remark      string  `json:"remark"`        // 备注
+	OperatorUID string  `json:"operator_uid"` // 操作人UID
+	OperatorName string `json:"operator_name"` // 操作人姓名
+	db.BaseModel
+}

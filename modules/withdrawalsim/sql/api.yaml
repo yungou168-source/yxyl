@@ -1,0 +1,178 @@
+swagger: "2.0"
+info:
+  title: 养老金每日提现模拟 API
+  description: |
+    提供养老金每日提现模拟数据的API接口。
+
+    ## 数据设计说明
+    - 数据库预存6000条模拟数据，覆盖未来30天，每天200条
+    - 每天北京时间凌晨00:00触发数据过渡
+    - 00:00-01:00：昨日数据逐渐替换为今日真实数据（线性过渡）
+    - 01:00后：完全显示今日数据
+    - 每天的200条记录使用不同的姓名/性别/银行/金额，确保每日数据独特
+  version: "1.0"
+basePath: /v1
+schemes:
+  - https
+  - http
+paths:
+  /withdrawal/simulation/daily:
+    get:
+      tags:
+        - withdrawal-sim
+      summary: 获取今日模拟提现数据
+      description: |
+        获取今日模拟提现数据，包含北京00:00数据过渡逻辑。
+
+        ### 过渡逻辑说明
+        - **00:00之前**：返回 60% 昨日数据 + 40% 今日数据的混合
+        - **00:00-01:00**：逐渐从昨日数据切换到今日数据（线性过渡）
+        - **01:00之后**：100% 今日数据
+
+        ### 返回数据说明
+        - 返回固定200条记录
+        - 每条记录包含：日期时间、姓名（脱敏）、性别、卡号后4位、到账金额
+      parameters:
+        - name: X-Auth-Token
+          in: header
+          description: 用户认证Token（可选，该接口无需登录也可访问）
+          required: false
+          type: string
+      responses:
+        "200":
+          description: 成功
+          schema:
+            type: object
+            properties:
+              code:
+                type: integer
+                example: 0
+              msg:
+                type: string
+                example: ok
+              data:
+                type: object
+                properties:
+                  records:
+                    type: array
+                    items:
+                      $ref: "#/definitions/WithdrawalRecord"
+                  progress:
+                    type: number
+                    description: 过渡进度 0.0~1.0
+                    example: 0.65
+                  today_count:
+                    type: integer
+                    description: 今日数据条数
+                    example: 130
+                  yesterday_count:
+                    type: integer
+                    description: 昨日数据条数
+                    example: 70
+                  server_time:
+                    type: string
+                    description: 服务器当前时间
+                    example: "2026-05-16 14:30:00"
+  /withdrawal/simulation/pool:
+    get:
+      tags:
+        - withdrawal-sim
+      summary: 获取全部模拟数据池
+      description: |
+        返回全部6000条模拟数据（未来30天 x 每天200条）。
+
+        **注意**：此接口数据量大，建议仅用于管理后台调试。
+      parameters:
+        - name: X-Auth-Token
+          in: header
+          description: 用户认证Token（可选）
+          required: false
+          type: string
+      responses:
+        "200":
+          description: 成功
+          schema:
+            type: object
+            properties:
+              code:
+                type: integer
+                example: 0
+              msg:
+                type: string
+                example: ok
+              data:
+                type: object
+                properties:
+                  total:
+                    type: integer
+                    example: 6000
+                  records:
+                    type: array
+                    items:
+                      $ref: "#/definitions/PoolRecord"
+definitions:
+  WithdrawalRecord:
+    type: object
+    description: 提现记录展示格式（前端用）
+    properties:
+      date:
+        type: string
+        description: 日期时间，格式 "05-16 14:32"
+        example: "05-16 14:32"
+      name:
+        type: string
+        description: 姓名（脱敏），只显示姓 + *
+        example: "张*"
+      gender:
+        type: string
+        enum: ["男", "女"]
+        description: 性别
+        example: "男"
+      account_tail:
+        type: string
+        description: 卡号后4位
+        example: "****1234"
+      amount:
+        type: string
+        description: 到账金额文字
+        example: "216万到账"
+  PoolRecord:
+    type: object
+    description: 完整模拟数据记录（数据库格式）
+    properties:
+      sim_date:
+        type: string
+        description: 模拟日期，格式 "YYYY-MM-DD"
+        example: "2026-05-16"
+      record_index:
+        type: integer
+        description: 当天记录序号 0-199
+        example: 42
+      name:
+        type: string
+        description: 完整姓名
+        example: "张伟"
+      gender:
+        type: string
+        enum: ["男", "女"]
+        example: "男"
+      bank_name:
+        type: string
+        description: 银行名称
+        example: "中国工商银行"
+      card_tail:
+        type: string
+        description: 卡号后4位
+        example: "1234"
+      amount_text:
+        type: string
+        description: 到账金额文字
+        example: "216万到账"
+      amount_value:
+        type: integer
+        description: 到账金额数值（单位：分，即人民币x100）
+        example: 2160000
+      sim_time:
+        type: string
+        description: 模拟时间，格式 "YYYY-MM-DD HH:mm:ss"
+        example: "2026-05-16 14:32:05"

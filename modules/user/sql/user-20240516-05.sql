@@ -1,0 +1,3 @@
+-- +migrate Up
+-- 空迁移占位（该迁移已在数据库中执行）
+-- +migrate Down
