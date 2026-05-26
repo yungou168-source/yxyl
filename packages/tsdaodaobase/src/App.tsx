@@ -92,6 +92,9 @@ export class WKRemoteConfig {
     return WKApp.apiClient.get("common/appconfig").then((result) => {
       this.requestSuccess = true;
       this.revokeSecond = result["revoke_second"];
+    }).catch((err) => {
+      console.error("[LoginInfo] requestConfig failed:", err);
+      this.requestSuccess = false;
     });
   }
 }
@@ -315,6 +318,9 @@ export default class WKApp extends ProviderListener {
 
     WKSDK.shared().connectManager.addConnectStatusListener(
       (status: ConnectStatus, reasonCode?: number) => {
+        // Emit event for SignalModule and other listeners
+        WKApp.mittBus.emit("im-connect-status", { status, reasonCode });
+
         if (status === ConnectStatus.ConnectKick) {
           console.log("被踢--->", reasonCode);
           WKApp.shared.logout();
@@ -330,6 +336,13 @@ export default class WKApp extends ProviderListener {
             console.log("连接失败！切换地址->", this.wsaddrs);
           }
         }
+      }
+    );
+
+    WKSDK.shared().connectManager.addConnectDelayListener(
+      (delay: number) => {
+        // Emit event for SignalModule to display latency
+        WKApp.mittBus.emit("im-connect-delay", { delay });
       }
     );
 
@@ -434,10 +447,12 @@ export default class WKApp extends ProviderListener {
     }
 
     WKApp.apiClient.get(`/user/devices/${WKApp.shared.deviceId}`).then((res) => {
-      if (res.id) {
+      if (res && res.id) {
         WKSDK.shared().config.clientMsgDeviceId = res.id;
       }
-    })
+    }).catch((err) => {
+      console.error("[Shared] Register device failed:", err);
+    });
   }
 
   connectIM() {

@@ -1,7 +1,7 @@
 module.exports = {
   productName: "颐享养老", //项目名
   appId: "com.backback.yixiang",
-  copyright: "Copyright © backback", //版权
+  copyright: "Copyright © 2026 颐享养老", //版权
   directories: {
     output: "dist-ele", // 输出文件夹
   },

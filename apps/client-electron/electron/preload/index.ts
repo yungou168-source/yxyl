@@ -1,0 +1,185 @@
+import { contextBridge, ipcRenderer } from "electron";
+
+contextBridge.exposeInMainWorld("__POWERED_ELECTRON__", true);
+
+contextBridge.exposeInMainWorld("ipc", {
+  send: (channel: string, ...args: any[]) => {
+    try {
+      ipcRenderer.send(channel, ...args);
+    } catch (err) {
+      console.error(`[Preload] ipc.send(${channel}) failed:`, err);
+    }
+  },
+  invoke: (channel: string, ...args: any[]): Promise<any> =>
+    ipcRenderer.invoke(channel, ...args),
+  on: (channel: string, listener: (event: Electron.IpcRendererEvent, ...args: any[]) => void) => {
+    ipcRenderer.on(channel, listener);
+  },
+  once: (channel: string, listener: (event: Electron.IpcRendererEvent, ...args: any[]) => void) => {
+    ipcRenderer.once(channel, listener);
+  },
+  setWindowTitle: (title: string): Promise<boolean> =>
+    ipcRenderer.invoke("set-window-title", title),
+  fetchImageBuffer: (url: string): Promise<{ data: number[], contentType: string }> =>
+    ipcRenderer.invoke("fetch-image-buffer", url),
+  copyImageToClipboard: (data: number[], contentType: string): Promise<{ success: boolean }> =>
+    ipcRenderer.invoke("copy-image-to-clipboard", data, contentType),
+});
+
+// ─────────────────────────────────────────────────────────────
+// Profile / 多账号 IPC 通道
+// ─────────────────────────────────────────────────────────────
+contextBridge.exposeInMainWorld("profileAPI", {
+  /** 获取已保存的账号列表 */
+  list: (): Promise<ProfileInfo[]> =>
+    ipcRenderer.invoke("profile:list"),
+
+  /** 获取单个账号信息 */
+  get: (uid: string): Promise<ProfileInfo | undefined> =>
+    ipcRenderer.invoke("profile:get", uid),
+
+  /** 获取上次活动的账号 uid */
+  getLastActive: (): Promise<string | undefined> =>
+    ipcRenderer.invoke("profile:get-last-active"),
+
+  /** 注册/更新账号（登录成功时调用） */
+  onLogin: (info: ProfileInfo): Promise<void> =>
+    ipcRenderer.invoke("profile:on-login", info),
+
+  /** 删除账号 */
+  remove: (uid: string): Promise<void> =>
+    ipcRenderer.invoke("profile:remove", uid),
+
+  /** 获取当前窗口对应的 uid */
+  getCurrentUid: (): Promise<string | undefined> =>
+    ipcRenderer.invoke("profile:get-current-uid"),
+
+  /** 获取指定 uid 的 session ID */
+  getSessionId: (uid: string): Promise<string> =>
+    ipcRenderer.invoke("profile:get-session-id", uid),
+
+  /** 检查某 uid 的窗口是否已打开 */
+  hasWindow: (uid: string): Promise<boolean> =>
+    ipcRenderer.invoke("profile:has-window", uid),
+
+  /** 聚焦到已有账号窗口 */
+  focusWindow: (uid: string): Promise<boolean> =>
+    ipcRenderer.invoke("profile:focus-window", uid),
+
+  /** 关闭指定账号窗口 */
+  closeWindow: (uid: string): Promise<void> =>
+    ipcRenderer.invoke("profile:close-window", uid),
+
+  /** Phase 4: 新建账号窗口登录成功后，将临时 uid 替换为真实 uid */
+  replaceTempUid: (tempUid: string, realUid: string): Promise<boolean> =>
+    ipcRenderer.invoke("profile:replace-temp-uid", { tempUid, realUid }),
+
+  /** 补充：刷新托盘菜单 */
+  refreshMenu: (): Promise<void> =>
+    ipcRenderer.invoke("profile:refresh-menu"),
+
+  /** 补充：新建账号窗口 */
+  createNewWindow: (): Promise<string> =>
+    ipcRenderer.invoke("profile:create-new-window"),
+
+  /** 补充：切换到其他账号窗口 */
+  switchAccount: (uid: string): Promise<boolean> =>
+    ipcRenderer.invoke("profile:switch-account", uid),
+
+  /** 补充：退出当前账号（关闭当前窗口） */
+  logout: (): Promise<{ closed: boolean; shouldQuit: boolean }> =>
+    ipcRenderer.invoke("profile:logout"),
+});
+
+// Type for renderer
+interface ProfileInfo {
+  uid: string;
+  name?: string;
+  avatar?: string;
+  lastLoginAt: number;
+  token?: string;
+  shortNo?: string;
+}
+declare global {
+  interface Window {
+    ipc: {
+      send: (channel: string, ...args: any[]) => void;
+      invoke: (channel: string, ...args: any[]) => Promise<any>;
+      on: (channel: string, listener: (...args: any[]) => void) => void;
+      once: (channel: string, listener: (...args: any[]) => void) => void;
+      setWindowTitle: (title: string) => Promise<boolean>;
+      fetchImageBuffer: (url: string) => Promise<{ data: number[]; contentType: string }>;
+      copyImageToClipboard: (data: number[], contentType: string) => Promise<{ success: boolean }>;
+    };
+    profileAPI: {
+      list: () => Promise<ProfileInfo[]>;
+      get: (uid: string) => Promise<ProfileInfo | undefined>;
+      getLastActive: () => Promise<string | undefined>;
+      onLogin: (info: ProfileInfo) => Promise<void>;
+      remove: (uid: string) => Promise<void>;
+      getCurrentUid: () => Promise<string | undefined>;
+      getSessionId: (uid: string) => Promise<string>;
+      hasWindow: (uid: string) => Promise<boolean>;
+      focusWindow: (uid: string) => Promise<boolean>;
+      closeWindow: (uid: string) => Promise<void>;
+      replaceTempUid: (tempUid: string, realUid: string) => Promise<boolean>;
+      refreshMenu: () => Promise<void>;
+      createNewWindow: () => Promise<string>;
+      switchAccount: (uid: string) => Promise<boolean>;
+      logout: () => Promise<{ closed: boolean; shouldQuit: boolean }>;
+    };
+  }
+}
+
+contextBridge.exposeInMainWorld("electronNotification", {
+  show: (options: any) => ipcRenderer.invoke('show-native-notification', options),
+  close: (tag: string) => ipcRenderer.invoke('close-native-notification', tag),
+  closeAll: () => ipcRenderer.invoke('close-all-native-notifications'),
+  onClicked: (callback: (data: any) => void) => {
+    ipcRenderer.on('notification-clicked', (_event, data) => callback(data));
+  },
+  onActionClicked: (callback: (data: any) => void) => {
+    ipcRenderer.on('notification-action-clicked', (_event, data) => callback(data));
+  },
+  testNotificationIcon: () => ipcRenderer.invoke('test-notification-icon'),
+  // Call notification methods
+  showCallNotification: (fromUID: string, channelInfo: any) => {
+    ipcRenderer.send('show-call-notification', { fromUID, channelInfo });
+  },
+  closeCallNotification: (fromUID: string) => {
+    ipcRenderer.send('close-call-notification', fromUID);
+  },
+  closeCallNotifications: () => {
+    ipcRenderer.send('close-call-notifications');
+  },
+});
+
+contextBridge.exposeInMainWorld("electronLog", {
+  debug: (...args: any[]) => ipcRenderer.send('renderer-log', { level: 'debug', msg: args.map(String).join(' ') }),
+  info: (...args: any[]) => ipcRenderer.send('renderer-log', { level: 'info', msg: args.map(String).join(' ') }),
+  error: (...args: any[]) => ipcRenderer.send('renderer-log', { level: 'error', msg: args.map(String).join(' ') }),
+  warn: (...args: any[]) => ipcRenderer.send('renderer-log', { level: 'warn', msg: args.map(String).join(' ') }),
+});
+
+// Catch all uncaught errors in renderer process
+window.addEventListener('error', (event) => {
+  const error = event.error || {};
+  const stack = error.stack || (event as any).reason?.stack || '';
+  const message = event.message || String(error);
+  ipcRenderer.send('renderer-log', {
+    level: 'error',
+    msg: `[Uncaught Error] ${message}\nStack: ${stack}`,
+  });
+});
+
+// Catch all unhandled promise rejections in renderer process
+window.addEventListener('unhandledrejection', (event) => {
+  const reason = event.reason;
+  const reasonStr = reason instanceof Error
+    ? `${reason.message}\nStack: ${reason.stack}`
+    : String(reason);
+  ipcRenderer.send('renderer-log', {
+    level: 'error',
+    msg: `[Unhandled Promise Rejection] ${reasonStr}`,
+  });
+});

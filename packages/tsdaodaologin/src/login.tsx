@@ -1,6 +1,6 @@
 
 import React, { Component } from "react";
-import { Button, Toast } from '@douyinfe/semi-ui';
+import { Button, Toast, Avatar, Spin } from '@douyinfe/semi-ui';
 import './login.css'
 import { WKApp, Provider } from "@tsdaodao/base"
 import { LoginType, LoginVM } from "./login_vm";
@@ -10,6 +10,17 @@ type LoginState = {
     passwordVisible: boolean;
     registerPasswordVisible: boolean;
     confirmPasswordVisible: boolean;
+    savedProfiles: SavedProfile[];
+    loadingProfiles: boolean;
+}
+
+type SavedProfile = {
+    uid: string;
+    name?: string;
+    avatar?: string;
+    lastLoginAt: number;
+    token?: string;
+    shortNo?: string;
 }
 
 type LoginProps = {
@@ -23,7 +34,33 @@ class Login extends Component<LoginProps, LoginState> {
             passwordVisible: false,
             registerPasswordVisible: false,
             confirmPasswordVisible: false,
+            savedProfiles: [],
+            loadingProfiles: true,
         };
+    }
+
+    componentDidMount() {
+        this.loadSavedProfiles();
+    }
+
+    async loadSavedProfiles() {
+        try {
+            // 使用 __POWERED_ELECTRON__ 检测 Electron 环境
+            if (typeof window !== 'undefined' && (window as any).__POWERED_ELECTRON__ && (window as any).profileAPI) {
+                const profiles = await (window as any).profileAPI.list().catch((err: any) => {
+                    console.error("[Login] profileAPI.list failed:", err);
+                    return [];
+                });
+                // 过滤掉临时 uid，只显示已保存的正式账号
+                const saved = (Array.isArray(profiles) ? profiles : []).filter((p: SavedProfile) => p && p.uid && !p.uid.startsWith('__new__'));
+                this.setState({ savedProfiles: saved, loadingProfiles: false });
+            } else {
+                this.setState({ savedProfiles: [], loadingProfiles: false });
+            }
+        } catch (err) {
+            console.error("[Login] loadSavedProfiles failed:", err);
+            this.setState({ savedProfiles: [], loadingProfiles: false });
+        }
     }
 
     handlePhoneInput = (e: React.FormEvent<HTMLInputElement>) => {
@@ -70,7 +107,75 @@ class Login extends Component<LoginProps, LoginState> {
         }
     };
 
+    /** 快速切换到已保存的账号 */
+    handleQuickLogin = async (profile: SavedProfile) => {
+        if (!(window as any).__POWERED_ELECTRON__ || !(window as any).profileAPI) {
+            Toast.error("非客户端环境，无法切换账号");
+            return;
+        }
+        try {
+            const hasWindow = await (window as any).profileAPI.hasWindow(profile.uid).catch((err: any) => {
+                console.error("[Login] hasWindow failed:", err);
+                return false;
+            });
+            if (hasWindow) {
+                await (window as any).profileAPI.focusWindow(profile.uid).catch((err: any) => {
+                    console.error("[Login] focusWindow failed:", err);
+                });
+                return;
+            }
+            // 窗口不存在，创建新窗口
+            const result = await (window as any).profileAPI.createNewWindow().catch((err: any) => {
+                console.error("[Login] createNewWindow failed:", err);
+                return { success: false, error: "新建窗口失败" };
+            });
+            if (!result || !result.success) {
+                Toast.error((result as any)?.error || "新建窗口失败");
+            }
+        } catch (err) {
+            console.error("[Login] handleQuickLogin failed:", err);
+            Toast.error("切换账号失败");
+        }
+    };
+
+    /** 新建账号窗口 */
+    handleCreateNewAccount = async () => {
+        if (!(window as any).__POWERED_ELECTRON__ || !(window as any).profileAPI) {
+            Toast.error("非客户端环境，无法新建账号窗口");
+            return;
+        }
+        try {
+            const result = await (window as any).profileAPI.createNewWindow().catch((err: any) => {
+                console.error("[Login] createNewWindow failed:", err);
+                return { success: false, error: "新建窗口失败" };
+            });
+            if (!result || !result.success) {
+                Toast.error((result as any)?.error || "新建窗口失败");
+            }
+        } catch (err) {
+            console.error("[Login] handleCreateNewAccount failed:", err);
+        }
+    };
+
+    getDisplayName(profile: SavedProfile): string {
+        return profile.name || profile.shortNo || profile.uid || '未知账号';
+    }
+
+    formatLastLogin(timestamp: number): string {
+        if (!timestamp) return '';
+        const date = new Date(timestamp);
+        const now = new Date();
+        const diff = now.getTime() - date.getTime();
+        const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+        if (days === 0) return '今天';
+        if (days === 1) return '昨天';
+        if (days < 7) return `${days}天前`;
+        return date.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' });
+    }
+
     render() {
+        const { savedProfiles, loadingProfiles } = this.state;
+
         return <Provider create={() => {
             const vm = new LoginVM();
             (this as any)._vm = vm;
@@ -79,8 +184,83 @@ class Login extends Component<LoginProps, LoginState> {
         }} render={(vm: LoginVM) => {
             const showLogin = vm.panelType === "login";
             const showRegister = vm.panelType === "register";
+
+            // 使用 __POWERED_ELECTRON__ 检测 Electron 环境
+            const isElectron = typeof window !== 'undefined' && !!(window as any).__POWERED_ELECTRON__;
+
             return <div className="wk-login">
                 <div className="wk-login-content">
+                    {/* 已保存账号快捷登录区域 */}
+                    {isElectron && (
+                        <div className="wk-login-saved-accounts" style={{
+                            marginBottom: 16,
+                            padding: '12px',
+                            background: '#FAFAFA',
+                            borderRadius: 8,
+                            border: '1px solid #EEE',
+                        }}>
+                            <div style={{ fontSize: 12, color: '#999', marginBottom: 8 }}>
+                                已保存的账号
+                            </div>
+                            {loadingProfiles ? (
+                                <div style={{ display: 'flex', justifyContent: 'center', padding: 8 }}>
+                                    <Spin />
+                                </div>
+                            ) : savedProfiles.length === 0 ? (
+                                <div style={{ textAlign: 'center', color: '#CCC', fontSize: 13, padding: '4px 0' }}>
+                                    暂无已保存账号
+                                </div>
+                            ) : (
+                                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                                    {savedProfiles.slice(0, 4).map((profile) => (
+                                        <div
+                                            key={profile.uid}
+                                            onClick={() => this.handleQuickLogin(profile)}
+                                            style={{
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                gap: 6,
+                                                padding: '6px 12px',
+                                                background: '#FFF',
+                                                border: '1px solid #EEE',
+                                                borderRadius: 20,
+                                                cursor: 'pointer',
+                                                transition: 'all 0.2s',
+                                            }}
+                                            title={`最后登录: ${this.formatLastLogin(profile.lastLoginAt)}`}
+                                        >
+                                            <Avatar size="extra-small" style={{ background: '#E46342', color: '#FFF' }}>
+                                                {this.getDisplayName(profile).charAt(0)}
+                                            </Avatar>
+                                            <span style={{ fontSize: 13, color: '#333', maxWidth: 80, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                                {this.getDisplayName(profile)}
+                                            </span>
+                                        </div>
+                                    ))}
+                                    {savedProfiles.length > 4 && (
+                                        <div
+                                            onClick={this.handleCreateNewAccount}
+                                            style={{
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                gap: 4,
+                                                padding: '6px 12px',
+                                                background: '#FFF',
+                                                border: '1px dashed #DDD',
+                                                borderRadius: 20,
+                                                cursor: 'pointer',
+                                                fontSize: 13,
+                                                color: '#999',
+                                            }}
+                                        >
+                                            +{savedProfiles.length - 4} 更多
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    )}
+
                     {/* Login Panel */}
                     <div className={classNames("wk-login-panel", showLogin ? "wk-login-panel-active" : "wk-login-panel-hidden")}>
                         <div className="wk-login-panel-logo">
@@ -200,7 +380,7 @@ class Login extends Component<LoginProps, LoginState> {
                                             }
                                         }
                                         vm.requestLoginWithUsernameAndPwd(fullPhone, vm.password).catch((err: any) => {
-                                            Toast.error(err.msg || "登录失败，请检查账号密码");
+            Toast.error(err?.msg || err?.message || String(err) || "登录失败，请检查账号密码");
                                         });
                                     }}
                                 >
@@ -399,7 +579,7 @@ class Login extends Component<LoginProps, LoginState> {
                                         }
 
                                         vm.requestRegister(vm.registerName.trim(), vm.registerPhone, vm.registerPassword, vm.registerInviteCode?.trim() || '').catch((err: any) => {
-                                            Toast.error(err.msg || err || "注册失败，请稍后重试");
+                                            Toast.error(err?.msg || err?.message || String(err) || "注册失败，请稍后重试");
                                         });
                                     }}
                                 >

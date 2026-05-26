@@ -1,3 +1,4 @@
+import { Toast } from "@douyinfe/semi-ui";
 import { MediaMessageContent, MessageContent } from "wukongimjssdk"
 import React from "react"
 import "./index.css"
@@ -37,18 +38,12 @@ const playStatusWaitPlay = 1 // 等待播放
 const playStatusPlaying = 2 // 播放中
 const playStatusDownloading = 3 // 下载中
 
-let voicePlayer = new BenzAMRRecorder();
-
 export interface VoiceCellState {
     playStatus:number
     progress:number
 }
 
 export class VoiceCell extends MessageCell<any,VoiceCellState> {
-    //  canvasRef = React.createRef();
-    //  waveform;
-    //  timeFormat = "00:00"
-    //  voicePlayer
     canvasRef!:React.RefObject<any>
     lightWavformRef!:React.RefObject<any>
     timeRef!:React.RefObject<any>
@@ -56,7 +51,7 @@ export class VoiceCell extends MessageCell<any,VoiceCellState> {
     waveform!:Uint8Array
     timeFormat!:string
     timer?:NodeJS.Timeout
-
+    private voicePlayer: any = null
 
     constructor(props:any) {
         super(props)
@@ -73,6 +68,22 @@ export class VoiceCell extends MessageCell<any,VoiceCellState> {
             this.waveform = new Uint8Array(atob(this.content.waveform).split('').map(char => char.charCodeAt(0)));
         }
         this.timeFormat = this.formatSecond(this.content.timeTrad)
+    }
+
+    private getOrCreateVoicePlayer() {
+        if (!this.voicePlayer) {
+            this.voicePlayer = new BenzAMRRecorder()
+        }
+        return this.voicePlayer
+    }
+
+    componentWillUnmount() {
+        if (this.voicePlayer?.isPlaying?.()) {
+            this.voicePlayer.stop()
+        }
+        if (this.timer) {
+            clearInterval(this.timer)
+        }
     }
 
     formatSecond(s:any) {
@@ -94,100 +105,103 @@ export class VoiceCell extends MessageCell<any,VoiceCellState> {
         return minuteStr + ":" + secondStr
     }
 
-    componentWillUnmount() {
-        if (voicePlayer.isPlaying()) {
-            voicePlayer.stop();
-        }
-        if (this.timer) {
-            clearInterval(this.timer)
-        }
-    }
-
     playOrPauseVoice(e:any) {
-        if (voicePlayer.isPlaying()) {
-            voicePlayer.stop();
-            
-            this.setState({
-                playStatus: playStatusWaitPlay,
-            })
-
-            // 当前播放中暂停
+        if (this.voicePlayer?.isPlaying?.()) {
+            this.voicePlayer.stop()
+            this.setState({ playStatus: playStatusWaitPlay })
             if (e.currentTarget.className.indexOf('voicePlaying') > -1) {
                 return;
             }
         }
-        voicePlayer = new BenzAMRRecorder()
+
         const { message } = this.props
+        const voiceURL = WKApp.dataSource.commonDataSource.getFileURL(this.content.url)
 
-        const voiceURL = WKApp.dataSource.commonDataSource.getFileURL(this.content.url);
+        const initAndPlay = (arrayBuffer: ArrayBuffer) => {
+            const isDetached = (arr: ArrayBuffer) => {
+                try {
+                    new Uint8Array(arr)
+                    return false
+                } catch {
+                    return true
+                }
+            }
 
-        if (message.voiceBuff) {
-            voicePlayer.initWithArrayBuffer(message.voiceBuff).then(() => {
-                voicePlayer.play();
-            });
-        } else {
-            this.setState({
-                playStatus: playStatusDownloading,
+            if (isDetached(arrayBuffer)) {
+                Toast.error('语音文件已过期，请重新下载')
+                this.setState({ playStatus: playStatusWaitPlay })
+                if (message.voiceBuff === arrayBuffer) {
+                    message.voiceBuff = undefined
+                }
+                return
+            }
+
+            const newPlayer = new BenzAMRRecorder()
+            this.voicePlayer = newPlayer
+
+            newPlayer.onPlay?.(() => {
+                this.setState({ playStatus: playStatusPlaying })
+                this.timer = setInterval(() => {
+                    const currentPlayer = this.voicePlayer
+                    if (!currentPlayer) return
+                    const progress = (currentPlayer.getCurrentPosition() / currentPlayer.getDuration()) * 100
+                    if (this.lightWavformRef.current) {
+                        this.lightWavformRef.current.style.width = `${progress}%`
+                    }
+                    if (this.timeRef.current) {
+                        this.timeRef.current.innerText = this.formatSecond(currentPlayer.getDuration() - currentPlayer.getCurrentPosition())
+                    }
+                }, 200)
             })
-            const p = new Promise((resolve, reject) => {
-                let xhr = new XMLHttpRequest();
-                xhr.open('GET', voiceURL, true);
-                xhr.responseType = 'arraybuffer';
-                xhr.onload = function () {
-                    resolve(this.response);
-                };
-                xhr.onerror = function () {
-                    reject(new Error('Failed to fetch ' + voiceURL));
-                };
-                xhr.send();
-            });
-            p.then((array) => {
-                message.voiceBuff = array
-                voicePlayer.initWithArrayBuffer(array).then(() => {
-                    voicePlayer.play();
-                });
+
+            newPlayer.onEnded?.(() => {
+                if (this.timer) {
+                    clearInterval(this.timer)
+                    this.timer = undefined
+                }
+                this.setState({ playStatus: playStatusWaitPlay })
+                if (this.lightWavformRef.current) {
+                    this.lightWavformRef.current.style.width = `0%`
+                }
+                if (this.timeRef.current) {
+                    this.timeRef.current.innerText = this.formatSecond(this.content.timeTrad)
+                }
+            })
+
+            newPlayer.initWithArrayBuffer(arrayBuffer).then(() => {
+                newPlayer.play()
+            }).catch((err: any) => {
+                console.error('[VoiceCell] initWithArrayBuffer error:', err)
+                Toast.error('语音播放失败')
+                this.setState({ playStatus: playStatusWaitPlay })
             })
         }
 
-
-        voicePlayer.onPlay(() => {
-            this.setState({
-                playStatus: playStatusPlaying,
-            })
-            // 优化: 减少更新频率从100ms到200ms，减少50%的CPU使用
-            this.timer = setInterval(() => {
-                const progress = (voicePlayer.getCurrentPosition() / voicePlayer.getDuration()) * 100
-                // console.log(progress)
-                if (this.lightWavformRef.current) {
-                    this.lightWavformRef.current.style.width = `${progress}%`
+        if (message.voiceBuff) {
+            initAndPlay(message.voiceBuff)
+        } else {
+            this.setState({ playStatus: playStatusDownloading })
+            const p = new Promise<ArrayBuffer>((resolve, reject) => {
+                let xhr = new XMLHttpRequest()
+                xhr.open('GET', voiceURL, true)
+                xhr.responseType = 'arraybuffer'
+                xhr.onload = function () {
+                    resolve(this.response)
                 }
-                if (this.timeRef.current) {
-                    this.timeRef.current.innerText = this.formatSecond(voicePlayer.getDuration() - voicePlayer.getCurrentPosition())
+                xhr.onerror = function () {
+                    reject(new Error('Failed to fetch ' + voiceURL))
                 }
-                // this.setState({
-                //     progress: (this.voicePlayer.getCurrentPosition()/this.content.timeTrad)*100,
-                // })
-
-            }, 200); // 优化: 从100ms改为200ms，减少CPU使用但保持流畅度
-        });
-
-        voicePlayer.onEnded(() => {
-            console.log("播放结束");
-            if(this.timer) {
-                clearInterval(this.timer)
-                this.timer = undefined
-            }
-           
-            this.setState({
-                playStatus: playStatusWaitPlay,
+                xhr.send()
             })
-            if (this.lightWavformRef.current) {
-                this.lightWavformRef.current.style.width = `0%`
-            }
-            if (this.timeRef.current) {
-                this.timeRef.current.innerText = this.formatSecond(voicePlayer.getDuration())
-            }
-        });
+            p.then((array) => {
+                message.voiceBuff = array
+                initAndPlay(array)
+            }).catch((err) => {
+                console.error('下载语音失败:', err)
+                Toast.error('下载语音失败，请检查网络')
+                this.setState({ playStatus: playStatusWaitPlay })
+            })
+        }
     }
 
     getPlayStatusClassname() {

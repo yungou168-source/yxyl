@@ -26,19 +26,32 @@ export class ConversationProvider implements IConversationProvider {
 
         return await axios.delete("message", {
             data: params
-        })
+        }).catch((err: any) => {
+            console.error('删除消息失败', err);
+            const msg = err?.msg || err?.message || (typeof err === 'string' ? err : '删除消息失败，请检查网络');
+            return Promise.reject(new Error(msg));
+        });
     }
     revokeMessage(message: Message): Promise<void> {
         return WKApp.apiClient.post(`message/revoke?channel_id=${message.channel.channelID}&channel_type=${message.channel.channelType}&message_id=${message.messageID}&client_msg_no=${message.clientMsgNo}`)
+            .catch((err) => {
+                if (!err || typeof err !== "object") {
+                    return Promise.reject({ msg: "撤回失败，请检查网络连接" });
+                }
+                if (!err.msg) {
+                    return Promise.reject({ msg: err.message || err.msg || "撤回失败，请稍后重试" });
+                }
+                return Promise.reject(err);
+            });
     }
 
 
     markConversationUnread(channel: Channel, unread: number): Promise<void> {
         return WKApp.apiClient.put('coversation/clearUnread', { "channel_id": channel.channelID, "channel_type": channel.channelType, "unread": unread > 0 ? unread : 0 }).catch(function (error) {
-            console.log(error);
-            return error;
+            console.error('标记未读失败', error);
+            const msg = error?.msg || error?.message || (typeof error === 'string' ? error : '标记未读失败，请检查网络');
+            return Promise.reject(new Error(msg));
         });
-
     }
 
     // 同步消息 由于isdelete导致可能一页消息数量不够 甚至没有，所以 syncGetMessages 写成回调

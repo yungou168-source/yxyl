@@ -15,11 +15,21 @@ import { BillModule } from '@tsdaodao/bill';
 window.onerror = (message, source, lineno, colno, error) => {
   const err = `[RENDERER ERROR] ${message} at ${source}:${lineno}:${colno}\nStack: ${error?.stack || "no stack"}`;
   console.error(err);
+  // Forward to main process log if available
+  if ((window as any).__POWERED_ELECTRON__) {
+    (window as any).ipc?.send?.('renderer-log', { level: 'error', msg: err });
+  }
   return false;
 };
 window.onunhandledrejection = (event) => {
-  const err = `[RENDERER UNHANDLED] Promise rejected: ${event.reason?.stack || event.reason}`;
+  const reasonStr = event.reason instanceof Error
+    ? `${event.reason.message}\nStack: ${event.reason.stack}`
+    : String(event.reason);
+  const err = `[RENDERER UNHANDLED] Promise rejected: ${reasonStr}`;
   console.error(err);
+  if ((window as any).__POWERED_ELECTRON__) {
+    (window as any).ipc?.send?.('renderer-log', { level: 'error', msg: err });
+  }
 };
 
 // API地址: 生产环境指向 www.backback.org，与 web 版保持一致

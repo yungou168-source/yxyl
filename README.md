@@ -1,4 +1,4 @@
-# 颐享养老 PC 端
+# IM PC 端
 
 <a href="https://zh-hans.react.dev/" target="_blank" rel="noopener" style="display:inline-block;">
 	<img src="https://img.shields.io/badge/React-17.0.2-%236CB52D.svg?logo=React" alt="React" />
@@ -27,15 +27,11 @@
 <a href="https://turbo.build/repo" target="_blank" rel="noopener" style="display:inline-block;">
 	<img src="https://img.shields.io/badge/turbo-2.0.9-%236CB52D.svg?logo=Turbo&logoColor=FFF" alt="Turbo" />
 </a> &nbsp;
-<a href="https://githubim.com/" target="_blank" rel="noopener" style="display:inline-block;">
-	<img src="https://img.shields.io/badge/WukongIm-1.2.10-%236CB52D.svg?logo=WukonIm" alt="Wukongim" />
-</a> &nbsp;
-
-📚 [在线文档](https://tsdaodao.com/) | 🚀 [演示地址](https://web.botgate.cn/)（账号/密码：15900000002/a1234567）
+📚 Online Docs | 🚀 Demo (account/password: 15900000002/a1234567)
 
 ## 简介
 
-颐享养老 PC 端支持 Web 端、Mac 端、Windows 端、Linux 端，是一款高颜值 IM 即时通讯聊天软件，让企业轻松拥有自己的即时通讯软件。
+颐享养老 PC 端，支持 Web 端、Mac 端、Windows 端、Linux 端。
 
 ## Web 版本运行
 

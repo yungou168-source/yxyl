@@ -7,6 +7,7 @@ import WKApp from "../../App";
 import RouteContext, { FinishButtonContext, RouteContextConfig } from "../../Service/Context";
 import { WKAvatarEditor } from "../WKAvatarEditor";
 import WKAvatar from "../WKAvatar";
+import { Toast } from "@douyinfe/semi-ui";
 import "./index.css"
 
 export interface ChannelAvatarProps {
@@ -26,7 +27,8 @@ export class ChannelAvatar extends Component<ChannelAvatarProps>{
         return axios.post(`groups/${channel.channelID}/avatar`, param, {
             headers: { "Content-Type": "multipart/form-data", "token": WKApp.loginInfo.token || "" },
         }).catch(error => {
-            console.log('文件上传失败！->', error);
+            console.error('上传群头像失败', error);
+            Toast.error('上传群头像失败，请检查网络');
         })
     }
     onFileChange() {

@@ -3,7 +3,7 @@
   "version": "1.0.8",
   "private": true,
   "description": "颐享养老桌面客户端（独立打包，不依赖Web前端）",
-  "main": "out/main/index.js",
+  "main": "electron/main/out/index.js",
   "homepage": "./",
   "scripts": {
     "dev": "concurrently -k -n=renderer,ele -c=green,blue \"yarn start:renderer\" \"wait-on http://localhost:3001 && yarn start:electron\"",
@@ -18,12 +18,12 @@
     "build-ele:mac": "npm-run-all build electron:build:mac",
     "build-ele:linux": "npm-run-all build electron:build:linux",
     "build-ele:all": "npm-run-all build electron:build:all",
-    "compile:electron": "tsc -p tsconfig.json",
-    "electron:build:win": "tsc -p tsconfig.json && electron-builder -c electron-builder.js --win",
-    "electron:build:mac": "tsc -p tsconfig.json && electron-builder -c electron-builder.js --mac",
-    "electron:build:linux": "tsc -p tsconfig.json && electron-builder -c electron-builder.js --linux",
-    "electron:build:all": "tsc -p tsconfig.json && electron-builder -c electron-builder.js -mw",
-    "clean": "rimraf node_modules build out dist .turbo",
+    "compile:electron": "tsc -p tsconfig.json && tsc -p tsconfig.preload.json",
+    "electron:build:win": "tsc -p tsconfig.json && tsc -p tsconfig.preload.json && electron-builder -c electron-builder.js --win",
+    "electron:build:mac": "tsc -p tsconfig.json && tsc -p tsconfig.preload.json && electron-builder -c electron-builder.js --mac",
+    "electron:build:linux": "tsc -p tsconfig.json && tsc -p tsconfig.preload.json && electron-builder -c electron-builder.js --linux",
+    "electron:build:all": "tsc -p tsconfig.json && tsc -p tsconfig.preload.json && electron-builder -c electron-builder.js -mw",
+    "clean": "rimraf node_modules build out electron/main/out electron/preload/out dist .turbo",
     "tauri": "tauri"
   },
   "dependencies": {

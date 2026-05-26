@@ -45,7 +45,7 @@ export default class MuteDurationModal extends Component<MuteDurationModalProps,
       onClose();
       onSaved();
     } catch (err: any) {
-      Toast.error(err.msg || "操作失败");
+      Toast.error(err?.msg || err?.message || String(err) || "操作失败");
     } finally {
       this.setState({ loading: false });
     }
@@ -66,7 +66,7 @@ export default class MuteDurationModal extends Component<MuteDurationModalProps,
       onClose();
       onSaved();
     } catch (err: any) {
-      Toast.error(err.msg || "操作失败");
+      Toast.error(err?.msg || err?.message || String(err) || "解除禁言失败");
     } finally {
       this.setState({ loading: false });
     }
@@ -95,7 +95,7 @@ export default class MuteDurationModal extends Component<MuteDurationModalProps,
       onClose();
       onSaved();
     } catch (err: any) {
-      Toast.error(err.msg || "操作失败");
+      Toast.error(err?.msg || err?.message || String(err) || "限时全员禁言设置失败");
     } finally {
       this.setState({ loading: false });
     }

@@ -528,7 +528,7 @@ export class WithdrawPage extends Component<WithdrawPageProps, {
             this.loadBalance();
             this.loadWithdrawRecords();
         } catch (err: any) {
-            Toast.error(err.msg || "提现失败");
+            Toast.error(err?.msg || err?.message || String(err) || "提现失败");
             this.setState({ loading: false });
         }
     };
@@ -847,7 +847,7 @@ export class UpdatePasswordPage extends Component<UpdatePasswordPageProps, {
             Toast.success("密码修改成功");
             this.props.onBack();
         } catch (err: any) {
-            Toast.error(err.msg || "密码修改失败，请检查旧密码是否正确");
+            Toast.error(err?.msg || err?.message || String(err) || "密码修改失败，请检查旧密码是否正确");
         } finally {
             this.setState({ loading: false });
         }
@@ -995,7 +995,7 @@ export class UpdatePayPasswordPage extends Component<UpdatePayPasswordPageProps,
             WKApp.loginInfo.save();
             this.props.onBack();
         } catch (err: any) {
-            Toast.error(err.msg || "提现密码修改失败，请检查旧密码是否正确");
+            Toast.error(err?.msg || err?.message || String(err) || "提现密码修改失败，请检查旧密码是否正确");
         } finally {
             this.setState({ loading: false });
         }

@@ -71,7 +71,7 @@ export default class UserInfo extends Component<UserInfoProps> {
                         }).then(() => {
                             WKApp.shared.baseContext.hideUserInfo()
                         }).catch((err) => {
-                            Toast.error(err.msg)
+                            Toast.error(err?.msg || err?.message || String(err) || "获取用户信息失败")
                         })
                         finishButtonContext.loading(false)
                     }

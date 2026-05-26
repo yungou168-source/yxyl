@@ -4,6 +4,7 @@ import Provider from "../../Service/Provider";
 import ConversationVM from "./vm";
 import "./index.css"
 import { MessageWrap } from "../../Service/Model";
+import { cloneMessageContent } from "../../Utils/messageClone";
 import WKApp from "../../App";
 import { RevokeCell } from "../../Messages/Revoke";
 import { MessageContentTypeConst } from "../../Service/Const";
@@ -58,7 +59,7 @@ export class Conversation extends Component<ConversationProps> implements Conver
 
     fowardMessageUI(message: Message): void {
         WKApp.shared.baseContext.showConversationSelect((channels: Channel[]) => {
-            let cloneContent = message.content // TODO:这里理论上需要clone一份 但是不clone也没发现问题
+            const cloneContent = cloneMessageContent(message.content);
             for (const channel of channels) {
                 this.sendMessage(cloneContent, channel)
             }
@@ -591,7 +592,7 @@ export class Conversation extends Component<ConversationProps> implements Conver
                                     return
                                 }
                                 for (const message of messages) {
-                                    let cloneContent = message.content // TODO:这里理论上需要clone一份 但是不clone也没发现问题
+                                    const cloneContent = cloneMessageContent(message.content);
                                     for (const channel of channels) {
                                         this.sendMessage(cloneContent, channel)
                                     }

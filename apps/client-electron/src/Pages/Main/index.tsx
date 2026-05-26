@@ -64,6 +64,7 @@ export class MainPage extends Component {
             this.startupDone = true;
 
             // 使用 WKApp.shared.startup() 来启动应用（与 Web 版本保持一致）
+            // 会话列表会在 MainVM.didMount 中自动打开（通过设置 currentMenus = menusList[0]）
             try {
                 WKApp.shared.startup();
                 console.log("[MainPage] WKApp.startup() completed");

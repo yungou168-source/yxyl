@@ -115,9 +115,16 @@ export default class WKBase
   }
 
   showGlobalModal(options: GlobalModalOptions) {
+    // Always ensure onCancel is set so the close button works
+    const mergedOptions = {
+      ...options,
+      onCancel: options.onCancel ?? (() => {
+        this.hideGlobalModal();
+      }),
+    };
     this.setState({
       showGlobalModal: true,
-      globalModalOptions: options,
+      globalModalOptions: mergedOptions,
     });
   }
   hideGlobalModal() {
@@ -244,7 +251,7 @@ export default class WKBase
           {alertContent}
         </Modal>
         <Modal
-          closable={this.state.globalModalOptions?.closable}
+          closable={true}
           className={this.state.globalModalOptions?.className}
           visible={this.state.showGlobalModal}
           width={this.state.globalModalOptions?.width}

@@ -92,7 +92,7 @@ export class BankCardEditPage extends Component<
                 WKApp.routeLeft.pop();
             }
         } catch (err: any) {
-            Toast.error(err.msg || (bankCard ? "修改失败" : "添加失败"));
+            Toast.error(err?.msg || err?.message || String(err) || (bankCard ? "修改失败" : "添加失败"));
         } finally {
             this.setState({ loading: false });
         }

@@ -13,6 +13,7 @@ import { SendackPacket, Setting } from "wukongimjssdk";
 import MergeforwardContent from "../../Messages/Mergeforward";
 import { TypingListener, TypingManager } from "../../Service/TypingManager";
 import { ProhibitwordsService } from "../../Service/ProhibitwordsService";
+import { Toast } from "@douyinfe/semi-ui";
 import { SuperGroup } from "../../Utils/const";
 
 export default class ConversationVM extends ProviderListener {
@@ -184,7 +185,13 @@ export default class ConversationVM extends ProviderListener {
             return
         }
 
-        WKApp.conversationProvider.deleteMessages(deletedMessages)
+        try {
+            await WKApp.conversationProvider.deleteMessages(deletedMessages)
+        } catch (err: any) {
+            console.error('删除消息失败', err);
+            Toast.error(err?.message || '删除消息失败，请检查网络');
+            return;
+        }
 
         this.deleteMessagesFromLocal(deletedMessages)
     }
@@ -503,7 +510,7 @@ export default class ConversationVM extends ProviderListener {
     }
 
     // 是否有“输入中”的消息
-    hasTyingMessage() {
+    hasTypingMessage() {
         if (this.messagesOfOrigin.length === 0) {
             return false
         }
@@ -531,7 +538,7 @@ export default class ConversationVM extends ProviderListener {
     // 添加“输入中”这条消息
     addTypingMessage(notify: boolean = true) {
         const typingMessage = this.getTypingMessage()
-        if (!this.hasTyingMessage() && typingMessage) {
+        if (!this.hasTypingMessage() && typingMessage) {
             this.appendMessage(typingMessage)
             if (notify) {
                 this.notifyListener()

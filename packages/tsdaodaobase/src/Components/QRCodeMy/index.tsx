@@ -26,7 +26,7 @@ export default class QRCodeMy extends Component<QRCodeMyProps, QRCodeMyState> {
 
     async request() {
         const resp = await WKApp.dataSource.commonDataSource.qrcodeMy().catch((err) => {
-            Toast.error(err.msg)
+            Toast.error(err?.msg || err?.message || String(err) || "获取我的二维码失败")
         })
         if (resp) {
             this.setState({

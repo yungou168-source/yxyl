@@ -5,6 +5,8 @@
     width: var(--sider-width);
     height: 100%;
     background-color: var(--wk-color-secondary);
+    display: flex;
+    flex-direction: column;
 }
 
 
@@ -12,7 +14,7 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    height: 100%;
+    flex: 1;
     position: relative;
 }
 
@@ -66,9 +68,14 @@
     color: var(--wk-color-primary);
 }
 
+/* 更多设置图标 - 固定在左下角 */
 .wk-main-sider-setting-box {
     position: absolute;
-    bottom: 30px;
+    bottom: 10px;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: center;
 }
 
 .wk-main-sider-setting {
@@ -80,8 +87,6 @@
     align-items: center;
     cursor: pointer;
 }
-
-
 
 .wk-sider-setting-position-re {
     position: relative;
@@ -130,20 +135,26 @@
     transform: rotateZ(-45deg);
 }
 
+/* 信号模块 - 隐藏（已在设置图标上方） */
+.wk-main-sider-signal-box {
+    display: none;
+}
+
+/* 更多设置下拉菜单 */
 .wk-sider-setting-list {
-    position: absolute;
+    position: fixed;
     left: var(--sider-width);
-    bottom: 0;
+    bottom: 10px;
     z-index: 1;
     width: 140px;
     box-shadow: rgb(0 0 0 / 50%) 2px 5px 8px;
     color: #fdfdfd;
     background-color: #333;
-   border-radius: 4px;
+    border-radius: 4px;
 
-   transform: scale(0);
-   transition: opacity .2s cubic-bezier(.2,0,.2,1),transform .2s cubic-bezier(.2,0,.2,1)!important;
-   transform-origin: left bottom;
+    transform: scale(0);
+    transition: opacity .2s cubic-bezier(.2,0,.2,1),transform .2s cubic-bezier(.2,0,.2,1)!important;
+    transform-origin: left bottom;
 }
 
 .wk-sider-setting-list.open {
@@ -153,9 +164,13 @@
 .wk-sider-setting-list li {
     height: 46px;
     display: flex;
-   align-items: center;
-   padding-left: 20px;
-   cursor: pointer;
+    align-items: center;
+    padding-left: 20px;
+    cursor: pointer;
+}
+
+.wk-sider-setting-list li:hover {
+    background-color: #444;
 }
 
 .wk-main-sider-item-badge {
@@ -203,7 +218,7 @@
 .wk-main-sider-modal .semi-modal-content  {
     border: none !important;
     padding: 0px !important;
-  }
+}
   
   .wk-main-sider-modal .semi-modal-close {
       display: none;

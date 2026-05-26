@@ -4,6 +4,7 @@ import WKApp from "../../App";
 import MessageBase from "../Base";
 import { MessageCell } from "../MessageCell";
 import "./index.css"
+import { Toast } from "@douyinfe/semi-ui";
 
 export class VideoContent extends MediaMessageContent {
     url!: string  // 小视频下载地址
@@ -104,13 +105,17 @@ export class VideoCell extends MessageCell<any, VideoCellState> {
         const { playProgress } = this.state
         const content = message.content as VideoContent
         const actSize = this.videoScale(content.width, content.height)
+
+        const videoSrc = content.url ? WKApp.dataSource.commonDataSource.getFileURL(content.url) : "";
+        const coverSrc = content.cover ? WKApp.dataSource.commonDataSource.getImageURL(content.cover) : "";
+
         return <MessageBase hiddeBubble={true} message={message} context={context}>
 
             <div className="wk-message-video" style={{ width: actSize.width, height: '100%' }}>
                 <div className="wk-message-video-content">
                     <span className="wk-message-video-content-time">{this.secondFormat(content.second - playProgress)}</span>
                     <div className="wk-message-video-content-video">
-                        <video poster={WKApp.dataSource.commonDataSource.getImageURL(content.cover)} width={actSize.width} height={actSize.height} controls onTimeUpdate={(evet) => {
+                        <video poster={coverSrc} width={actSize.width} height={actSize.height} controls onTimeUpdate={(evet) => {
                             const video = evet.target as HTMLVideoElement
                             this.setState({
                                 playProgress: video.currentTime,
@@ -120,7 +125,7 @@ export class VideoCell extends MessageCell<any, VideoCellState> {
                                 playProgress: 0,
                             })
                         }}>
-                            <source src={WKApp.dataSource.commonDataSource.getFileURL(content.url)} type="video/mp4" />
+                            {videoSrc ? <source src={videoSrc} type="video/mp4" /> : null}
                         </video>
                     </div>
                 </div>

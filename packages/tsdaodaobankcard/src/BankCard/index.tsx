@@ -239,7 +239,7 @@ export class BankCardList extends Component<object, AddBankCardModalState> {
             this.vm.loadBankCards().then(() => this.forceUpdate());
         } catch (err: any) {
             console.error("添加银行卡失败:", err);
-            Toast.error(err.msg || err.message || "添加失败，请重试");
+            Toast.error(err?.msg || err?.message || String(err) || "添加失败，请重试");
         } finally {
             this.setState({ loading: false });
         }

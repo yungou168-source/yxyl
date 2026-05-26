@@ -84,14 +84,26 @@ export class ImageCell extends MessageCell<any, ImageCellState> {
             }
             return downloadURL
         }
-        return content.imgData
+        if (content.imgData) {
+            return content.imgData
+        }
+        return null
     }
 
     getImageElement() {
         const { message } = this.props
         const content = message.content as ImageContent
         let scaleSize = this.imageScale(content.width, content.height);
-        return <img alt="" src={this.getImageSrc(content)} style={{ borderRadius: '5px', width: scaleSize.width, height: scaleSize.height }} />
+        const imageSrc = this.getImageSrc(content);
+        if (!imageSrc) {
+            // 图片数据为空时显示占位图
+            const placeholder = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${scaleSize.width}" height="${scaleSize.height}" viewBox="0 0 ${scaleSize.width} ${scaleSize.height}"><rect width="${scaleSize.width}" height="${scaleSize.height}" fill="#f0f0f0"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#999" font-size="12">图片加载中</text></svg>`)}`;
+            return <img alt="" src={placeholder} style={{ borderRadius: '5px', width: scaleSize.width, height: scaleSize.height }} />;
+        }
+        return <img alt="" src={imageSrc} style={{ borderRadius: '5px', width: scaleSize.width, height: scaleSize.height }} onError={(e) => {
+            const target = e.target as HTMLImageElement;
+            target.style.display = 'none';
+        }} />;
     }
 
     static getImageSrcStatic(content: ImageContent) {
@@ -104,7 +116,10 @@ export class ImageCell extends MessageCell<any, ImageCellState> {
             }
             return downloadURL
         }
-        return content.imgData
+        if (content.imgData) {
+            return content.imgData
+        }
+        return null
     }
 
     render() {

@@ -14,12 +14,20 @@ export default class WaveCanvas extends Component<WaveCanvasProps> {
     canvasRef = React.createRef<HTMLCanvasElement>();
 
     componentDidMount() {
-        this.drawWaveform()
+        requestAnimationFrame(() => {
+            this.drawWaveform()
+        })
+    }
+
+    componentDidUpdate() {
+        requestAnimationFrame(() => {
+            this.drawWaveform()
+        })
     }
 
     // 波浪数量
     waveformMaxNum() {
-        const canvasWidth = this.canvasRef.current?.width!
+        const canvasWidth = this.canvasRef.current?.width ?? 200
         return canvasWidth / (this.barWidth() + this.barSpace())
     }
 
@@ -78,7 +86,7 @@ export default class WaveCanvas extends Component<WaveCanvasProps> {
             }
         }
         //计算比例因子
-        let scaleFactor = height / maxWaveform;
+        let scaleFactor = height > 0 && maxWaveform > 0 ? height / maxWaveform : 1;
         //对所有数据进行“缩放”
         for (let i = 0; i < filteredSamplesMA.length; i++) {
             filteredSamplesMA[i] = filteredSamplesMA[i] * scaleFactor < minHeight ? minHeight : filteredSamplesMA[i] * scaleFactor;
@@ -92,11 +100,14 @@ export default class WaveCanvas extends Component<WaveCanvasProps> {
         const { barColor } = this.props
         const waveformList = this.cutAudioData() //得到处理后的绘制数据
 
-        const ctx = this.canvasRef.current?.getContext("2d")!
+        const ctx = this.canvasRef.current?.getContext("2d")
+        if (!ctx) {
+            return
+        }
 
         //console.log("waveformList---->",waveformList)
         ctx.fillStyle = barColor.toString()
-        const canvasHeight = this.canvasRef.current?.height!
+        const canvasHeight = this.canvasRef.current?.height ?? 23
         for (let index = 0; index < waveformList.length; index++) {
             //console.log('this.canvasRef.current?.height-->',this.canvasRef.current?.height)
             ctx.fillRect(index * (this.barWidth() + this.barSpace()), canvasHeight - waveformList[index], this.barWidth(), waveformList[index])

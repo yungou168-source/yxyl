@@ -5,6 +5,7 @@ import classnames from "classnames";
 import React from "react";
 import { Component } from "react";
 import MainVM, { VersionInfo } from "./vm";
+import SignalModule from "./components/SignalModule";
 import "./tab_normal_screen.css";
 import { Badge, Modal, Toast, Progress, Button } from "@douyinfe/semi-ui";
 
@@ -110,6 +111,11 @@ export class TabNormalScreen extends Component<TabNormalScreenProps> {
               <span className="wk-sider-setting-position-re wk-icon-bar"></span>
             </div>
           </li>
+
+          {/* 信号模块 - 移至左下角 */}
+          <li className="wk-main-sider-signal-box">
+            <SignalModule ipc={(window as any).ipc} />
+          </li>
         </ul>
         <ul
           className={classnames(
@@ -153,6 +159,28 @@ export class TabNormalScreen extends Component<TabNormalScreenProps> {
             }}
           >
             {WKApp.shared.notificationIsClose ? "打开" : "关闭"}桌面通知
+          </li>
+          <li
+            onClick={async () => {
+              vm.settingSelected = false;
+              if (!(window as any).__POWERED_ELECTRON__ || !(window as any).profileAPI) {
+                Toast.warning("仅桌面端支持多账号功能");
+                return;
+              }
+              try {
+                const result = await (window as any).profileAPI.createNewWindow();
+                if (result && result.success) {
+                  Toast.success("新账号窗口已打开");
+                } else if (result?.error) {
+                  Toast.error(result.error);
+                }
+              } catch (err) {
+                console.error("[TabNormalScreen] 添加账号失败:", err);
+                Toast.error("添加账号失败，请重试");
+              }
+            }}
+          >
+            添加账号
           </li>
           <li
             onClick={() => {

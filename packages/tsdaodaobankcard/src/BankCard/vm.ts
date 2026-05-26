@@ -19,7 +19,7 @@ export class BankCardListVM extends ProviderListener {
         try {
             this._bankCards = await WKApp.dataSource.bankCardDataSource.bankCardList();
         } catch (err: any) {
-            Toast.error(err.msg || "加载银行卡列表失败");
+            Toast.error(err?.msg || err?.message || String(err) || "加载银行卡列表失败");
         } finally {
             this._loading = false;
             this.notifyListener();
@@ -32,7 +32,7 @@ export class BankCardListVM extends ProviderListener {
             Toast.success("删除成功");
             await this.loadBankCards();
         } catch (err: any) {
-            Toast.error(err.msg || "删除失败");
+            Toast.error(err?.msg || err?.message || String(err) || "删除失败");
         }
     }
 
@@ -45,7 +45,7 @@ export class BankCardListVM extends ProviderListener {
             Toast.success("设置成功");
             await this.loadBankCards();
         } catch (err: any) {
-            Toast.error(err.msg || "设置失败");
+            Toast.error(err?.msg || err?.message || String(err) || "设置失败");
         }
     }
 }

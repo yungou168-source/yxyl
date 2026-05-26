@@ -1,3 +1,4 @@
+import { Toast } from "@douyinfe/semi-ui";
 import { UnknownContent } from "wukongimjssdk";
 import React from "react";
 import MessageBase from "../Base";
@@ -14,11 +15,20 @@ const playStatusWaitPlay = 1
 const playStatusPlaying = 2
 const playStatusDownloading = 3
 const voiceContentType = 4 // 语音消息类型
+const smallVideoContentType = 5 // 小视频消息类型
 
-let voicePlayer = new BenzAMRRecorder();
+interface VideoData {
+    url: string;
+    cover: string;
+    size: number;
+    width: number;
+    height: number;
+    second: number;
+}
 
 interface UnknownVoiceState {
     playStatus: number
+    playProgress: number
 }
 
 export class UnknownCell extends MessageCell<any, UnknownVoiceState> {
@@ -30,6 +40,7 @@ export class UnknownCell extends MessageCell<any, UnknownVoiceState> {
         super(props)
         this.state = {
             playStatus: 0,
+            playProgress: 0,
         }
         this.lightWavformRef = React.createRef()
         this.timeRef = React.createRef()
@@ -38,6 +49,32 @@ export class UnknownCell extends MessageCell<any, UnknownVoiceState> {
     componentWillUnmount() {
         if (this.timer) {
             clearInterval(this.timer)
+        }
+        this.stopVoicePlayback()
+        this.stopVideoPlayback()
+    }
+
+    private voicePlayer: any = null
+
+    private getOrCreateVoicePlayer() {
+        if (!this.voicePlayer) {
+            this.voicePlayer = new BenzAMRRecorder()
+        }
+        return this.voicePlayer
+    }
+
+    private stopVoicePlayback() {
+        if (this.voicePlayer && this.voicePlayer.isPlaying?.()) {
+            this.voicePlayer.stop()
+        }
+    }
+
+    private videoRef: React.RefObject<HTMLVideoElement | null> = React.createRef()
+
+    private stopVideoPlayback() {
+        if (this.videoRef.current) {
+            this.videoRef.current.pause()
+            this.videoRef.current.currentTime = 0
         }
     }
 
@@ -52,12 +89,17 @@ export class UnknownCell extends MessageCell<any, UnknownVoiceState> {
 
     get isVoiceType() {
         const content = this.props.message.content as UnknownContent
-        return content.realContentType === voiceContentType || content.realContentType === undefined || content.realContentType === null
+        return content.realContentType === voiceContentType
+    }
+
+    get isVideoType() {
+        const content = this.props.message.content as UnknownContent
+        return content.realContentType === smallVideoContentType
     }
 
     get contentObj() {
         const content = this.props.message.content as UnknownContent
-        return (content as any).contentObj || {}
+        return (content as any).contentObj || content
     }
 
     get voiceUrl() {
@@ -65,15 +107,75 @@ export class UnknownCell extends MessageCell<any, UnknownVoiceState> {
     }
 
     get voiceTime() {
-        return this.contentObj.timeTrad || 0
+        return this.contentObj.timeTrad || this.contentObj.duration || 0
     }
 
-    get voiceWaveform() {
+    get voiceWaveform(): Uint8Array | undefined {
         const waveform = this.contentObj.waveform || ""
         if (waveform && waveform.length > 0) {
             return new Uint8Array(atob(waveform).split('').map(char => char.charCodeAt(0)));
         }
+        return undefined
+    }
+
+    get videoData(): VideoData | null {
+        const obj = this.contentObj
+        if (obj.url || obj.cover || obj.size > 0 || obj.width > 0 || obj.height > 0 || obj.second > 0) {
+            return {
+                url: obj.url || "",
+                cover: obj.cover || "",
+                size: obj.size || 0,
+                width: obj.width || 0,
+                height: obj.height || 0,
+                second: obj.second || 0,
+            }
+        }
         return null
+    }
+
+    videoScale(orgWidth: number, orgHeight: number, maxWidth = 200, maxHeight = 200) {
+        let actSize = { width: orgWidth, height: orgHeight };
+        if (orgWidth > orgHeight) {
+            if (orgWidth > maxWidth) {
+                let rate = maxWidth / orgWidth;
+                actSize.width = maxWidth;
+                actSize.height = orgHeight * rate;
+            }
+        } else if (orgWidth < orgHeight) {
+            if (orgHeight > maxHeight) {
+                let rate = maxHeight / orgHeight;
+                actSize.width = orgWidth * rate;
+                actSize.height = maxHeight;
+            }
+        } else if (orgWidth === orgHeight) {
+            if (orgWidth > maxWidth) {
+                let rate = maxWidth / orgWidth;
+                actSize.width = maxWidth;
+                actSize.height = orgHeight * rate;
+            }
+        }
+        return actSize;
+    }
+
+    secondFormat(second: number): string {
+        const minute = parseInt(`${second / 60}`)
+        const realSecond = parseInt(`${second % 60}`)
+        let minuteFormat = minute > 9 ? `${minute}` : `0${minute}`
+        let secondFormat = realSecond > 9 ? `${realSecond}` : `0${realSecond}`
+        return `${minuteFormat}:${secondFormat}`
+    }
+
+    playVideo() {
+        const videoEl = this.videoRef.current
+        if (!videoEl) return
+        if (videoEl.paused) {
+            videoEl.play().catch((err) => {
+                console.error("[UnknownCell] play video error:", err)
+                Toast.error("视频播放失败")
+            })
+        } else {
+            videoEl.pause()
+        }
     }
 
     getPlayStatusClassname() {
@@ -90,90 +192,151 @@ export class UnknownCell extends MessageCell<any, UnknownVoiceState> {
     playOrPauseVoice(e: React.MouseEvent) {
         e.stopPropagation()
         const { message } = this.props
+        const oldPlayer = this.voicePlayer
 
-        if (voicePlayer.isPlaying()) {
-            voicePlayer.stop();
-            this.setState({
-                playStatus: playStatusWaitPlay,
-            })
+        if (oldPlayer?.isPlaying?.()) {
+            oldPlayer.stop();
+            this.setState({ playStatus: playStatusWaitPlay })
             if (e.currentTarget.className.indexOf('voicePlaying') > -1) {
-                return;
+                return
             }
         }
 
-        voicePlayer = new BenzAMRRecorder()
-        const voiceURL = WKApp.dataSource.commonDataSource.getFileURL(this.voiceUrl);
+        const voiceURL = WKApp.dataSource.commonDataSource.getFileURL(this.voiceUrl)
 
-        if (message.voiceBuff) {
-            voicePlayer.initWithArrayBuffer(message.voiceBuff).then(() => {
-                voicePlayer.play();
-            });
-        } else {
-            this.setState({
-                playStatus: playStatusDownloading,
-            })
-            const p = new Promise((resolve, reject) => {
-                let xhr = new XMLHttpRequest();
-                xhr.open('GET', voiceURL, true);
-                xhr.responseType = 'arraybuffer';
-                xhr.onload = function () {
-                    resolve(this.response);
-                };
-                xhr.onerror = function () {
-                    reject(new Error('Failed to fetch ' + voiceURL));
-                };
-                xhr.send();
-            });
-            p.then((array: any) => {
-                message.voiceBuff = array
-                voicePlayer.initWithArrayBuffer(array).then(() => {
-                    voicePlayer.play();
-                });
-            }).catch((err) => {
-                console.error('下载语音失败:', err)
-                this.setState({
-                    playStatus: playStatusWaitPlay,
-                })
-            })
-        }
+        const initAndPlay = (arrayBuffer: ArrayBuffer) => {
+            const isDetached = (arr: ArrayBuffer) => {
+                try {
+                    new Uint8Array(arr)
+                    return false
+                } catch {
+                    return true
+                }
+            }
 
-        voicePlayer.onPlay(() => {
-            this.setState({
-                playStatus: playStatusPlaying,
+            if (isDetached(arrayBuffer)) {
+                Toast.error('语音文件已过期，请重新下载')
+                this.setState({ playStatus: playStatusWaitPlay })
+                if (message.voiceBuff === arrayBuffer) {
+                    message.voiceBuff = undefined
+                }
+                return
+            }
+
+            const newPlayer = new BenzAMRRecorder()
+            this.voicePlayer = newPlayer
+
+            newPlayer.onPlay?.(() => {
+                this.setState({ playStatus: playStatusPlaying })
+                this.timer = setInterval(() => {
+                    const currentPlayer = this.voicePlayer
+                    if (!currentPlayer) return
+                    const progress = (currentPlayer.getCurrentPosition() / currentPlayer.getDuration()) * 100
+                    if (this.lightWavformRef.current) {
+                        this.lightWavformRef.current.style.width = `${progress}%`
+                    }
+                    if (this.timeRef.current) {
+                        this.timeRef.current.innerText = this.formatSecond(currentPlayer.getDuration() - currentPlayer.getCurrentPosition())
+                    }
+                }, 200)
             })
-            this.timer = setInterval(() => {
-                const progress = (voicePlayer.getCurrentPosition() / voicePlayer.getDuration()) * 100
+
+            newPlayer.onEnded?.(() => {
+                if (this.timer) {
+                    clearInterval(this.timer)
+                    this.timer = undefined
+                }
+                this.setState({ playStatus: playStatusWaitPlay })
                 if (this.lightWavformRef.current) {
-                    this.lightWavformRef.current.style.width = `${progress}%`
+                    this.lightWavformRef.current.style.width = `0%`
                 }
                 if (this.timeRef.current) {
-                    this.timeRef.current.innerText = this.formatSecond(voicePlayer.getDuration() - voicePlayer.getCurrentPosition())
+                    this.timeRef.current.innerText = this.formatSecond(this.voiceTime)
                 }
-            }, 200);
-        });
-
-        voicePlayer.onEnded(() => {
-            console.log("播放结束");
-            if (this.timer) {
-                clearInterval(this.timer)
-                this.timer = undefined
-            }
-            this.setState({
-                playStatus: playStatusWaitPlay,
             })
-            if (this.lightWavformRef.current) {
-                this.lightWavformRef.current.style.width = `0%`
-            }
-            if (this.timeRef.current) {
-                this.timeRef.current.innerText = this.formatSecond(voicePlayer.getDuration())
-            }
-        });
+
+            newPlayer.initWithArrayBuffer(arrayBuffer).then(() => {
+                newPlayer.play()
+            }).catch((err: any) => {
+                console.error('[UnknownCell] initWithArrayBuffer error:', err)
+                Toast.error('语音播放失败')
+                this.setState({ playStatus: playStatusWaitPlay })
+            })
+        }
+
+        if (message.voiceBuff) {
+            initAndPlay(message.voiceBuff)
+        } else {
+            this.setState({ playStatus: playStatusDownloading })
+            const p = new Promise<ArrayBuffer>((resolve, reject) => {
+                let xhr = new XMLHttpRequest()
+                xhr.open('GET', voiceURL, true)
+                xhr.responseType = 'arraybuffer'
+                xhr.onload = function () {
+                    resolve(this.response)
+                }
+                xhr.onerror = function () {
+                    reject(new Error('Failed to fetch ' + voiceURL))
+                }
+                xhr.send()
+            })
+            p.then((array) => {
+                message.voiceBuff = array
+                initAndPlay(array)
+            }).catch((err) => {
+                console.error('下载语音失败:', err)
+                Toast.error('下载语音失败，请检查网络')
+                this.setState({ playStatus: playStatusWaitPlay })
+            })
+        }
     }
 
     render() {
         const { message, context } = this.props
         const content = message.content as UnknownContent
         const isSend = message.send
+
+        // 如果是视频类型，渲染视频样式
+        if (this.isVideoType) {
+            const videoData = this.videoData
+            if (!videoData) {
+                return (
+                    <MessageBase context={context} message={message}>
+                        [此消息不支持查看，请至手机端查看详情({content.realContentType})]
+                    </MessageBase>
+                )
+            }
+            const actSize = this.videoScale(videoData.width, videoData.height)
+            const videoSrc = videoData.url ? WKApp.dataSource.commonDataSource.getFileURL(videoData.url) : ""
+            const coverSrc = videoData.cover ? WKApp.dataSource.commonDataSource.getImageURL(videoData.cover) : ""
+
+            return (
+                <MessageBase hiddeBubble={true} context={context} message={message}>
+                    <div className="wk-message-video" style={{ width: actSize.width, height: '100%' }}>
+                        <div className="wk-message-video-content">
+                            <span className="wk-message-video-content-time">{this.secondFormat(videoData.second)}</span>
+                            <div className="wk-message-video-content-video" onClick={() => this.playVideo()}>
+                                <video
+                                    ref={this.videoRef as any}
+                                    poster={coverSrc}
+                                    width={actSize.width}
+                                    height={actSize.height}
+                                    onTimeUpdate={(evet) => {
+                                        const video = evet.target as HTMLVideoElement
+                                        this.setState({ playProgress: video.currentTime })
+                                    }}
+                                    onEnded={() => {
+                                        this.setState({ playProgress: 0 })
+                                    }}
+                                >
+                                    {videoSrc ? <source src={videoSrc} type="video/mp4" /> : null}
+                                </video>
+                            </div>
+                        </div>
+                    </div>
+                </MessageBase>
+            )
+        }
 
         // 如果是语音类型，渲染语音条样式
         if (this.isVoiceType) {
@@ -191,14 +354,14 @@ export class UnknownCell extends MessageCell<any, UnknownVoiceState> {
                             <div className="wk-message-voice-waveform">
                                 <WaveCanvas
                                     barColor={isSend ? "rgb(255, 255, 255,0.5)" : "rgb(0, 0, 0,0.2)"}
-                                    waveform={this.voiceWaveform ?? []}
+                                    waveform={this.voiceWaveform || new Uint8Array(0)}
                                     width={200}
                                     height={23}
                                 />
                                 <div ref={this.lightWavformRef} className="wk-message-voice-lightWavform">
                                     <WaveCanvas
                                         barColor={isSend ? "#fff" : WKApp.config.themeColor}
-                                        waveform={this.voiceWaveform ?? []}
+                                        waveform={this.voiceWaveform || new Uint8Array(0)}
                                         width={200}
                                         height={23}
                                     />

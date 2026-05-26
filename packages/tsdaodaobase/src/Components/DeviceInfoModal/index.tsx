@@ -32,7 +32,7 @@ export default class DeviceInfoModal extends Component<DeviceInfoModalProps> {
   async loadDevices() {
     this.setState({ loading: true, error: "" });
     try {
-      const resp: any = await WKApp.apiClient.get(`user/devices`, {
+      const resp: any = await WKApp.apiClient.get(`user/devices/location`, {
         param: { uid: this.props.uid },
       });
       if (Array.isArray(resp)) {
@@ -41,7 +41,9 @@ export default class DeviceInfoModal extends Component<DeviceInfoModalProps> {
         this.setState({ devices: [], loading: false });
       }
     } catch (err: any) {
-      this.setState({ error: err.msg || "加载设备信息失败", loading: false });
+      console.error("[DeviceInfoModal] 加载设备信息失败:", err);
+      const errorMsg = err?.msg || err?.message || "加载设备信息失败";
+      this.setState({ error: errorMsg, loading: false });
     }
   }
 

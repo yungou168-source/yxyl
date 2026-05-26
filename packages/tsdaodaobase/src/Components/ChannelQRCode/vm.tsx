@@ -23,7 +23,7 @@ export class ChannelQRCodeVM extends ProviderListener {
             this.qrcodeResp = resp
             this.notifyListener()
         }).catch((err) => {
-            Toast.error(err.msg)
+            Toast.error(err?.msg || err?.message || String(err) || "操作失败")
         })
         
     }

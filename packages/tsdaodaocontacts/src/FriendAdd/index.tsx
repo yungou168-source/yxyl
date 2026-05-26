@@ -35,7 +35,7 @@ export class FriendAdd extends Component<FriendAddProps,FriendAddState> {
             spinning: true,
         })
       const result = await WKApp.dataSource.commonDataSource.searchUser(keyword).catch((err)=>{
-          Toast.error(err.msg)
+            Toast.error(err?.msg || err?.message || String(err) || "搜索用户失败");
       })
       if(result) {
         this.setState({

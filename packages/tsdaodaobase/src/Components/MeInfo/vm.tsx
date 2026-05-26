@@ -44,7 +44,8 @@ export class MeInfoVM extends ProviderListener {
         return axios.post(`users/${WKApp.loginInfo.uid}/avatar`, param, {
             headers: { "Content-Type": "multipart/form-data", "token": WKApp.loginInfo.token || "" },
         }).catch(error => {
-            console.log('文件上传失败！->', error);
+            console.error('上传头像失败', error);
+            Toast.error('上传头像失败，请检查网络');
         })
     }
 
@@ -52,7 +53,7 @@ export class MeInfoVM extends ProviderListener {
         let param: any = {}
         param[field] = value
         return WKApp.apiClient.put("user/current", param).catch((err) => {
-            Toast.error(err.msg)
+            Toast.error(err?.msg || err?.message || String(err) || "获取个人信息失败")
         })
     }
 

@@ -2,6 +2,7 @@ import { WKApp } from "@tsdaodao/base";
 import axios, { Canceler } from "axios";
 import { MediaMessageContent } from "wukongimjssdk";
 import {  MessageTask, TaskStatus } from "wukongimjssdk";
+import { Toast } from "@douyinfe/semi-ui";
 
 
 
@@ -27,12 +28,14 @@ export class MediaMessageUploadTask extends MessageTask {
                 this.uploadFile(mediaContent.file,uploadURL)
 
             }else{
-                console.log('获取上传地址失败！')
+                console.error('获取上传地址失败');
+                Toast.error('上传失败，请检查网络连接');
                 this.status = TaskStatus.fail
                 this.update()
             }
         }else {
-            console.log('多媒体消息不存在附件！');
+            console.error('多媒体消息不存在附件');
+            Toast.error('消息附件缺失，请重新发送');
             if (mediaContent.remoteUrl && mediaContent.remoteUrl !== "") {
                 this.status = TaskStatus.success
                 this.update()
@@ -57,17 +60,22 @@ export class MediaMessageUploadTask extends MessageTask {
                 this.update()
             }
         }).catch(error => {
-            console.log('文件上传失败！->', error);
+            console.error('文件上传失败', error);
+            Toast.error('上传失败，请检查网络');
             this.status = TaskStatus.fail
             this.update()
         })
         if(resp) {
-            if(resp.data.path) {
-                const mediaContent = this.message.content as MediaMessageContent
-                mediaContent.remoteUrl = resp.data.path
-                this.status = TaskStatus.success
-                this.update()
+            const mediaContent = this.message.content as MediaMessageContent
+            const uploadedPath = resp.data?.path || resp.data?.url
+            if(uploadedPath) {
+                mediaContent.remoteUrl = uploadedPath
+            } else {
+                console.warn("[MediaMessageUploadTask] 服务器未返回path，使用存储路径作为备选")
+                mediaContent.remoteUrl = path
             }
+            this.status = TaskStatus.success
+            this.update()
         }
     }
 

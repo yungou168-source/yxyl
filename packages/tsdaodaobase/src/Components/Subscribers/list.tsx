@@ -68,7 +68,7 @@ export class SubscriberList extends Component<
       Toast.success(`已设 ${subscriber.name} 为管理员`);
       WKSDK.shared().channelManager.syncSubscribes(channel);
     } catch (err: any) {
-      Toast.error(err.msg || "操作失败");
+      Toast.error(err?.msg || err?.message || String(err) || "设置管理员失败");
     }
   };
 
@@ -80,7 +80,7 @@ export class SubscriberList extends Component<
       Toast.success(`已取消 ${subscriber.name} 的管理员身份`);
       WKSDK.shared().channelManager.syncSubscribes(channel);
     } catch (err: any) {
-      Toast.error(err.msg || "操作失败");
+      Toast.error(err?.msg || err?.message || String(err) || "取消管理员失败");
     }
   };
 

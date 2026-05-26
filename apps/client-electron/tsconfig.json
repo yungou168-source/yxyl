@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "outDir": "./out",
+    "target": "ES2017",
     "module": "commonjs",
     "moduleResolution": "node",
     "resolveJsonModule": true,
@@ -11,7 +11,10 @@
     "sourceMap": false,
     "strict": false,
     "jsx": "react",
-    "lib": ["dom", "esnext"]
+    "lib": ["dom", "es2017"],
+    "downlevelIteration": true,
+    "outDir": "./electron/main/out",
+    "rootDir": "./electron/main"
   },
-  "include": ["src/main/**/*", "src/preload/**/*"]
+  "include": ["electron/main/**/*"]
 }

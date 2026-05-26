@@ -6,6 +6,7 @@ export default class MainVM extends ProviderListener {
   private _settingSelected!: boolean;
 
   private _historyRoutePaths: string[] = [];
+  private _defaultMenusInitialized: boolean = false;
 
   private _showNewVersion!: boolean;
 
@@ -48,6 +49,15 @@ export default class MainVM extends ProviderListener {
   appUpdateProgress: number;
 
   didMount(): void {
+    // 默认自动选中第一个菜单（会话列表），实现启动时自动打开会话列表
+    if (this._currentMenus === undefined && !this._defaultMenusInitialized) {
+      this._defaultMenusInitialized = true;
+      const menusList = this.menusList;
+      if (menusList.length > 0) {
+        this.currentMenus = menusList[0];
+      }
+    }
+
     if (WKApp.route.currentPath) {
       for (const menus of this.menusList) {
         if (menus.routePath === WKApp.route.currentPath) {

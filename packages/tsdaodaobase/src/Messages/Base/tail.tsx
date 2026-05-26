@@ -1,4 +1,4 @@
-import { MessageStatus } from "wukongimjssdk";
+import { MessageStatus, MessageExtra } from "wukongimjssdk";
 import moment from "moment";
 import React from "react";
 import { Component, CSSProperties } from "react";
@@ -23,6 +23,10 @@ export default class MessageTrail extends Component<MessageTrailProps> {
         }
         if(message.status === MessageStatus.Wait) {
             return <i className="icon-message-pending" ></i>
+        }
+        const remoteExtra = message.remoteExtra as MessageExtra | undefined
+        if(remoteExtra && remoteExtra.readed) {
+            return <i className="icon-message-read"></i>
         }
         if(message.readedCount>=1) {
             return <i className="icon-message-read"></i>

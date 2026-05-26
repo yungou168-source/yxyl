@@ -19,16 +19,16 @@ module.exports = {
     "resources/mac/**/*",
     "resources/app-update.yml",
     "**/*.node",
-    "out/preload/**/*"
+    "electron/preload/out/**/*"
   ],
   buildDependenciesFromSource: true,
   electronDownload: {
     mirror: "https://registry.npmmirror.com/-/binary/electron/",
   },
   // 只打包 client-electron 自己的渲染进程 build，不再依赖 apps/web/build
-  files: ["resources/**/*", "out/**/*", "build/**/*", "resources/icons/**/*", "node_modules/**/*"],
+  files: ["resources/**/*", "electron/**/*", "build/**/*", "resources/icons/**/*", "node_modules/**/*", "electron/preload/out/**/*"],
   extraMetadata: {
-    main: "out/main/index.js",
+    main: "electron/main/out/index.js",
     name: "tsdaodao-client",
   },
   publish: [{

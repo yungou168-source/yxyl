@@ -13,7 +13,7 @@ import { css } from "@emotion/react";
 // import ClockLoader from "react-spinners/ClockLoader";
 import Checkbox from "../../Components/Checkbox";
 import classNames from "classnames";
-import { Popconfirm } from "@douyinfe/semi-ui";
+import { Popconfirm, Toast } from "@douyinfe/semi-ui";
 
 interface MessageBaseProps extends HTMLProps<any>{
     message: MessageWrap
@@ -110,7 +110,6 @@ export default class MessageBase extends Component<MessageBaseProps, any> {
             newBubbleStyle = {}
         }
         newBubbleStyle.borderRadius = this.getBubbleRadius(hasContinue, message)
-        console.log(newBubbleStyle)
         return newBubbleStyle
     }
 

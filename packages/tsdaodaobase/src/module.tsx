@@ -632,17 +632,53 @@ export default class BaseModule implements IModule {
 
             const copyImageToClipboard = async () => {
               try {
-                const response = await fetch(imageSrc);
-                const blob = await response.blob();
-
-                if (navigator.clipboard && navigator.clipboard.write) {
-                  const clipboardItem = new ClipboardItem({
-                    [blob.type]: blob,
-                  });
-                  await navigator.clipboard.write([clipboardItem]);
-                  Toast.success("图片已复制到剪贴板");
+                let imageData: number[];
+                let imageContentType: string;
+                if (window.__POWERED_ELECTRON__ && window.ipc?.fetchImageBuffer) {
+                  const result = await window.ipc.fetchImageBuffer(imageSrc);
+                  imageData = result.data;
+                  imageContentType = result.contentType;
                 } else {
-                  // Fallback: download the image
+                  try {
+                    const response = await fetch(imageSrc);
+                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                    imageContentType = response.headers.get("content-type") || "image/png";
+                    const arrayBuffer = await response.arrayBuffer();
+                    imageData = Array.from(new Uint8Array(arrayBuffer));
+                  } catch (fetchErr) {
+                    console.error("[Module] copyImageToClipboard fetch failed:", fetchErr);
+                    Toast.error("图片复制失败，请重试");
+                    return;
+                  }
+                }
+
+                if (window.__POWERED_ELECTRON__ && window.ipc?.copyImageToClipboard) {
+                  try {
+                    await window.ipc.copyImageToClipboard(imageData, imageContentType);
+                    Toast.success("图片已复制到剪贴板");
+                  } catch (copyErr) {
+                    console.warn("[Module] copyImageToClipboard IPC failed, falling back to download:", copyErr);
+                    const link = document.createElement("a");
+                    link.href = imageSrc;
+                    link.download = "image.png";
+                    link.click();
+                    Toast.warning("当前环境不支持复制图片，已转为下载");
+                  }
+                } else if (navigator.clipboard && navigator.clipboard.write) {
+                  try {
+                    const blob = new Blob([new Uint8Array(imageData)], { type: imageContentType });
+                    const clipboardItem = new ClipboardItem({ [imageContentType]: blob });
+                    await navigator.clipboard.write([clipboardItem]);
+                    Toast.success("图片已复制到剪贴板");
+                  } catch (clipErr) {
+                    console.warn("[Module] ClipboardItem write failed, falling back to download:", clipErr);
+                    const link = document.createElement("a");
+                    link.href = imageSrc;
+                    link.download = "image.png";
+                    link.click();
+                    Toast.warning("当前环境不支持复制图片，已转为下载");
+                  }
+                } else {
                   const link = document.createElement("a");
                   link.href = imageSrc;
                   link.download = "image.png";
@@ -737,7 +773,8 @@ export default class BaseModule implements IModule {
           title: "撤回",
           onClick: () => {
             context.revokeMessage(message).catch((err) => {
-              Toast.error(err.msg);
+              const errorMsg = err?.msg || err?.message || "撤回失败，请稍后重试";
+              Toast.error(errorMsg);
             });
           },
         };
@@ -794,7 +831,7 @@ export default class BaseModule implements IModule {
                     await WKApp.dataSource.commonDataSource
                       .userRemark(data.uid, value)
                       .catch((err) => {
-                        Toast.error(err.msg);
+                        Toast.error(err?.msg || err?.message || "设置备注失败");
                       });
                     return;
                   },
@@ -896,7 +933,7 @@ export default class BaseModule implements IModule {
                           );
                         })
                         .catch((err) => {
-                          Toast.error(err.msg);
+                          Toast.error(err?.msg || err?.message || String(err) || "操作失败");
                         });
                     },
                   });
@@ -920,7 +957,7 @@ export default class BaseModule implements IModule {
                       WKApp.dataSource.contactsSync();
                     })
                     .catch((err) => {
-                      Toast.error(err.msg);
+                      Toast.error(err?.msg || err?.message || String(err) || "添加联系人失败");
                     });
                 } else {
                   WKApp.shared.baseContext.showAlert({
@@ -932,7 +969,7 @@ export default class BaseModule implements IModule {
                           WKApp.dataSource.contactsSync();
                         })
                         .catch((err) => {
-                          Toast.error(err.msg);
+                          Toast.error(err?.msg || err?.message || String(err) || "加入黑名单失败");
                         });
                     },
                   });
@@ -1284,13 +1321,14 @@ export default class BaseModule implements IModule {
                         const result = await WKApp.dataSource.channelDataSource
                           .createChannel(uids, groupName, names)
                           .catch((err) => {
-                            Toast.error(err.msg);
+                            Toast.error(err?.msg || '创建群聊失败');
                           });
                         if (result && result.group_no) {
                           try {
                             await WKApp.dataSource.channelDataSource.saveGroup(result.group_no, 1);
                           } catch (e) {
                             console.error("保存群失败", e);
+                            Toast.error('保存群失败');
                           }
                           WKApp.endpoints.showConversation(
                             new Channel(result.group_no, ChannelTypeGroup)
@@ -1339,7 +1377,7 @@ export default class BaseModule implements IModule {
                         removeFinishButtonContext.loading(false);
                         context.pop();
                       }).catch((err) => {
-                        Toast.error(err.msg);
+                        Toast.error(err?.msg || err?.message || String(err) || "删除群成员失败");
                       });
 
                     },
@@ -1384,7 +1422,7 @@ export default class BaseModule implements IModule {
                     return WKApp.dataSource.channelDataSource
                       .updateField(channel, ChannelField.channelName, value)
                       .catch((err) => {
-                        Toast.error(err.msg);
+                        Toast.error(err?.msg || err?.message || String(err) || "修改群名称失败");
                       });
                   },
                   "群名称",
@@ -1462,7 +1500,7 @@ export default class BaseModule implements IModule {
                     return WKApp.dataSource.channelDataSource
                       .updateField(channel, ChannelField.notice, value)
                       .catch((err) => {
-                        Toast.error(err.msg);
+                        Toast.error(err?.msg || err?.message || String(err) || "修改群公告失败");
                       });
                   },
                   "群公告",
@@ -1598,6 +1636,7 @@ export default class BaseModule implements IModule {
                   })
                   .catch((err: any) => {
                     ctx.loading = false;
+                    Toast.error('操作失败，请检查网络');
                   });
               },
             },
@@ -1620,6 +1659,7 @@ export default class BaseModule implements IModule {
                   })
                   .catch((err: any) => {
                     ctx.loading = false;
+                    Toast.error('操作失败，请检查网络');
                   });
               },
             },
@@ -1643,6 +1683,7 @@ export default class BaseModule implements IModule {
                   })
                   .catch((err: any) => {
                     ctx.loading = false;
+                    Toast.error('操作失败，请检查网络');
                   });
               },
             },
@@ -1668,6 +1709,7 @@ export default class BaseModule implements IModule {
                       })
                       .catch((err: any) => {
                         ctx.loading = false;
+                        Toast.error('操作失败，请检查网络');
                       });
                   },
                 },
@@ -1717,6 +1759,7 @@ export default class BaseModule implements IModule {
                       })
                       .catch((err: any) => {
                         ctx.loading = false;
+                        Toast.error('操作失败，请检查网络');
                       });
                   },
                 },
@@ -1729,7 +1772,7 @@ export default class BaseModule implements IModule {
               cell: ListItemSwitch,
               properties: {
                 title: "保存到通讯录",
-                checked: channelInfo?.orgData.save === 1,
+                checked: channelInfo?.orgData?.save === 1,
                 onCheck: (v: boolean, ctx: ListItemSwitchContext) => {
                   ctx.loading = true;
                   ChannelSettingManager.shared
@@ -1740,6 +1783,7 @@ export default class BaseModule implements IModule {
                     })
                     .catch((err: any) => {
                       ctx.loading = false;
+                      Toast.error('操作失败，请检查网络');
                     });
                 },
               },
@@ -1751,6 +1795,42 @@ export default class BaseModule implements IModule {
         });
       },
       3000
+    );
+
+    WKApp.shared.channelSettingRegister(
+      "channel.base.settingAdmin",
+      (context) => {
+        const data = context.routeData() as ChannelSettingRouteData;
+        const channel = data.channel;
+        if (channel.channelType !== ChannelTypeGroup) {
+          return undefined;
+        }
+        // 仅群主可设置管理员
+        if (!data.isManagerOrCreatorOfMe) {
+          return undefined;
+        }
+        return new Section({
+          rows: [
+            new Row({
+              cell: ListItemButton,
+              properties: {
+                title: "设置群管理员",
+                onClick: () => {
+                  context.push(
+                    <SubscriberList
+                      channel={channel}
+                    ></SubscriberList>,
+                    {
+                      title: "设置群管理员",
+                    }
+                  );
+                },
+              },
+            }),
+          ],
+        });
+      },
+      3500
     );
 
     WKApp.shared.channelSettingRegister(
@@ -1887,7 +1967,7 @@ export default class BaseModule implements IModule {
                       WKApp.dataSource.channelDataSource
                         .exitChannel(data.channel)
                         .catch((err) => {
-                          Toast.error(err.msg);
+                          Toast.error(err?.msg || err?.message || String(err) || "退出群聊失败");
                         });
                       WKApp.conversationProvider.deleteConversation(
                         data.channel

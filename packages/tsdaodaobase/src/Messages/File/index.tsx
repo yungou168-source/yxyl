@@ -5,6 +5,7 @@ import { MessageContentTypeConst } from "../../Service/Const"
 import MessageBase from "../Base"
 import { MessageCell } from "../MessageCell"
 import FileHelper from "../../Utils/filehelper"
+import { Toast } from "@douyinfe/semi-ui"
 import "./index.css"
 
 export class FileContent extends MediaMessageContent {
@@ -67,7 +68,11 @@ export class FileCell extends MessageCell<any, FileCellState> {
 
     handleDownload() {
         const content = this.props.message.content as FileContent
-        if (content.url) {
+        if (!content.url || content.url === "") {
+            Toast.error("文件下载地址为空，无法下载");
+            return;
+        }
+        try {
             const downloadURL = WKApp.dataSource.commonDataSource.getFileURL(content.url)
             const a = document.createElement("a")
             a.href = downloadURL
@@ -75,6 +80,9 @@ export class FileCell extends MessageCell<any, FileCellState> {
             document.body.appendChild(a)
             a.click()
             document.body.removeChild(a)
+        } catch (err) {
+            console.error('下载文件失败', err);
+            Toast.error("下载文件失败，请检查网络");
         }
     }
 
