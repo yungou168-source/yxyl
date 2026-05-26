@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="colorDark">#313131</color>
+    <color name="wkrtc_green">#4CAF50</color>
+    <color name="wkrtc_red">#F44336</color>
+    <color name="wkrtc_gray">#666666</color>
+    <color name="wkrtc_overlay">#80000000</color>
+</resources>

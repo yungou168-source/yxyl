@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wkrtc_call_incoming">来电</string>
+    <string name="wkrtc_calling">呼叫中…</string>
+    <string name="wkrtc_connecting">正在连接…</string>
+    <string name="wkrtc_connected">通话中</string>
+    <string name="wkrtc_call_end">通话结束</string>
+    <string name="wkrtc_calling_tip">正在通话中，点击加入</string>
+    <string name="wkrtc_call_channel_name">通话服务</string>
+    <string name="wkrtc_call_channel_desc">保持通话连接的后台服务</string>
+    <string name="wkrtc_call_notification_title">通话进行中</string>
+    <string name="wkrtc_call_notification_text">点击返回通话</string>
+    <string name="wkrtc_permission_denied">权限不足，无法进行通话</string>
+    <string name="wkrtc_call_failed">通话连接失败</string>
+    <string name="wkrtc_press_hangup_to_end">通话中，请点击挂断按钮结束通话</string>
+</resources>
