@@ -166,7 +166,7 @@ const column = reactive<Column.ColumnOptions[]>([
   },
   {
     prop: 'short_no',
-    label: '悟空号',
+    label: '颐享号',
     width: 180
   },
   {

@@ -107,7 +107,7 @@ const column = reactive([
   },
   {
     prop: 'short_no',
-    label: '悟空号'
+    label: '颐享号'
   },
   {
     prop: 'sex',

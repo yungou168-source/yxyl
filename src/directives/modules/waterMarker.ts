@@ -6,7 +6,7 @@
     2、将其设置为背景图片，从而实现页面或组件水印效果
 
   使用：设置水印文案，颜色，字体大小即可
-  <div v-waterMarker="{text:'版权所有',textColor:'rgba(180, 180, 180, 0.4)'}"></div>
+  <div v-waterMarker="{text:'颐享养老',textColor:'rgba(180, 180, 180, 0.4)'}"></div>
 */
 
 import type { Directive, DirectiveBinding } from 'vue';
