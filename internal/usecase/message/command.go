@@ -1,0 +1,71 @@
+package message
+
+import (
+	"github.com/WuKongIM/WuKongIM/pkg/channel"
+	"github.com/WuKongIM/WuKongIM/pkg/protocol/frame"
+)
+
+type SendCommand struct {
+	// TraceID is the diagnostics trace identifier propagated through the send path.
+	TraceID         string
+	Framer          frame.Framer
+	Setting         frame.Setting
+	MsgKey          string
+	Expire          uint32
+	FromUID         string
+	SenderSessionID uint64
+	// DeviceID is the trusted gateway session device ID used for legacy system-device permission bypass.
+	DeviceID string
+	// DeviceFlag is the trusted gateway session device flag. It is pass-through for future device-aware rules.
+	DeviceFlag  frame.DeviceFlag
+	ClientSeq   uint64
+	ClientMsgNo string
+	StreamNo    string
+	ChannelID   string
+	ChannelType uint8
+	// RequestSubscribers carries a one-message subscriber snapshot for command-style directed delivery.
+	RequestSubscribers   []string
+	Topic                string
+	Payload              []byte
+	CommitMode           channel.CommitMode
+	ProtocolVersion      uint8
+	ExpectedChannelEpoch uint64
+	ExpectedLeaderEpoch  uint64
+}
+
+type CommittedMessageEnvelope struct {
+	ChannelID   string
+	ChannelType uint8
+	MessageID   uint64
+	MessageSeq  uint64
+	FromUID     string
+	ClientMsgNo string
+	Topic       string
+	Payload     []byte
+	Framer      frame.Framer
+	Setting     frame.Setting
+	MsgKey      string
+	Expire      uint32
+	StreamNo    string
+	ClientSeq   uint64
+}
+
+type RecvAckCommand struct {
+	UID        string
+	SessionID  uint64
+	Framer     frame.Framer
+	MessageID  int64
+	MessageSeq uint64
+}
+
+type RouteAckCommand struct {
+	UID        string
+	SessionID  uint64
+	MessageID  uint64
+	MessageSeq uint64
+}
+
+type SessionClosedCommand struct {
+	UID       string
+	SessionID uint64
+}
