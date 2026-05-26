@@ -1,9 +1,9 @@
 {
   "swagger": "2.0",
   "info": {
-    "description": "颐享养老 API",
+    "description": "API",
     "version": "1.0.0",
-    "title": "颐享养老 API"
+    "title": "API"
   },
   "host": "www.backback.org",
   "tags": [

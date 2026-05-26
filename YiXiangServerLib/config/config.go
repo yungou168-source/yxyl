@@ -144,10 +144,10 @@ type Config struct {
 	AliyunSMS              AliyunSMSConfig              // aliyun sms
 	AliyunInternationalSMS AliyunInternationalSMSConfig // 阿里云国际短信
 	Smsbao                 SmsbaoConfig                 // 短信宝
-	// ---------- 悟空IM ----------
+	// ---------- IM ----------
 	WuKongIM struct {
 		APIURL       string // im基地址
-		ManagerToken string // im的管理者token wukongim配置了就需要填写，没配置就不需要
+		ManagerToken string // im的管理者token 配置了就需要填写，没配置就不需要
 	}
 	// ---------- 头像 ----------
 	Avatar struct {
@@ -668,7 +668,7 @@ func (c *Config) ConfigureWithViper(vp *viper.Viper) {
 	c.AliyunInternationalSMS.AccessSecret = c.getString("aliyunInternationalSMS.accessSecret", c.AliyunInternationalSMS.AccessSecret)
 	c.AliyunInternationalSMS.SignName = c.getString("aliyunInternationalSMS.signName", c.AliyunInternationalSMS.SignName)
 
-	//#################### 悟空IM ####################
+	//#################### IM ####################
 	c.WuKongIM.APIURL = c.getString("wukongIM.apiURL", c.WuKongIM.APIURL)
 	c.WuKongIM.ManagerToken = c.getString("wukongIM.managerToken", c.WuKongIM.ManagerToken)
 

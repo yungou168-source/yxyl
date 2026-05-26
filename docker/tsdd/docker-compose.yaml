@@ -1,6 +1,6 @@
 version: '3.1'
 services:
-  wukongim:  # 颐享养老通讯服务
+  wukongim:  # IM通讯服务
     image: registry.cn-shanghai.aliyuncs.com/wukongim/wukongim:latest
     restart: always
     ports:
@@ -10,7 +10,7 @@ services:
     volumes:
       - ./configs/wk.yaml:/root/wukongim/wk.yaml
       - ./logs/wk:/root/wukongim/logs
-  tangsengdaodaoserver:  # 颐享养老业务服务
+  tangsengdaodaoserver:  # 业务服务
     image: yixiangserver:local
     restart: always
     command: "api"
@@ -28,14 +28,15 @@ services:
     volumes:
       - ./configs/tsdd.yaml:/home/configs/tsdd.yaml
       - ./logs/tsdd:/home/logs
-  tangsengdaodaoweb:  # 颐享养老Web端
+  tangsengdaodaoweb:  # Web端
     image: registry.cn-shanghai.aliyuncs.com/wukongim/yixiangweb:latest
     restart: always
     environment:
       - API_URL
     ports:
       - "82:80"
-  minio: # 颐享养老文件管理服务
+  minio:
+    # 文件管理服务（MinIO）
     image: minio/minio:latest
     expose:
       - "9000"
@@ -56,7 +57,8 @@ services:
       retries: 3
     volumes:
       - ./miniodata:/data
-  mysql:  # 颐享养老MySQL数据库
+  mysql:
+    # MySQL数据库
     image: mysql:latest
     command: --default-authentication-plugin=mysql_native_password
     healthcheck:
@@ -67,7 +69,8 @@ services:
       - MYSQL_DATABASE
     volumes:
       - ./mysqldata:/var/lib/mysql
-  redis:  # 颐享养老Redis缓存
+  redis:
+    # Redis缓存
     image: redis
     restart: always
     healthcheck:
@@ -75,7 +78,8 @@ services:
       interval: 1s
       timeout: 3s
       retries: 30
-  adminer:  # 颐享养老数据库管理工具（调试用，生产环境请移除）
+  adminer:
+    # 数据库管理工具（调试用，生产环境请移除）
    image: adminer:latest
    ports:
      - 8306:8080     

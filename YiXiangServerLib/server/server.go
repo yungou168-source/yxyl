@@ -15,7 +15,7 @@ import (
 	"github.com/unrolled/secure"
 )
 
-// Server唐僧叨叨server
+// Server server
 type Server struct {
 	r *wkhttp.WKHttp
 	log.TLog
@@ -25,7 +25,7 @@ type Server struct {
 	ctx      *config.Context
 }
 
-// New 创建悟空聊天server
+// New create server
 func New(ctx *config.Context) *Server {
 	r := wkhttp.New()
 	r.Use(wkhttp.CORSMiddleware())

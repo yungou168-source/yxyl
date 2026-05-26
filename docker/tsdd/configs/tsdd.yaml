@@ -2,8 +2,8 @@
 # #################### 基础配置 ####################
 mode: "debug" #   运行模式 debug or release
 #addr: ":8090" # api监听地址
-#grpcAddr: "0.0.0.0:6979" # webhook grpc监听地址 给悟空IM提供的
-#appName: "颐享养老" # 项目名称
+#grpcAddr: "0.0.0.0:6979" # webhook grpc监听地址
+#appName: "" # 项目名称
 #rootDir: "" # 数据根目录
 #messageSaveAcrossDevice: true # 消息是否跨设备保存（换设备登录消息是否还能同步到老消息）
 #welcomeMessage: "欢迎使用{{appName}}" # 欢迎消息
@@ -12,10 +12,10 @@ mode: "debug" #   运行模式 debug or release
 #groupUpgradeWhenMemberCount: 1000 # 群组人数达到多少人时，群组自动升级为超级群组
 #eventPoolSize: 100 # 事件池大小
 
-##################### 悟空IM配置 ####################
+##################### IM配置 ####################
 wukongIM:
- apiURL: "http://wukongim:5001" # 悟空IM的api地址 格式： http://xx.xx.xx.xx:5001
- managerToken: "" # 悟空IM的管理者token 悟空IM配置了就需要填写，没配置就不需要
+ apiURL: "http://wukongim:5001" # IM的api地址
+ managerToken: "" # IM的管理者token
 
 ##################### db ####################
 db:
@@ -54,10 +54,11 @@ smsCode: "123456" # 测试短信验证码， 如果不为空，则短信验证�
 
 ##################### 文件服务 ####################
 fileService: "minio" # 文件服务 minio or oss or seaweed
-minio: # minio配置
-#  url: "" # minio地址 格式：http://xx.xx.xx.xx:9000 
- accessKeyID: "minio" # minio accessKeyID
- secretAccessKey: "5cc9b282b6251b03"  # minio secretAccessKey
+minio: # minio配置（凭证通过 TS_MINIO_SECRETACCESSKEY 环境变量注入）
+  # 注意：secretAccessKey 由 docker-compose.yml 中的 TS_MINIO_SECRETACCESSKEY 环境变量覆盖
+  # 环境变量值来自 .env 中的 MINIO_ROOT_PASSWORD（当前为 Aa1234567）
+  # 此处若留空，则使用环境变量值；若填写则优先级高于环境变量（仅推荐用于非 Docker 部署）
+  secretAccessKey: ""
 #oss:  # aliyun oss配置
 #  endpoint: "" # oss endpoint 例如 oss-cn-hangzhou.aliyuncs.com
 #  bucketName: "" # bucketName 例如： tangsengdaodao

@@ -15,7 +15,7 @@ import (
 	"go.uber.org/zap"
 )
 
-// Tracer唐僧叨叨Tracer
+// Tracer tracer
 type Tracer struct {
 	jaegerconfig jaegercfg.Configuration
 	cfg          *Config

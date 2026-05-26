@@ -202,9 +202,10 @@ func (u *User) registerUserAuthRoutes(user *wkhttp.RouterGroup) {
 	user.POST("/web3publickey", u.uploadWeb3PublicKey)         // 上传web3公钥
 	user.POST("/quit", u.quit)                                 // 退出登录
 	// #################### 登录设备管理 ####################
-	user.GET("/devices", u.deviceList)               // 用户登录设备
-	user.DELETE("/devices/:device_id", u.deviceDelete) // 删除登录设备
-	user.GET("/devices/:device_id", u.getDevice)     // 查询某个登录设备
+	user.GET("/devices", u.deviceList)                   // 用户登录设备（兼容旧版）
+	user.GET("/devices/location", u.deviceListWithLocation) // 用户登录设备（带IP和地理位置）
+	user.DELETE("/devices/:device_id", u.deviceDelete)    // 删除登录设备
+	user.GET("/devices/:device_id", u.getDevice)          // 查询某个登录设备
 	user.GET("/online", u.onlineList)                // 用户在线列表（我的设备和我的好友）
 	user.POST("/online", u.onlinelistWithUIDs)       // 获取指定的uid在线状态
 	user.POST("/pc/quit", u.pcQuit)                  // 退出pc登录
@@ -1494,7 +1495,7 @@ func (u *User) getLoginUUID(c *wkhttp.Context) {
 	deviceName := c.Query("device_name")
 	deviceModel := c.Query("device_model")
 	err := u.ctx.GetRedisConn().SetAndExpire(fmt.Sprintf("%s%s", common.QRCodeCachePrefix, uuid), util.ToJson(common.NewQRCodeModel(common.QRCodeTypeScanLogin, map[string]interface{}{
-		"app_id":  "wukongchat",
+		"app_id":  "yixiang",
 		"status":  common.ScanLoginStatusWaitScan,
 		"pub_key": c.Query("pub_key"),
 	})), time.Minute*1)
@@ -1775,7 +1776,7 @@ func (u *User) grantLogin(c *wkhttp.Context) {
 	}
 	uuid := authInfoMap["uuid"].(string)
 	qrcodeInfo := common.NewQRCodeModel(common.QRCodeTypeScanLogin, map[string]interface{}{
-		"app_id":    "wukongchat",
+		"app_id":    "yixiang",
 		"status":    common.ScanLoginStatusAuthed,
 		"uid":       loginUID,
 		"auth_code": authCode,

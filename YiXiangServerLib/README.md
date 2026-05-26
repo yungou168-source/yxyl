@@ -1,11 +1,11 @@
-## 唐僧叨叨Lib库
+## Lib
 
-唐僧叨叨通用库，模块依赖此库
+Common library, modules depend on it.
 
 
 许可证
 ------------
 
-唐僧叨叨 使用 Apache 2.0 许可证。有关详情，请参阅 LICENSE 文件。
+Uses Apache 2.0 license. See LICENSE file.
 
 

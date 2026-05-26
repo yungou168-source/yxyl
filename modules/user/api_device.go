@@ -44,7 +44,88 @@ func (u *User) deviceDelete(c *wkhttp.Context) {
 	c.ResponseOK()
 }
 
-// 登录设备列表
+// 获取设备列表（带IP地理位置）
+type deviceRespWithLocation struct {
+	ID          int64  `json:"id"`
+	DeviceID    string `json:"device_id"`    // 设备ID
+	DeviceName  string `json:"device_name"`  // 设备名称
+	DeviceModel string `json:"device_model"` // 设备型号
+	LastLogin   string `json:"last_login"`   // 设备最后一次登录时间
+	Self        int    `json:"self"`         // 是否是本机
+	IP          string `json:"ip"`           // 登录IP
+	City        string `json:"city"`         // 登录位置
+}
+
+func (u *User) deviceListWithLocation(c *wkhttp.Context) {
+	uid := c.Query("uid")
+	if uid == "" {
+		c.ResponseError(errors.New("请求参数uid不能为空"))
+		return
+	}
+
+	// 只能查询自己或好友的设备信息
+	loginUID := c.GetLoginUID()
+	isFriendLoginToUser, err := u.friendDB.IsFriend(loginUID, uid)
+	if err != nil {
+		u.Error("查询好友关系失败", zap.Error(err))
+		c.ResponseError(errors.New("查询好友关系失败"))
+		return
+	}
+	var isFriendUserToLogin bool
+	isFriendUserToLogin, err = u.friendDB.IsFriend(uid, loginUID)
+	if err != nil {
+		u.Error("查询好友关系失败", zap.Error(err))
+		c.ResponseError(errors.New("查询好友关系失败"))
+		return
+	}
+	if uid != loginUID && (!isFriendLoginToUser || !isFriendUserToLogin) {
+		c.ResponseError(errors.New("无权限查看该用户的设备信息"))
+		return
+	}
+
+	var devices []*deviceModel
+
+	// 不使用分页，返回全部设备
+	devices, err = u.deviceDB.queryDeviceWithUID(uid)
+	if err != nil {
+		u.Error("查询设备列表失败！", zap.Error(err))
+		c.ResponseError(errors.New("查询设备列表失败！"))
+		return
+	}
+
+	var deviceResps = make([]deviceRespWithLocation, 0, len(devices))
+	if len(devices) > 0 {
+		for index, device := range devices {
+			var selft int
+			if uid == loginUID && index == 0 {
+				selft = 1
+			}
+			deviceName := device.DeviceName
+			if selft == 1 {
+				deviceName = fmt.Sprintf("%s（本机）", device.DeviceName)
+			}
+
+			city := ""
+			if device.LoginIP != "" {
+				_, city, _ = util.GetIPAddress(device.LoginIP)
+			}
+
+			deviceResps = append(deviceResps, deviceRespWithLocation{
+				ID:          device.Id,
+				DeviceID:    device.DeviceID,
+				DeviceName:  deviceName,
+				DeviceModel: device.DeviceModel,
+				Self:        selft,
+				LastLogin:   util.ToyyyyMMddHHmm(time.Unix(device.LastLogin, 0)),
+				IP:          device.LoginIP,
+				City:        city,
+			})
+		}
+	}
+	c.Response(deviceResps)
+}
+
+// 登录设备列表（兼容旧版）
 func (u *User) deviceList(c *wkhttp.Context) {
 	// 获取分页参数
 	pageIndex, pageSize := c.GetPage()

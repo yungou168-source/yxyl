@@ -1,8 +1,8 @@
 swagger: "2.0"
 info:
-  description: "颐享养老 管理员后台 API"
+  description: "Manager API"
   version: "1.0.0"
-  title: "颐享养老 管理员后台 API"
+  title: "Manager API"
 host: "www.backback.org"
 tags:
   - name: "userManager"

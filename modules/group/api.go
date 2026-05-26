@@ -101,7 +101,7 @@ func (g *Group) Route(r *wkhttp.WKHttp) {
 		openGroups.GET("/:group_no/avatar", g.avatarGet)       // 获取群头像
 		openGroups.GET("/:group_no/detail", g.groupDetailGet)  // 群详情
 		openGroups.GET("/:group_no/scanjoin", g.groupScanJoin) // 扫码加入群
-		openGroups.GET("/:group_no/members/:uid/send_limit", g.memberSendLimitGet) // 获取群成员发言频率限制（供 WuKongIM 调用）
+		openGroups.GET("/:group_no/members/:uid/send_limit", g.memberSendLimitGet) // 获取群成员发言频率限制（供IM调用）
 	}
 	openGroup := r.Group("/v1/group")
 	{
@@ -2666,7 +2666,7 @@ func (g *Group) forbiddenTimesList(c *wkhttp.Context) {
 	c.Response(list)
 }
 
-// 获取群成员发言频率限制（供 WuKongIM 调用）
+// 获取群成员发言频率限制（供IM调用）
 func (g *Group) memberSendLimitGet(c *wkhttp.Context) {
 	groupNo := c.Param("group_no")
 	memberUID := c.Param("uid")

@@ -18,7 +18,7 @@ func (m *Message) syncMessageReadedCount() {
 func (m *Message) startTimer() {
 	intervalSecond := m.ctx.GetConfig().Message.SyncReadedCountIntervalSecond
 	if intervalSecond == 0 {
-		intervalSecond = 3
+		intervalSecond = 1 // 优化：默认从3秒降低到1秒，提高已读回执实时性
 	}
 	ticker := time.NewTicker(time.Duration(intervalSecond) * time.Second)
 	defer ticker.Stop()
