@@ -1,0 +1,14 @@
+node_modules/
+.pnp
+.pnp.js
+dist/
+build/
+coverage/
+.idea/
+.vscode/
+*.swp
+.DS_Store
+*.log
+.env.local
+.cache/
+*.tmp

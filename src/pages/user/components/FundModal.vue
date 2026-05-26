@@ -1,0 +1,297 @@
+<template>
+  <el-dialog v-model="visible" :title="`资金明细 - ${username}`" width="900px" :close-on-click-modal="false">
+    <div class="mb-16px flex items-center justify-between">
+      <div class="text-sm">
+        <span class="text-gray-500">可用余额：</span>
+        <span class="text-lg font-bold text-blue-500">¥{{ currentBalance.toFixed(2) }}</span>
+        <span class="ml-12px text-gray-500">冻结金额：</span>
+        <span class="text-lg font-bold text-orange-500">¥{{ currentFrozenBalance.toFixed(2) }}</span>
+      </div>
+      <div class="flex gap-8px">
+        <el-button type="primary" @click="onRecharge">充值</el-button>
+        <el-button type="warning" @click="onClear">一键清零</el-button>
+        <el-button type="danger" @click="onDeduct">扣除</el-button>
+      </div>
+    </div>
+
+    <el-table v-loading="loadTable" :data="tableData" :border="true" style="width: 100%">
+      <el-table-column prop="type_name" label="类型" width="80">
+        <template #default="scope">
+          <el-tag :type="scope.row.type === 1 ? 'success' : 'danger'" size="small">
+            {{ scope.row.type_name }}
+          </el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column prop="amount" label="金额" width="120">
+        <template #default="scope">
+          <span :class="scope.row.type === 1 ? 'text-green-500' : 'text-red-500'">
+            {{ scope.row.type === 1 ? '+' : '-' }}¥{{ scope.row.amount.toFixed(2) }}
+          </span>
+        </template>
+      </el-table-column>
+      <el-table-column prop="balance" label="余额" width="120">
+        <template #default="scope"> ¥{{ scope.row.balance.toFixed(2) }} </template>
+      </el-table-column>
+      <el-table-column prop="remark" label="备注" min-width="200" />
+      <el-table-column prop="operator_name" label="操作人" width="120" />
+      <el-table-column prop="created_at" label="时间" width="160" />
+    </el-table>
+
+    <div class="mt-16px flex justify-end">
+      <el-pagination
+        v-model:current-page="queryFrom.page_index"
+        v-model:page-size="queryFrom.page_size"
+        :page-sizes="[10, 20, 50]"
+        :background="true"
+        layout="total, sizes, prev, pager, next"
+        :total="total"
+        @size-change="onSizeChange"
+        @current-change="onCurrentChange"
+      />
+    </div>
+
+    <!-- 充值对话框 -->
+    <el-dialog v-model="rechargeVisible" title="充值" width="400px" append-to-body :close-on-click-modal="false">
+      <el-form :model="fundForm" label-width="80px">
+        <el-form-item label="用户">
+          <el-input v-model="fundForm.uid" disabled />
+        </el-form-item>
+        <el-form-item label="充值金额" required>
+          <el-input-number v-model="fundForm.amount" :min="0.01" :precision="2" :step="10" style="width: 100%" />
+        </el-form-item>
+        <el-form-item label="备注">
+          <el-input v-model="fundForm.remark" type="textarea" :rows="2" placeholder="请输入备注" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="rechargeVisible = false">取消</el-button>
+        <el-button type="primary" :loading="fundLoading" @click="onConfirmRecharge">确定充值</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 扣除对话框 -->
+    <el-dialog v-model="deductVisible" title="扣除" width="400px" append-to-body :close-on-click-modal="false">
+      <el-form :model="fundForm" label-width="80px">
+        <el-form-item label="用户">
+          <el-input v-model="fundForm.uid" disabled />
+        </el-form-item>
+        <el-form-item label="扣除金额" required>
+          <el-input-number v-model="fundForm.amount" :min="0.01" :precision="2" :step="10" style="width: 100%" />
+        </el-form-item>
+        <el-form-item label="备注">
+          <el-input v-model="fundForm.remark" type="textarea" :rows="2" placeholder="请输入备注" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="deductVisible = false">取消</el-button>
+        <el-button type="danger" :loading="fundLoading" @click="onConfirmDeduct">确定扣除</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 一键清零确认对话框 -->
+    <el-dialog v-model="clearVisible" title="一键清零" width="420px" append-to-body :close-on-click-modal="false">
+      <div class="text-center py-16px">
+        <div class="text-lg mb-8px">确认清零该用户的资金吗？</div>
+        <div class="text-gray-500 text-sm">
+          清零后，可用余额和冻结金额都将变为 <span class="text-red-500 font-bold">¥0.00</span>，此操作不可逆。
+        </div>
+        <div class="mt-16px p-12px bg-gray-50 rounded text-sm text-left">
+          <div class="mb-4px">
+            <span class="text-gray-500">用户：</span>
+            <span>{{ username }}</span>
+          </div>
+          <div class="mb-4px">
+            <span class="text-gray-500">可用余额：</span>
+            <span class="text-blue-500 font-bold">¥{{ currentBalance.toFixed(2) }}</span>
+          </div>
+          <div>
+            <span class="text-gray-500">冻结金额：</span>
+            <span class="text-orange-500 font-bold">¥{{ currentFrozenBalance.toFixed(2) }}</span>
+          </div>
+        </div>
+        <el-form :model="fundForm" label-width="0" class="mt-16px">
+          <el-form-item label="">
+            <el-input v-model="fundForm.remark" type="textarea" :rows="2" placeholder="请输入清零原因（选填）" />
+          </el-form-item>
+        </el-form>
+      </div>
+      <template #footer>
+        <el-button @click="clearVisible = false">取消</el-button>
+        <el-button type="danger" :loading="fundLoading" @click="onConfirmClear">确认清零</el-button>
+      </template>
+    </el-dialog>
+  </el-dialog>
+</template>
+
+<script lang="tsx" setup>
+import { ElMessage } from 'element-plus';
+import { userBalanceGet, userFundLogGet, userFundRecharge, userFundDeduct, userFundClear } from '@/api/user';
+
+const props = defineProps<{
+  value: boolean;
+  uid: string;
+  username: string;
+}>();
+
+const emit = defineEmits(['update:value']);
+
+const visible = computed({
+  get: () => props.value,
+  set: val => emit('update:value', val)
+});
+
+const currentBalance = ref(0);
+const currentFrozenBalance = ref(0);
+const tableData = ref<any[]>([]);
+const loadTable = ref(false);
+const total = ref(0);
+const rechargeVisible = ref(false);
+const deductVisible = ref(false);
+const clearVisible = ref(false);
+const fundLoading = ref(false);
+
+const fundForm = reactive({
+  uid: '',
+  amount: 0,
+  remark: ''
+});
+
+const queryFrom = reactive({
+  page_size: 10,
+  page_index: 1
+});
+
+// 获取用户余额
+const getBalance = () => {
+  return userBalanceGet({ uid: props.uid }).then((res: any) => {
+    currentBalance.value = res.balance || 0;
+    currentFrozenBalance.value = res.frozen_balance || 0;
+  });
+};
+
+// 获取资金明细
+const getFundLog = () => {
+  loadTable.value = true;
+  return userFundLogGet({ uid: props.uid, ...queryFrom })
+    .then((res: any) => {
+      loadTable.value = false;
+      tableData.value = res.list || [];
+      total.value = res.count || 0;
+    })
+    .catch((err: any) => {
+      loadTable.value = false;
+      console.error('获取资金明细失败:', err);
+      ElMessage.error(err?.msg || err?.message || '获取资金明细失败');
+    });
+};
+
+// 充值
+const onRecharge = () => {
+  fundForm.uid = props.uid;
+  fundForm.amount = 0;
+  fundForm.remark = '';
+  rechargeVisible.value = true;
+};
+
+// 确认充值
+const onConfirmRecharge = async () => {
+  if (fundForm.amount <= 0) {
+    ElMessage.error('请输入正确的充值金额');
+    return;
+  }
+  fundLoading.value = true;
+  try {
+    await userFundRecharge({
+      uid: fundForm.uid,
+      amount: fundForm.amount,
+      remark: fundForm.remark
+    });
+    fundLoading.value = false;
+    rechargeVisible.value = false;
+    ElMessage.success('充值成功');
+    await getBalance();
+    await getFundLog();
+  } catch (err: any) {
+    fundLoading.value = false;
+    ElMessage.error(err?.msg || '充值失败');
+  }
+};
+
+// 扣除
+const onDeduct = () => {
+  fundForm.uid = props.uid;
+  fundForm.amount = 0;
+  fundForm.remark = '';
+  deductVisible.value = true;
+};
+
+// 确认扣除
+const onConfirmDeduct = async () => {
+  if (fundForm.amount <= 0) {
+    ElMessage.error('请输入正确的扣除金额');
+    return;
+  }
+  fundLoading.value = true;
+  try {
+    await userFundDeduct({
+      uid: fundForm.uid,
+      amount: fundForm.amount,
+      remark: fundForm.remark
+    });
+    fundLoading.value = false;
+    deductVisible.value = false;
+    ElMessage.success('扣除成功');
+    await getBalance();
+    await getFundLog();
+  } catch (err: any) {
+    fundLoading.value = false;
+    ElMessage.error(err?.msg || '扣除失败');
+  }
+};
+
+// 一键清零
+const onClear = () => {
+  clearVisible.value = true;
+};
+
+// 确认清零
+const onConfirmClear = async () => {
+  fundLoading.value = true;
+  try {
+    await userFundClear({
+      uid: props.uid,
+      remark: fundForm.remark || '管理员一键清零'
+    });
+    fundLoading.value = false;
+    clearVisible.value = false;
+    ElMessage.success('清零成功');
+    fundForm.remark = '';
+    await getBalance();
+    await getFundLog();
+  } catch (err: any) {
+    fundLoading.value = false;
+    ElMessage.error(err?.msg || '清零失败');
+  }
+};
+
+const onSizeChange = (size: number) => {
+  queryFrom.page_size = size;
+  return getFundLog();
+};
+
+const onCurrentChange = (current: number) => {
+  queryFrom.page_index = current;
+  return getFundLog();
+};
+
+watch(
+  () => props.uid,
+  async () => {
+    if (props.uid) {
+      await getBalance();
+      await getFundLog();
+    }
+  },
+  { immediate: true }
+);
+</script>
