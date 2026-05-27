@@ -1870,7 +1870,22 @@ func (m *Manager) getUserBalance(c *wkhttp.Context) {
 	})
 }
 
-// 获取用户资金明细
+// mergedFundItem 合并后的资金记录项
+type mergedFundItem struct {
+	id                 int64
+	uid                string
+	sourceType         int    // 来源类型 1.fund_log 2.withdrawal
+	operateType        int    // 操作类型 1.充值 2.扣除 3.提现
+	amount             float64
+	balance            float64
+	remark             string
+	operatorUID        string
+	withdrawStatus     int
+	withdrawStatusName string
+	createdAt          string
+}
+
+// 获取用户资金明细（合并充值/扣除记录和提现记录）
 func (m *Manager) getUserFundLog(c *wkhttp.Context) {
 	err := c.CheckLoginRole()
 	if err != nil {
@@ -1883,26 +1898,69 @@ func (m *Manager) getUserFundLog(c *wkhttp.Context) {
 		return
 	}
 	pageIndex, pageSize := c.GetPage()
-	list, err := m.fundLogDB.QueryByUID(uid, uint64(pageIndex), uint64(pageSize))
+
+	fundList, err := m.fundLogDB.QueryByUID(uid, 1, 100000)
 	if err != nil {
 		m.Error("查询用户资金明细错误", zap.Error(err))
 		c.ResponseError(errors.New("查询用户资金明细错误"))
 		return
 	}
-	count, err := m.fundLogDB.QueryCount(uid)
+
+	withdrawalList, err := m.withdrawalDB.QueryByUID(uid, 1, 100000)
 	if err != nil {
-		m.Error("查询用户资金明细数量错误", zap.Error(err))
-		c.ResponseError(errors.New("查询用户资金明细数量错误"))
+		m.Error("查询用户提现记录错误", zap.Error(err))
+		c.ResponseError(errors.New("查询用户提现记录错误"))
 		return
 	}
-	// 收集所有操作人UID
+
+	merged := make([]*mergedFundItem, 0, len(fundList)+len(withdrawalList))
+
+	for _, log := range fundList {
+		merged = append(merged, &mergedFundItem{
+			id:          log.Id,
+			uid:         log.UID,
+			sourceType:  1,
+			operateType: log.Type,
+			amount:      log.Amount,
+			balance:     log.Balance,
+			remark:      log.Remark,
+			operatorUID: log.OperatorUID,
+			createdAt:   log.CreatedAt.String(),
+		})
+	}
+
+	for _, w := range withdrawalList {
+		statusName := "待审核"
+		if w.Status == 1 {
+			statusName = "已通过"
+		} else if w.Status == 2 {
+			statusName = "已拒绝"
+		}
+		merged = append(merged, &mergedFundItem{
+			id:                 w.Id,
+			uid:               w.UID,
+			sourceType:        2,
+			operateType:       3,
+			amount:            w.Amount,
+			remark:            w.Remark,
+			operatorUID:       w.OperatorUID,
+			withdrawStatus:    w.Status,
+			withdrawStatusName: statusName,
+			createdAt:         w.CreatedAt.String(),
+		})
+	}
+
+	sort.Slice(merged, func(i, j int) bool {
+		return merged[i].createdAt > merged[j].createdAt
+	})
+
 	operatorUIDs := make(map[string]bool)
-	for _, log := range list {
-		if log.OperatorUID != "" {
-			operatorUIDs[log.OperatorUID] = true
+	for _, item := range merged {
+		if item.operatorUID != "" {
+			operatorUIDs[item.operatorUID] = true
 		}
 	}
-	// 批量查询操作人名称
+
 	operatorNames := make(map[string]string)
 	for opUID := range operatorUIDs {
 		user, _ := m.userDB.QueryByUID(opUID)
@@ -1910,28 +1968,47 @@ func (m *Manager) getUserFundLog(c *wkhttp.Context) {
 			operatorNames[opUID] = user.Name
 		}
 	}
-	result := make([]*fundLogResp, 0)
-	for _, log := range list {
+
+	total := int64(len(merged))
+	start := int64((pageIndex - 1) * pageSize)
+	end := start + int64(pageSize)
+	if start > total {
+		start = total
+	}
+	if end > total {
+		end = total
+	}
+	pageItems := merged[start:end]
+
+	result := make([]*fundLogResp, 0, len(pageItems))
+	for _, item := range pageItems {
 		typeName := "充值"
-		if log.Type == 2 {
+		if item.operateType == 2 {
 			typeName = "扣除"
+		} else if item.operateType == 3 {
+			typeName = "提现"
+		} else if item.operateType == 4 {
+			typeName = "冻结清零"
 		}
 		result = append(result, &fundLogResp{
-			Id:           log.Id,
-			UID:          log.UID,
-			Type:         log.Type,
-			TypeName:     typeName,
-			Amount:       log.Amount,
-			Balance:      log.Balance,
-			Remark:       log.Remark,
-			OperatorUID:   log.OperatorUID,
-			OperatorName:  operatorNames[log.OperatorUID],
-			CreatedAt:    log.CreatedAt.String(),
+			Id:                item.id,
+			UID:               item.uid,
+			Type:              item.operateType,
+			TypeName:          typeName,
+			Amount:            item.amount,
+			Balance:           item.balance,
+			Remark:            item.remark,
+			OperatorUID:        item.operatorUID,
+			OperatorName:       operatorNames[item.operatorUID],
+			WithdrawStatus:    item.withdrawStatus,
+			WithdrawStatusName: item.withdrawStatusName,
+			CreatedAt:        item.createdAt,
 		})
 	}
+
 	c.Response(map[string]interface{}{
 		"list":  result,
-		"count": count,
+		"count": total,
 	})
 }
 
@@ -2259,16 +2336,18 @@ type inviteCodeResp struct {
 }
 
 type fundLogResp struct {
-	Id           int64   `json:"id"`
-	UID          string  `json:"uid"`
-	Type         int     `json:"type"`
-	TypeName     string  `json:"type_name"`
-	Amount       float64 `json:"amount"`
-	Balance      float64 `json:"balance"`
-	Remark       string  `json:"remark"`
-	OperatorUID  string  `json:"operator_uid"`
-	OperatorName string  `json:"operator_name"`
-	CreatedAt    string  `json:"created_at"`
+	Id                 int64   `json:"id"`
+	UID                string  `json:"uid"`
+	Type               int     `json:"type"`
+	TypeName           string  `json:"type_name"`
+	Amount             float64 `json:"amount"`
+	Balance            float64 `json:"balance"`
+	Remark             string  `json:"remark"`
+	OperatorUID        string  `json:"operator_uid"`
+	OperatorName       string  `json:"operator_name"`
+	WithdrawStatus     int     `json:"withdraw_status"`
+	WithdrawStatusName string  `json:"withdraw_status_name"`
+	CreatedAt          string  `json:"created_at"`
 }
 
 type ipWhitelistResp struct {
