@@ -150,6 +150,36 @@ func (d *withdrawalDB) QueryCountByUID(uid string) (int64, error) {
 	return count, err
 }
 
+// BatchPendingCount 批量查询多个用户的待审核提现数量
+func (d *withdrawalDB) BatchPendingCount(uids []string) (map[string]int, error) {
+	if len(uids) == 0 {
+		return nil, nil
+	}
+	result := make(map[string]int, len(uids))
+	var items []struct {
+		UID  string `json:"uid"`
+		Cnt  int64  `json:"cnt"`
+	}
+	query := "SELECT uid, count(*) as cnt FROM user_withdrawal WHERE status=0 AND uid IN ("
+	args := make([]interface{}, len(uids))
+	for i, uid := range uids {
+		if i > 0 {
+			query += ","
+		}
+		query += "?"
+		args[i] = uid
+	}
+	query += ") GROUP BY uid"
+	_, err := d.session.SelectBySql(query, args...).Load(&items)
+	if err != nil {
+		return nil, err
+	}
+	for _, item := range items {
+		result[item.UID] = int(item.Cnt)
+	}
+	return result, nil
+}
+
 // QueryByIdSimple 根据ID查询（不关联查询）
 func (d *withdrawalDB) QueryByIdSimple(id int64) (*WithdrawalModel, error) {
 	var model *WithdrawalModel

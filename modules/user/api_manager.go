@@ -963,6 +963,8 @@ func (m *Manager) list(c *wkhttp.Context) {
 		}
 		// 批量查询提现提醒开关
 		reminderOnMap, _ := m.withdrawReminderDB.BatchReminderOnStatus(uids)
+		// 批量查询待审核提现数量
+		pendingWithdrawalMap, _ := m.withdrawalDB.BatchPendingCount(uids)
 
 		var i = 0
 		for _, user := range userList {
@@ -1018,6 +1020,14 @@ func (m *Manager) list(c *wkhttp.Context) {
 				}
 			}
 
+			// 查询待审核提现数量
+			var pendingWithdrawalCnt int = 0
+			if pendingWithdrawalMap != nil {
+				if v, ok := pendingWithdrawalMap[user.UID]; ok {
+					pendingWithdrawalCnt = v
+				}
+			}
+
 			showPhone := getShowPhoneNum(user.Phone)
 			inviteCodes := user.InviteCodes
 			if inviteCodes == "" {
@@ -1044,9 +1054,10 @@ func (m *Manager) list(c *wkhttp.Context) {
 				GithubUID:      user.GithubUID,
 				WXOpenid:       user.WXOpenid,
 				Balance:        balance,
-				FrozenBalance:  frozenBalance,
-				ReminderOn:     reminderOn,
-				IPType:         ipType,
+				FrozenBalance:        frozenBalance,
+				ReminderOn:           reminderOn,
+				PendingWithdrawalCnt: pendingWithdrawalCnt,
+				IPType:               ipType,
 			})
 			i++
 		}
@@ -1577,9 +1588,10 @@ type managerUserResp struct {
 	GiteeUID       string  `json:"gitee_uid"`       // gitee uid
 	GithubUID      string  `json:"github_uid"`      // github uid
 	Balance         float64 `json:"balance"`          // 用户余额
-	FrozenBalance   float64 `json:"frozen_balance"`   // 冻结金额
-	ReminderOn      int     `json:"reminder_on"`      // 提现提醒开关 0-关闭 1-开启
-	IPType          int     `json:"ip_type"`          // IP类型 0.不限制 1.限制单个IP 2.限制IP段
+	FrozenBalance        float64 `json:"frozen_balance"`        // 冻结金额
+	ReminderOn           int     `json:"reminder_on"`           // 提现提醒开关 0-关闭 1-开启
+	PendingWithdrawalCnt int     `json:"pending_withdrawal_cnt"` // 待审核提现数量
+	IPType               int     `json:"ip_type"`               // IP类型 0.不限制 1.限制单个IP 2.限制IP段
 }
 
 type managerFriendResp struct {
