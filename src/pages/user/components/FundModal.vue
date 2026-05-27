@@ -37,7 +37,8 @@
       </el-table-column>
       <el-table-column prop="frozen_balance" label="冻结金额" width="120">
         <template #default="scope">
-          <span>¥{{ (scope.row.frozen_balance || 0).toFixed(2) }}</span>
+          <span v-if="scope.row.type !== 3">¥{{ (scope.row.frozen_balance || 0).toFixed(2) }}</span>
+          <span v-else>-</span>
         </template>
       </el-table-column>
       <el-table-column prop="withdraw_status_name" label="提现状态" width="100">
