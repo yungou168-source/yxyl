@@ -17,8 +17,8 @@
     <el-table v-loading="loadTable" :data="tableData" :border="true" style="width: 100%">
       <el-table-column prop="type_name" label="类型" width="80">
         <template #default="scope">
-          <el-tag :type="scope.row.type === 1 ? 'success' : 'danger'" size="small">
-            {{ scope.row.type_name }}
+          <el-tag :type="scope.row.type === 1 ? 'success' : scope.row.type === 3 || scope.row.type === 4 ? 'warning' : 'danger'" size="small">
+            {{ getTypeName(scope.row.type) }}
           </el-tag>
         </template>
       </el-table-column>
@@ -30,7 +30,20 @@
         </template>
       </el-table-column>
       <el-table-column prop="balance" label="余额" width="120">
-        <template #default="scope"> ¥{{ scope.row.balance.toFixed(2) }} </template>
+        <template #default="scope">
+          <span v-if="scope.row.type !== 3">¥{{ scope.row.balance.toFixed(2) }}</span>
+          <span v-else>-</span>
+        </template>
+      </el-table-column>
+      <el-table-column prop="withdraw_status_name" label="提现状态" width="100">
+        <template #default="scope">
+          <span v-if="scope.row.type === 3">
+            <el-tag :type="scope.row.withdraw_status === 1 ? 'success' : scope.row.withdraw_status === 2 ? 'danger' : 'warning'" size="small">
+              {{ scope.row.withdraw_status_name || '待审核' }}
+            </el-tag>
+          </span>
+          <span v-else>-</span>
+        </template>
       </el-table-column>
       <el-table-column prop="remark" label="备注" min-width="200" />
       <el-table-column prop="operator_name" label="操作人" width="120" />
@@ -127,6 +140,12 @@
 import { ElMessage } from 'element-plus';
 import { userBalanceGet, userFundLogGet, userFundRecharge, userFundDeduct, userFundClear } from '@/api/user';
 
+// 类型名称映射
+const getTypeName = (type: number) => {
+  const map: Record<number, string> = { 1: '充值', 2: '扣除', 3: '提现', 4: '冻结清零' };
+  return map[type] || '未知';
+};
+
 const props = defineProps<{
   value: boolean;
   uid: string;
@@ -164,8 +183,10 @@ const queryFrom = reactive({
 // 获取用户余额
 const getBalance = () => {
   return userBalanceGet({ uid: props.uid }).then((res: any) => {
-    currentBalance.value = res.balance || 0;
-    currentFrozenBalance.value = res.frozen_balance || 0;
+    const balance = res.balance || 0;
+    const frozenBalance = res.frozen_balance || 0;
+    currentBalance.value = balance - frozenBalance;
+    currentFrozenBalance.value = frozenBalance;
   });
 };
 
