@@ -16,3 +16,11 @@ export function bankSave(data: any) {
     data
   });
 }
+
+// 删除银行
+export function bankDelete(id: string | number) {
+  return request({
+    url: `/manager/bank/${id}`,
+    method: 'delete'
+  });
+}

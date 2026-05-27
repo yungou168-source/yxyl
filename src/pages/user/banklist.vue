@@ -20,9 +20,10 @@
           <el-table-column prop="code" label="银行代码" width="120" />
           <el-table-column prop="short_name" label="简称" width="120" />
           <el-table-column prop="created_at" label="创建时间" width="170" />
-          <el-table-column label="操作" width="120" fixed="right" align="center">
+          <el-table-column label="操作" width="160" fixed="right" align="center">
             <template #default="scope">
               <el-button type="primary" link size="small" @click="onEdit(scope.row)"> 编辑 </el-button>
+              <el-button type="danger" link size="small" @click="onDelete(scope.row)"> 删除 </el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -62,8 +63,8 @@ meta:
 </route>
 
 <script lang="tsx" setup>
-import { ElMessage } from 'element-plus';
-import { bankList, bankSave } from '@/api/bank';
+import { ElMessage, ElMessageBox } from 'element-plus';
+import { bankList, bankSave, bankDelete } from '@/api/bank';
 
 const tableData = ref<any[]>([]);
 const loadTable = ref(false);
@@ -137,6 +138,26 @@ const onSave = () => {
 onMounted(() => {
   getList();
 });
+
+const onDelete = (row: any) => {
+  ElMessageBox.confirm(`确定要删除银行「${row.name}」吗？`, '删除确认', {
+    confirmButtonText: '确定',
+    cancelButtonText: '取消',
+    closeOnClickModal: false,
+    type: 'warning'
+  })
+    .then(() => {
+      bankDelete(row.id)
+        .then(() => {
+          ElMessage.success('删除成功');
+          getList();
+        })
+        .catch((err: any) => {
+          ElMessage.error(err.msg || '删除失败');
+        });
+    })
+    .catch(() => {});
+};
 </script>
 
 <style lang="scss" scoped>
