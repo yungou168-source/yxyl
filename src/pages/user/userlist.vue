@@ -155,6 +155,19 @@ const column = reactive<Column.ColumnOptions[]>([
     }
   },
   {
+    prop: 'pending_withdrawal_cnt',
+    label: '待审核提现',
+    width: 100,
+    align: 'center',
+    formatter(row: any) {
+      const cnt = row.pending_withdrawal_cnt || 0;
+      if (cnt === 0) {
+        return '<span style="color:#909399">0</span>';
+      }
+      return `<span style="color:#f56c6c;font-weight:bold">${cnt}</span>`;
+    }
+  },
+  {
     prop: 'uid',
     label: '用户ID',
     minWidth: 300
