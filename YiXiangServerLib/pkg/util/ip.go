@@ -48,7 +48,7 @@ func GetClientPublicIP(r *http.Request) string {
 // GetIPAddress 通过IP获取地址（中文）
 func GetIPAddress(ip string) (province string, city string, err error) {
 	var resp *http.Response
-	resp, err = http.Get(fmt.Sprintf("http://whois.pconline.com.cn/ipJson.jsp?ip=%s&json=true", ip))
+	resp, err = http.Get(fmt.Sprintf("http://ip-api.com/json/%s?fields=status,country,regionName,city&lang=zh-CN", ip))
 	if err != nil {
 		return
 	}
@@ -67,11 +67,16 @@ func GetIPAddress(ip string) (province string, city string, err error) {
 	if err != nil {
 		return
 	}
-	provinceObj := resultMap["pro"]
+	status, _ := resultMap["status"].(string)
+	if status != "success" {
+		err = errors.New("查询地址失败！")
+		return
+	}
+	regionObj := resultMap["regionName"]
 	cityObj := resultMap["city"]
-	if provinceObj != nil && cityObj != nil {
+	if regionObj != nil && cityObj != nil {
 		var ok bool
-		province, ok = provinceObj.(string)
+		province, ok = regionObj.(string)
 		if !ok {
 			return
 		}

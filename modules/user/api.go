@@ -144,6 +144,7 @@ func (u *User) Route(r *wkhttp.WKHttp) {
 		v.POST("/user/login", u.login)                       // 用户登录
 		v.POST("/user/usernamelogin", u.usernameLogin)       // 用户名登录
 		v.POST("/user/usernameregister", u.usernameRegister) // 用户名注册
+		v.GET("/user/check_username", u.checkUsernameAvailable) // 检查用户名/手机号是否可用
 
 		v.POST("/user/pwdforget_web3", u.resetPwdWithWeb3PublicKey) // 通过web3公钥重置密码
 		v.GET("/user/web3verifytext", u.getVerifyText)              // 获取验证字符串
@@ -239,9 +240,13 @@ func (u *User) quit(c *wkhttp.Context) {
 	c.ResponseOK()
 }
 
-// getBalance 获取当前登录用户的余额
+// getBalance 获取当前登录用户或指定用户的余额
 func (u *User) balanceGet(c *wkhttp.Context) {
 	uid := c.GetLoginUID()
+	// 支持通过 uid 参数查询指定用户余额（如查看好友余额）
+	if uidParam := c.Query("uid"); uidParam != "" {
+		uid = uidParam
+	}
 	balance, err := u.balanceDB.QueryByUID(uid)
 	if err != nil {
 		u.Error("查询用户余额错误", zap.Error(err))

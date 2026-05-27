@@ -508,17 +508,17 @@ func (m *Message) messageReceiptList(c *wkhttp.Context) {
 		}
 	} else {
 		// 查询未读成员列表
-		// 先获取已读记录中的频道信息
-		readedModels, err := m.memberReadedDB.queryWithMessageIDAndPage(messageIDStr, 1, 1)
+		// 从 message_extra 表获取消息的 ChannelID（该表始终包含消息的频道信息）
+		messageExtra, err := m.messageExtraDB.queryWithMessageID(messageIDStr)
 		if err != nil {
-			c.ResponseErrorf("查询已读列表失败！", err)
+			c.ResponseErrorf("查询消息扩展数据失败！", err)
 			return
 		}
 
 		// 获取消息所在的频道ID和类型
 		var messageChannelID string
-		if len(readedModels) > 0 {
-			messageChannelID = readedModels[0].ChannelID
+		if messageExtra != nil {
+			messageChannelID = messageExtra.ChannelID
 		}
 
 		if messageChannelID != "" {
@@ -672,7 +672,11 @@ func (m *Message) syncMessageExtra(c *wkhttp.Context) {
 	resps := make([]*messageExtraResp, 0, len(extraModels))
 	if len(extraModels) > 0 {
 		for _, extraModel := range extraModels {
-			resps = append(resps, newMessageExtraResp(extraModel))
+			resp := newMessageExtraResp(extraModel)
+			log.Info("[DEBUG] syncMessageExtra response",
+				zap.String("messageID", extraModel.MessageID),
+				zap.Int("ReadedCount", extraModel.ReadedCount))
+			resps = append(resps, resp)
 		}
 	}
 	c.Response(resps)
@@ -1871,6 +1875,12 @@ func newSyncChannelMessageResp(resp *config.SyncChannelMessageResp, loginUID str
 			messageUserExtra := messageUserExtraMap[messageIDStr]
 			msgResp := &MsgSyncResp{}
 			msgResp.from(message, loginUID, messageExtra, messageUserExtra, messageReactionMap[strconv.FormatInt(message.MessageID, 10)], channelOffsetMessageSeq)
+			if messageExtra != nil {
+				log.Info("[DEBUG] syncChannelMessage messageExtra",
+					zap.String("messageID", messageIDStr),
+					zap.Int("ReadedCount", messageExtra.ReadedCount),
+					zap.Int64("Version", messageExtra.Version))
+			}
 			messages = append(messages, msgResp)
 		}
 	}
@@ -2167,7 +2177,7 @@ func newMessageExtraResp(m *messageExtraDetailModel) *messageExtraResp {
 		readedAt = m.ReadedAt.Time.Unix()
 	}
 
-	return &messageExtraResp{
+	resp := &messageExtraResp{
 		MessageID:       messageID,
 		MessageIDStr:    m.MessageID,
 		Revoke:          m.Revoke,
@@ -2181,6 +2191,14 @@ func newMessageExtraResp(m *messageExtraDetailModel) *messageExtraResp {
 		IsPinned:        m.IsPinned,
 		ExtraVersion:    m.Version,
 	}
+
+	log.Info("[DEBUG] newMessageExtraResp",
+		zap.String("messageID", m.MessageID),
+		zap.Int("ReadedCount", m.ReadedCount),
+		zap.Int("Readed", m.Readed),
+		zap.Int64("ExtraVersion", m.Version))
+
+	return resp
 }
 
 type memberReceiptResp struct {

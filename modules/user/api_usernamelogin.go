@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/hex"
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -20,6 +21,56 @@ import (
 	"github.com/pkg/errors"
 	"go.uber.org/zap"
 )
+
+// checkUsernameAvailable 检查用户名/手机号是否可用
+func (u *User) checkUsernameAvailable(c *wkhttp.Context) {
+	username := c.Query("username")
+	zone := c.Query("zone")
+	if strings.TrimSpace(username) == "" {
+		c.ResponseError(errors.New("用户名不能为空"))
+		return
+	}
+
+	// 如果是11位手机号格式，额外检查 phone 字段是否已被注册
+	if len(username) == 11 && strings.HasPrefix(username, "1") {
+		phoneZone := zone
+		if phoneZone == "" {
+			phoneZone = "0086"
+		}
+		existingByPhone, err := u.db.QueryByPhone(phoneZone, username)
+		if err != nil {
+			u.Error("查询手机号注册信息失败！", zap.Error(err), zap.String("phone", username))
+			c.ResponseError(errors.New("查询手机号注册信息失败"))
+			return
+		}
+		if existingByPhone != nil {
+			c.Response(map[string]interface{}{
+				"available": false,
+				"reason":   "该手机号已注册",
+			})
+			return
+		}
+	}
+
+	// 检查用户名是否已存在
+	existingByUsername, err := u.db.QueryByUsername(username)
+	if err != nil {
+		u.Error("查询用户名注册信息失败！", zap.Error(err), zap.String("username", username))
+		c.ResponseError(errors.New("查询用户名注册信息失败"))
+		return
+	}
+	if existingByUsername != nil {
+		c.Response(map[string]interface{}{
+			"available": false,
+			"reason":    "该用户名已存在",
+		})
+		return
+	}
+
+	c.Response(map[string]interface{}{
+		"available": true,
+	})
+}
 
 // 通过用户名注册
 func (u *User) usernameRegister(c *wkhttp.Context) {
@@ -43,6 +94,14 @@ func (u *User) usernameRegister(c *wkhttp.Context) {
 	if len(req.Username) < 8 || len(req.Username) > 22 {
 		c.ResponseError(errors.New("用户名必须在8-22位"))
 		return
+	}
+
+	// 当 username 为11位手机号格式时，补充校验手机号格式
+	if len(req.Username) == 11 && strings.HasPrefix(req.Username, "1") {
+		if !regexp.MustCompile(`^1[3-9]\d{9}$`).MatchString(req.Username) {
+			c.ResponseError(errors.New("手机号格式不正确！"))
+			return
+		}
 	}
 
 	// 验证邀请码（邀请码现在是选填的）
@@ -75,6 +134,25 @@ func (u *User) usernameRegister(c *wkhttp.Context) {
 		c.ResponseError(errors.New("该用户名已存在"))
 		return
 	}
+
+	// 当 username 为11位手机号时，检查 phone 是否已被注册（防止通过用户名注册绕过手机号重复限制）
+	if len(req.Username) == 11 && strings.HasPrefix(req.Username, "1") {
+		phoneZone := req.Zone
+		if phoneZone == "" {
+			phoneZone = "0086"
+		}
+		existingByPhone, err := u.db.QueryByPhone(phoneZone, req.Username)
+		if err != nil {
+			u.Error("查询手机号注册信息失败！", zap.Error(err))
+			c.ResponseError(errors.New("查询手机号注册信息失败"))
+			return
+		}
+		if existingByPhone != nil {
+			c.ResponseError(errors.New("该手机号已注册"))
+			return
+		}
+	}
+
 	// 通过用户名注册（带邀请码）
 	u.registerWithUsername(req.Username, req.Name, req.Password, int(req.Flag), req.Device, req.Zone, c, invite)
 }

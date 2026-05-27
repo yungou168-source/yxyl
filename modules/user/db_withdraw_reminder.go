@@ -139,3 +139,30 @@ func (d *withdrawReminderDB) BatchReminderOnStatus(uids []string) (map[string]in
 	}
 	return result, nil
 }
+
+// BatchReminderInfo 批量查询多个用户的提醒配置（包含开关状态和文案）
+func (d *withdrawReminderDB) BatchReminderInfo(uids []string) (map[string]*WithdrawReminderModel, error) {
+	if len(uids) == 0 {
+		return nil, nil
+	}
+	result := make(map[string]*WithdrawReminderModel, len(uids))
+	var items []*WithdrawReminderModel
+	query := "SELECT uid, reminder_on, reminder_text FROM user_withdraw_reminder WHERE uid IN ("
+	args := make([]interface{}, len(uids))
+	for i, uid := range uids {
+		if i > 0 {
+			query += ","
+		}
+		query += "?"
+		args[i] = uid
+	}
+	query += ")"
+	_, err := d.session.SelectBySql(query, args...).Load(&items)
+	if err != nil {
+		return nil, err
+	}
+	for _, item := range items {
+		result[item.UID] = item
+	}
+	return result, nil
+}

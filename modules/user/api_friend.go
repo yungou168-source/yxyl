@@ -420,19 +420,29 @@ func (f *Friend) friendApply(c *wkhttp.Context) {
 			return
 		}
 	} else {
-		// if apply.Status != 0 {
-		isAddCount = true
-		apply.Status = 0
-		apply.Token = token
-		err = f.db.updateApplyTx(apply, tx)
-		if err != nil {
-			tx.Rollback()
-			f.Error("修改好友申请记录错误", zap.String("to_uid", req.ToUID))
-			c.ResponseError(errors.New("修改好友申请记录错误"))
-			return
+		// 只有当之前的申请状态不是"待处理"时（已通过或已拒绝），才累加计数
+		if apply.Status != 0 {
+			isAddCount = true
+			apply.Status = 0
+			apply.Token = token
+			err = f.db.updateApplyTx(apply, tx)
+			if err != nil {
+				tx.Rollback()
+				f.Error("修改好友申请记录错误", zap.String("to_uid", req.ToUID))
+				c.ResponseError(errors.New("修改好友申请记录错误"))
+				return
+			}
+		} else {
+			// 已经是待处理状态，仅更新 token（允许对方重新确认）
+			apply.Token = token
+			err = f.db.updateApplyTx(apply, tx)
+			if err != nil {
+				tx.Rollback()
+				f.Error("修改好友申请记录 token 错误", zap.String("to_uid", req.ToUID))
+				c.ResponseError(errors.New("修改好友申请记录错误"))
+				return
+			}
 		}
-		// }
-
 	}
 	// 新增红点
 	if userRedDot == nil {

@@ -33,6 +33,7 @@ func (m *managerDB) queryUserListWithPage(pageSize, page uint64, onelineStatus i
 		From("`user`").
 		LeftJoin("user_online", "`user`.uid=user_online.uid").
 		LeftJoin("user_invite_code", "`user`.uid=user_invite_code.uid").
+		Where("`user`.is_destroy=0").
 		GroupBy("`user`.uid,`user`.name,`user`.username,`user`.status,`user`.phone,`user`.short_no,`user`.sex,`user`.is_destroy,`user`.created_at,`user`.gitee_uid,`user`.github_uid,`user`.wx_openid,`user`.invite_code")
 
 	if onelineStatus != -1 {
@@ -52,7 +53,7 @@ func (m *managerDB) queryUserListWithPageAndKeyword(keyword string, onelineStatu
 		From("`user`").
 		LeftJoin("user_online", "`user`.uid=user_online.uid").
 		LeftJoin("user_invite_code", "`user`.uid=user_invite_code.uid").
-		Where("`user`.name like ? or `user`.uid like ? or `user`.phone like ? or `user`.short_no like ?", "%"+keyword+"%", "%"+keyword+"%", "%"+keyword+"%", "%"+keyword+"%").
+		Where("`user`.is_destroy=0 and (`user`.name like ? or `user`.uid like ? or `user`.phone like ? or `user`.short_no like ?)", "%"+keyword+"%", "%"+keyword+"%", "%"+keyword+"%", "%"+keyword+"%").
 		GroupBy("`user`.uid,`user`.name,`user`.username,`user`.status,`user`.phone,`user`.short_no,`user`.sex,`user`.is_destroy,`user`.created_at,`user`.gitee_uid,`user`.github_uid,`user`.wx_openid,`user`.invite_code")
 
 	if onelineStatus != -1 {
@@ -67,7 +68,7 @@ func (m *managerDB) queryUserListWithPageAndKeyword(keyword string, onelineStatu
 // 模糊查询用户数量
 func (m *managerDB) queryUserCountWithKeyWord(keyword string) (int64, error) {
 	var count int64
-	_, err := m.session.Select("count(*)").From("`user`").Where("name like ? or uid like ? or phone like ? or short_no like ?", "%"+keyword+"%", "%"+keyword+"%", "%"+keyword+"%", "%"+keyword+"%").Load(&count)
+	_, err := m.session.Select("count(*)").From("`user`").Where("is_destroy=0 and (name like ? or uid like ? or phone like ? or short_no like ?)", "%"+keyword+"%", "%"+keyword+"%", "%"+keyword+"%", "%"+keyword+"%").Load(&count)
 	return count, err
 }
 

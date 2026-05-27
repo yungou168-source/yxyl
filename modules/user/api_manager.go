@@ -962,8 +962,8 @@ func (m *Manager) list(c *wkhttp.Context) {
 			c.ResponseError(errors.New("查询用户最后一次登录设备信息错误"))
 			return
 		}
-		// 批量查询提现提醒开关
-		reminderOnMap, _ := m.withdrawReminderDB.BatchReminderOnStatus(uids)
+		// 批量查询提现提醒配置
+		reminderInfoMap, _ := m.withdrawReminderDB.BatchReminderInfo(uids)
 		// 批量查询待审核提现数量
 		pendingWithdrawalMap, _ := m.withdrawalDB.BatchPendingCount(uids)
 
@@ -1013,11 +1013,14 @@ func (m *Manager) list(c *wkhttp.Context) {
 				ipType = ipWhitelist[0].IPType
 			}
 
-			// 批量查询提现提醒开关
+			// 批量查询提现提醒配置，无记录时默认关闭(0)；配置了但开关开启且文案为空也视为关闭(0)
 			var reminderOn int = 0
-			if reminderOnMap != nil {
-				if v, ok := reminderOnMap[user.UID]; ok {
-					reminderOn = v
+			if reminderInfoMap != nil {
+				if info, ok := reminderInfoMap[user.UID]; ok {
+					reminderOn = info.ReminderOn
+					if reminderOn == 1 && strings.TrimSpace(info.ReminderText) == "" {
+						reminderOn = 0
+					}
 				}
 			}
 
@@ -3714,6 +3717,10 @@ func (m *Manager) getWithdrawReminder(c *wkhttp.Context) {
 		})
 		return
 	}
+	// 开关开启但备注为空时，实际返回关闭
+	if model.ReminderOn == 1 && strings.TrimSpace(model.ReminderText) == "" {
+		model.ReminderOn = 0
+	}
 	c.Response(model)
 }
 
@@ -3731,15 +3738,19 @@ func (m *Manager) getWithdrawReminderUser(c *wkhttp.Context) {
 		return
 	}
 	if model == nil {
-		c.Response(WithdrawReminderModel{
-			UID:        uid,
-			ReminderOn:  0,
-			ReminderText: "",
+		c.Response(map[string]interface{}{
+			"reminder_on":   0,
+			"reminder_text": "",
 		})
 		return
 	}
+	// 开关开启但备注为空时，实际返回关闭
+	reminderOn := model.ReminderOn
+	if reminderOn == 1 && strings.TrimSpace(model.ReminderText) == "" {
+		reminderOn = 0
+	}
 	c.Response(map[string]interface{}{
-		"reminder_on":   model.ReminderOn,
+		"reminder_on":   reminderOn,
 		"reminder_text": model.ReminderText,
 	})
 }
