@@ -179,6 +179,7 @@ func (m *Manager) registerManagerAuthRoutes(auth *wkhttp.RouterGroup) {
 	// 银行管理
 	auth.GET("/bank/list", m.listBank)                                // 银行列表
 	auth.POST("/bank/save", m.saveBank)                               // 保存银行
+	auth.DELETE("/bank/:id", m.deleteBank)                            // 删除银行
 }
 
 func (m *Manager) devices(c *wkhttp.Context) {
@@ -3071,6 +3072,38 @@ func (m *Manager) saveBank(c *wkhttp.Context) {
 			c.ResponseError(errors.New("添加银行信息错误"))
 			return
 		}
+	}
+	c.ResponseOK()
+}
+
+// deleteBank 删除银行
+func (m *Manager) deleteBank(c *wkhttp.Context) {
+	err := c.CheckLoginRoleIsSuperAdmin()
+	if err != nil {
+		c.ResponseError(err)
+		return
+	}
+	idStr := c.Param("id")
+	id, _ := strconv.ParseInt(idStr, 10, 64)
+	if id <= 0 {
+		c.ResponseError(errors.New("银行ID不能为空"))
+		return
+	}
+	bank, err := m.bankDB.QueryById(id)
+	if err != nil {
+		m.Error("查询银行信息错误", zap.Error(err))
+		c.ResponseError(errors.New("查询银行信息错误"))
+		return
+	}
+	if bank == nil {
+		c.ResponseError(errors.New("银行不存在"))
+		return
+	}
+	err = m.bankDB.Delete(id)
+	if err != nil {
+		m.Error("删除银行错误", zap.Error(err))
+		c.ResponseError(errors.New("删除银行错误"))
+		return
 	}
 	c.ResponseOK()
 }

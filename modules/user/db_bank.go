@@ -67,6 +67,12 @@ func (d *bankDB) Count() (int64, error) {
 	return count, err
 }
 
+// Delete 根据ID删除银行
+func (d *bankDB) Delete(id int64) error {
+	_, err := d.session.DeleteFrom("user_bank").Where("id=?", id).Exec()
+	return err
+}
+
 // BankModel 银行模型
 type BankModel struct {
 	Id        int64  `json:"id"`
