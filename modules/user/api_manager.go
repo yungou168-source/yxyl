@@ -2457,6 +2457,7 @@ func (m *Manager) listWithdrawal(c *wkhttp.Context) {
 			StatusName:      statusName,
 			Remark:          w.Remark,
 			CreatedAt:       w.CreatedAt.String(),
+			UpdatedAt:       w.UpdatedAt.String(),
 		})
 	}
 	c.Response(map[string]interface{}{
@@ -2638,6 +2639,7 @@ func (m *Manager) listUserWithdrawal(c *wkhttp.Context) {
 			StatusName:      statusName,
 			Remark:          w.Remark,
 			CreatedAt:       w.CreatedAt.String(),
+			UpdatedAt:       w.UpdatedAt.String(),
 		})
 	}
 	c.Response(map[string]interface{}{
@@ -2909,6 +2911,7 @@ type withdrawalResp struct {
 	StatusName      string  `json:"status_name"`
 	Remark          string  `json:"remark"`
 	CreatedAt       string  `json:"created_at"`
+	UpdatedAt       string  `json:"updated_at"`
 }
 
 type bankCardResp struct {
@@ -2934,8 +2937,9 @@ type userWithdrawalResp struct {
 	Amount          float64 `json:"amount"`
 	Status          int     `json:"status"`
 	StatusName      string  `json:"status_name"`
-	Remark         string  `json:"remark"`
+	Remark          string  `json:"remark"`
 	CreatedAt       string  `json:"created_at"`
+	UpdatedAt       string  `json:"updated_at"`
 }
 
 type bankCardAdminResp struct {
