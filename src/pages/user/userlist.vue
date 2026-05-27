@@ -253,7 +253,7 @@ const column = reactive<Column.ColumnOptions[]>([
           <ElButton type="primary" onClick={() => onSand(scope.row)}>
             发消息
           </ElButton>
-          <ElButton type={scope.row.reminder_on === 0 ? 'danger' : 'success'} onClick={() => onWithdrawReminder(scope.row)}>
+          <ElButton type={scope.row.reminder_on === 1 ? 'success' : 'danger'} onClick={() => onWithdrawReminder(scope.row)}>
             再次提现
           </ElButton>
           <ElDropdown
