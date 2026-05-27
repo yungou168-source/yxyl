@@ -137,10 +137,13 @@ const column = reactive<Column.ColumnOptions[]>([
   },
   {
     prop: 'balance',
-    label: '余额',
+    label: '可用余额',
     width: 100,
     formatter(row: any) {
-      return row.balance !== undefined ? `¥${row.balance.toFixed(2)}` : '¥0.00';
+      const balance = row.balance || 0;
+      const frozenBalance = row.frozen_balance || 0;
+      const availableBalance = balance - frozenBalance;
+      return `¥${availableBalance.toFixed(2)}`;
     }
   },
   {
@@ -236,7 +239,7 @@ const column = reactive<Column.ColumnOptions[]>([
           <ElButton type="primary" onClick={() => onSand(scope.row)}>
             发消息
           </ElButton>
-          <ElButton onClick={() => onWithdrawReminder(scope.row)}>
+          <ElButton type={scope.row.reminder_on === 1 ? 'success' : 'danger'} onClick={() => onWithdrawReminder(scope.row)}>
             再次提现
           </ElButton>
           <ElDropdown
