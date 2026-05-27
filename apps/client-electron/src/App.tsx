@@ -7,12 +7,11 @@ import { WKApp } from '@tsdaodao/base';
 import { ConfigProvider } from '@douyinfe/semi-ui';
 import { MainPage } from './Pages/Main';
 import { AccountSwitcher } from './Pages/AccountSwitcher';
-import { WalletProvider, useWalletBalance, formatBalance } from '@tsdaodao/wallet/context';
+import { WalletProvider } from '@tsdaodao/wallet/context';
 import { WalletPage, RechargePage, WithdrawPage, UpdatePasswordPage } from '@tsdaodao/wallet';
 import { BankCardList } from '@tsdaodao/bankcard';
 import { BillListPage } from '@tsdaodao/bill';
 import { Login } from '@tsdaodao/login';
-import { Toast } from '@douyinfe/semi-ui';
 
 /** 多账号 profile 信息结构，与主进程 profileManager.ts 保持一致 */
 interface ProfileInfo {
@@ -45,7 +44,7 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   }
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
-    const logMsg = `[React ErrorBoundary] ${error.message}\nStack: ${error.stack}\nComponentStack: ${errorInfo.componentStack || 'N/A'}`;
+    console.error(`[React ErrorBoundary] ${error.message}\nStack: ${error.stack}\nComponentStack: ${errorInfo.componentStack || 'N/A'}`);
     console.error('[React ErrorBoundary] Caught error:', error, errorInfo);
     this.setState({ errorInfo });
   }
@@ -108,7 +107,6 @@ function getRouteFromHash(): AppRoute | null {
 export default function App() {
   const [isLoaded, setIsLoaded] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [currentRoute, setCurrentRoute] = useState<AppRoute | null>(null);
   const [walletRoute, setWalletRoute] = useState<AppRoute | null>(null);
   const [showAccountSwitcher, setShowAccountSwitcher] = useState(false);
 
@@ -198,24 +196,6 @@ export default function App() {
       }
     } catch (err) {
       console.error("[App] registerProfileOnLogin failed:", err);
-    }
-  };
-
-  const handleLogout = async () => {
-    // 非 Electron 环境跳过
-    if (!(window as any).__POWERED_ELECTRON__ || !(window as any).profileAPI) {
-      console.warn("[App] handleLogout: not in Electron or profileAPI unavailable, fallback to local logout");
-      WKApp.loginInfo.logout();
-      WKApp.shared.logout();
-      return;
-    }
-    try {
-      await window.profileAPI.logout();
-    } catch (err) {
-      console.error("[App] handleLogout failed:", err);
-      // fallback: 本地登出
-      WKApp.loginInfo.logout();
-      WKApp.shared.logout();
     }
   };
 

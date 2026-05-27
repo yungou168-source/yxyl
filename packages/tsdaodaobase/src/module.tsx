@@ -518,6 +518,7 @@ export default class BaseModule implements IModule {
     WKApp.endpoints.registerChatToolbar("chattoolbar.emoji", (ctx) => {
       return (
         <EmojiToolbar
+          icon={require("./assets/toolbars/func_face_normal.png")}
           conversationContext={ctx}
         ></EmojiToolbar>
       );
@@ -628,18 +629,20 @@ export default class BaseModule implements IModule {
           onClick: () => {
             const content = message.content as ImageContent;
             const imageSrc = ImageCell.getImageSrcStatic(content);
+            // 去掉 ?filename=image.png 参数，避免服务器返回 Content-Disposition 头导致下载而非图片数据
+            const cleanImageSrc = imageSrc.replace(/[?&]filename=image\.png/, (m) => (m.startsWith("?") ? "?" : "")).replace(/\?$/, "").replace(/&$/, "");
 
             const copyImageToClipboard = async () => {
               try {
                 let imageData: number[];
                 let imageContentType: string;
                 if (window.__POWERED_ELECTRON__ && window.ipc?.fetchImageBuffer) {
-                  const result = await window.ipc.fetchImageBuffer(imageSrc);
+                  const result = await window.ipc.fetchImageBuffer(cleanImageSrc);
                   imageData = result.data;
                   imageContentType = result.contentType;
                 } else {
                   try {
-                    const response = await fetch(imageSrc);
+                    const response = await fetch(cleanImageSrc);
                     if (!response.ok) throw new Error(`HTTP ${response.status}`);
                     imageContentType = response.headers.get("content-type") || "image/png";
                     const arrayBuffer = await response.arrayBuffer();

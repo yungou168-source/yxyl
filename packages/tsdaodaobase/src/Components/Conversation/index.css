@@ -1,6 +1,6 @@
 
 :root {
-    --wk-conversation-footer: 120px;
+    --wk-conversation-footer: 500px;
     --wk-height-conversation-replyview: 50px;
 }
 
@@ -18,7 +18,7 @@
 
 .wk-conversation-content {
     width: 100%;
-    height: calc(100% - var(--wk-conversation-footer));
+    height: calc(100% - 500px);
     position: relative;
     transition: height 150ms ease-out,opacity 150ms ease-out;
 }
@@ -56,7 +56,7 @@ body[theme-mode=dark] .wk-conversation-content {
 
 .wk-conversation-footer {
     width: 100%;
-    height: var(--wk-conversation-footer);
+    height: 500px;
     display: flex;
     justify-content: center;
     flex-direction: column;
@@ -186,7 +186,7 @@ body[theme-mode=dark] .wk-conversation-topview {
 
 
 .wk-conversation-multiplepanel {
-    height: var(--wk-conversation-footer);
+    height: 500px;
     background-color: var(--wk-color-secondary);
     width: 100%;
     z-index: 999;

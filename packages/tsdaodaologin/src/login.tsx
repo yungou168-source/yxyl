@@ -104,6 +104,9 @@ class Login extends Component<LoginProps, LoginState> {
         const vm = (this as any)._vm as LoginVM;
         if (vm) {
             vm.registerPhone = value;
+            vm.registerPhoneChecked = false;
+            vm.registerPhoneAvailable = false;
+            vm.checkUsernameAvailable(value);
         }
     };
 
@@ -443,6 +446,16 @@ class Login extends Component<LoginProps, LoginState> {
                                         请输入11位手机号
                                     </div>
                                 )}
+                                {vm.registerPhone && vm.registerPhone.length === 11 && vm.registerPhoneChecked && !vm.registerPhoneAvailable && (
+                                    <div className="wk-login-input-hint wk-login-input-hint-error">
+                                        该手机号已注册
+                                    </div>
+                                )}
+                                {vm.registerPhone && vm.registerPhone.length === 11 && vm.registerPhoneChecked && vm.registerPhoneAvailable && (
+                                    <div className="wk-login-input-hint wk-login-input-hint-success">
+                                        该手机号可用
+                                    </div>
+                                )}
                             </div>
                             <div className="wk-login-form-group">
                                 <div className="wk-login-input-wrapper">
@@ -559,6 +572,14 @@ class Login extends Component<LoginProps, LoginState> {
                                         }
                                         if (!/^1[3-9]\d{9}$/.test(vm.registerPhone)) {
                                             Toast.error("手机号格式不正确！");
+                                            return;
+                                        }
+                                        if (vm.registerPhoneChecked && !vm.registerPhoneAvailable) {
+                                            Toast.error("该手机号已注册，请直接登录！");
+                                            return;
+                                        }
+                                        if (vm.registerPhone.length === 11 && !vm.registerPhoneChecked) {
+                                            Toast.error("正在检查手机号是否可用，请稍候...");
                                             return;
                                         }
                                         if (!vm.registerPassword) {

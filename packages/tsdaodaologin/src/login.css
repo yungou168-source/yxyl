@@ -419,6 +419,10 @@
     color: var(--wk-login-danger);
 }
 
+.wk-login-input-hint-success {
+    color: #10B981;
+}
+
 /* 输入框错误状态 */
 .wk-login-input-error {
     border-color: var(--wk-login-danger) !important;

@@ -14,12 +14,12 @@ export default class InputStyle {
       },
       highlighter: {
         overflow: 'hidden',
-        height: 159,
+        height: 477,
       },
-    
+
         input: {
           overflow: 'auto',
-          height: 189,
+          height: 567,
         },
     
       '&singleLine': {
@@ -54,7 +54,7 @@ export default class InputStyle {
     
         input: {
           padding: 10,
-          minHeight: 189,
+          minHeight: 567,
           outline: 0,
           border: 0,
         },

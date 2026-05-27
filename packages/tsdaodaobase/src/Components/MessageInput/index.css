@@ -18,7 +18,7 @@ body[theme-mode=dark] .wk-messageinput-box {
 } */
 
 .wk-messageinput-inputbox {
-    height: 231px;
+    height: 500px;
     width: 100%;
     padding: 0px 15px 15px 15px;
     box-sizing: border-box;

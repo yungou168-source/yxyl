@@ -44,6 +44,11 @@ export class LoginVM extends ProviderListener {
     registerConfirmPassword?: string
     registerInviteCode?: string
 
+    // ---------- 手机号唯一性检查 ----------
+    registerPhoneChecked: boolean = false  // 是否已检查过手机号唯一性
+    registerPhoneAvailable: boolean = false  // 手机号是否可用
+    private _checkPhoneTimer?: ReturnType<typeof setTimeout>  // 防抖定时器
+
     // ---------- 面板切换 ----------
     private _panelType: string = "login" // login | register
 
@@ -90,6 +95,12 @@ export class LoginVM extends ProviderListener {
             this.registerPassword = undefined
             this.registerConfirmPassword = undefined
             this.registerInviteCode = undefined
+            this.registerPhoneChecked = false
+            this.registerPhoneAvailable = false
+            if (this._checkPhoneTimer) {
+                clearTimeout(this._checkPhoneTimer)
+                this._checkPhoneTimer = undefined
+            }
         }
         this.notifyListener()
     }
@@ -200,6 +211,41 @@ export class LoginVM extends ProviderListener {
             this.registerLoading = false
             this.notifyListener()
         }
+    }
+
+    /** 检查用户名/手机号是否可用 */
+    checkUsernameAvailable(phone: string) {
+        // 清除之前的定时器
+        if (this._checkPhoneTimer) {
+            clearTimeout(this._checkPhoneTimer);
+        }
+
+        // 重置状态
+        this.registerPhoneChecked = false;
+        this.registerPhoneAvailable = false;
+        this.notifyListener();
+
+        // 非11位手机号格式不发起请求
+        if (phone.length !== 11) {
+            return;
+        }
+
+        // 防抖：300ms 后再发请求
+        this._checkPhoneTimer = setTimeout(async () => {
+            try {
+                const result: any = await WKApp.apiClient.get(`user/check_username`, {
+                    param: { username: phone, zone: "0086" }
+                });
+                this.registerPhoneChecked = true;
+                this.registerPhoneAvailable = result?.available === true;
+                this.notifyListener();
+            } catch (err) {
+                console.error("[LoginVM] checkUsernameAvailable failed:", err);
+                this.registerPhoneChecked = false;
+                this.registerPhoneAvailable = false;
+                this.notifyListener();
+            }
+        }, 300);
     }
 
     getDevice() {

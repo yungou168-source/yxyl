@@ -7,8 +7,6 @@
 
 import React, { useState, useEffect } from 'react';
 import { Modal, Button, Avatar, Spin } from '@douyinfe/semi-ui';
-import { Toast } from '@douyinfe/semi-ui';
-import { WKApp } from '@tsdaodao/base';
 
 interface ProfileInfo {
   uid: string;
