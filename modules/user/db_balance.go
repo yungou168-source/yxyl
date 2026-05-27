@@ -86,11 +86,11 @@ func (d *balanceDB) AdjustBalance(tx *dbr.Tx, uid string, amount float64, typ in
 	}
 
 	logModel := &FundLogModel{
-		UID:       uid,
-		Type:      typ,
-		Amount:    amount,
-		Balance:   newBalance,
-		Remark:    remark,
+		UID:         uid,
+		Type:        typ,
+		Amount:      amount,
+		Balance:     newBalance,
+		Remark:      remark,
 		OperatorUID: operatorUID,
 	}
 
@@ -247,7 +247,24 @@ func (d *balanceDB) ClearBalance(uid string, operatorUID string, remark string) 
 			Amount:      currentBalance,
 			Balance:     0,
 			Remark:      remark,
-			OperatorUID:  operatorUID,
+			OperatorUID: operatorUID,
+		}
+		_, err = sesstx.InsertInto("user_fund_log").Columns(util.AttrToUnderscore(logModel)...).Record(logModel).Exec()
+		if err != nil {
+			sesstx.Rollback()
+			return err
+		}
+	}
+
+	// 清零冻结金额（记录）
+	if currentFrozenBalance > 0 {
+		logModel := &FundLogModel{
+			UID:         uid,
+			Type:        4, // 冻结清零
+			Amount:      currentFrozenBalance,
+			Balance:     0,
+			Remark:      remark,
+			OperatorUID: operatorUID,
 		}
 		_, err = sesstx.InsertInto("user_fund_log").Columns(util.AttrToUnderscore(logModel)...).Record(logModel).Exec()
 		if err != nil {
@@ -317,13 +334,13 @@ func (d *fundLogDB) QueryCount(uid string) (int64, error) {
 
 // FundLogModel 资金明细模型
 type FundLogModel struct {
-	Id          int64   `json:"id"`
-	UID         string  `json:"uid"`          // 用户UID
-	Type        int     `json:"type"`         // 类型 1.充值 2.扣除
-	Amount      float64 `json:"amount"`       // 变动金额
-	Balance     float64 `json:"balance"`      // 变动后余额
-	Remark      string  `json:"remark"`        // 备注
-	OperatorUID string  `json:"operator_uid"` // 操作人UID
-	OperatorName string `json:"operator_name"` // 操作人姓名
+	Id           int64   `json:"id"`
+	UID          string  `json:"uid"`           // 用户UID
+	Type         int     `json:"type"`          // 类型 1.充值 2.扣除
+	Amount       float64 `json:"amount"`        // 变动金额
+	Balance      float64 `json:"balance"`       // 变动后余额
+	Remark       string  `json:"remark"`        // 备注
+	OperatorUID  string  `json:"operator_uid"`  // 操作人UID
+	OperatorName string  `json:"operator_name"` // 操作人姓名
 	db.BaseModel
 }
