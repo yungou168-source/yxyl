@@ -2710,7 +2710,7 @@ func (m *Manager) applyWithdrawal(c *wkhttp.Context) {
 	if len(pendingList) > 0 {
 		for _, p := range pendingList {
 			if p.UID == uid && p.Status == 0 {
-				c.ResponseError(errors.New("您有待审核的提现申请，请等待审核完成后再提交"))
+				c.ResponseError(errors.New("您有待审核提现，请等待审核后再提交"))
 				return
 			}
 		}
@@ -3385,7 +3385,7 @@ func (m *Manager) applyWithdrawalUser(c *wkhttp.Context) {
 	pendingList, _ := m.withdrawalDB.QueryByStatus(0, 1, 1)
 	for _, p := range pendingList {
 		if p.UID == uid && p.Status == 0 {
-			c.ResponseError(errors.New("您有待审核的提现申请，请等待审核完成后再提交"))
+			c.ResponseError(errors.New("您有待审核提现，请等待审核后再提交"))
 			return
 		}
 	}
