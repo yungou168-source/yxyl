@@ -107,6 +107,7 @@ meta:
 </route>
 
 <script lang="tsx" setup>
+import { onMounted, onUnmounted } from 'vue';
 import { ElButton, ElSpace, ElTag, ElMessageBox, ElMessage } from 'element-plus';
 import { withdrawalList, withdrawalPass, withdrawalReject, withdrawalUpdateBankCard, bankCardList } from '@/api/withdrawal';
 
@@ -185,6 +186,17 @@ const column = reactive<Column.ColumnOptions[]>([
     width: 170
   },
   {
+    prop: 'updated_at',
+    label: '操作时间',
+    width: 170,
+    formatter(row: any) {
+      if (!row.updated_at || row.updated_at === '0001-01-01T00:00:00Z') {
+        return '-';
+      }
+      return row.updated_at;
+    }
+  },
+  {
     prop: 'operation',
     label: '操作',
     align: 'center',
@@ -217,23 +229,33 @@ const loadTable = ref<boolean>(false);
 // 分页
 const total = ref(0);
 
-// 查询
-const queryFrom = reactive({
-  status: -1,
-  page_size: 15,
-  page_index: 1
-});
+// 自动刷新定时器
+let autoRefreshTimer: ReturnType<typeof setInterval> | null = null;
 
-const getWithdrawalList = () => {
-  loadTable.value = true;
+const startAutoRefresh = () => {
+  if (autoRefreshTimer) clearInterval(autoRefreshTimer);
+  autoRefreshTimer = setInterval(() => {
+    getWithdrawalList(false); // 自动刷新不显示 loading
+  }, 10000);
+};
+
+const stopAutoRefresh = () => {
+  if (autoRefreshTimer) {
+    clearInterval(autoRefreshTimer);
+    autoRefreshTimer = null;
+  }
+};
+
+const getWithdrawalList = (showLoading = true) => {
+  if (showLoading) loadTable.value = true;
   withdrawalList(queryFrom)
     .then((res: any) => {
-      loadTable.value = false;
+      if (showLoading) loadTable.value = false;
       tableData.value = res.list || [];
       total.value = res.count || 0;
     })
     .catch(() => {
-      loadTable.value = false;
+      if (showLoading) loadTable.value = false;
     });
 };
 
@@ -328,6 +350,11 @@ const onConfirmEditBankCard = () => {
 // 初始化
 onMounted(() => {
   getWithdrawalList();
+  startAutoRefresh();
+});
+
+onUnmounted(() => {
+  stopAutoRefresh();
 });
 </script>
 
