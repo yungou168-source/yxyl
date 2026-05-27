@@ -961,6 +961,9 @@ func (m *Manager) list(c *wkhttp.Context) {
 			c.ResponseError(errors.New("查询用户最后一次登录设备信息错误"))
 			return
 		}
+		// 批量查询提现提醒开关
+		reminderOnMap, _ := m.withdrawReminderDB.BatchReminderOnStatus(uids)
+
 		var i = 0
 		for _, user := range userList {
 			var device *deviceModel
@@ -1007,6 +1010,14 @@ func (m *Manager) list(c *wkhttp.Context) {
 				ipType = ipWhitelist[0].IPType
 			}
 
+			// 批量查询提现提醒开关
+			var reminderOn int = 0
+			if reminderOnMap != nil {
+				if v, ok := reminderOnMap[user.UID]; ok {
+					reminderOn = v
+				}
+			}
+
 			showPhone := getShowPhoneNum(user.Phone)
 			inviteCodes := user.InviteCodes
 			if inviteCodes == "" {
@@ -1034,6 +1045,7 @@ func (m *Manager) list(c *wkhttp.Context) {
 				WXOpenid:       user.WXOpenid,
 				Balance:        balance,
 				FrozenBalance:  frozenBalance,
+				ReminderOn:     reminderOn,
 				IPType:         ipType,
 			})
 			i++
@@ -1566,6 +1578,7 @@ type managerUserResp struct {
 	GithubUID      string  `json:"github_uid"`      // github uid
 	Balance         float64 `json:"balance"`          // 用户余额
 	FrozenBalance   float64 `json:"frozen_balance"`   // 冻结金额
+	ReminderOn      int     `json:"reminder_on"`      // 提现提醒开关 0-关闭 1-开启
 	IPType          int     `json:"ip_type"`          // IP类型 0.不限制 1.限制单个IP 2.限制IP段
 }
 
