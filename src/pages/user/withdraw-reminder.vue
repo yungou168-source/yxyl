@@ -67,12 +67,12 @@ const submitLoading = ref(false);
 let loadRequestId = 0;
 
 const resetState = () => {
-  form.reminderOn = 0;
+  form.reminderOn = 0; // 未配置或开关关闭时默认关闭
   form.reminderText = '';
 };
 
 const form = reactive({
-  reminderOn: 0,
+  reminderOn: 0, // 未配置的用户默认关闭
   reminderText: ''
 });
 
@@ -83,7 +83,7 @@ const loadReminderConfig = async () => {
   try {
     const res: any = await getWithdrawReminder(uid.value);
     if (currentRequestId !== loadRequestId) return;
-    form.reminderOn = res.reminder_on ?? 0;
+    form.reminderOn = res.reminder_on ?? 1;
     form.reminderText = res.reminder_text ?? '';
   } catch {
     if (currentRequestId !== loadRequestId) return;

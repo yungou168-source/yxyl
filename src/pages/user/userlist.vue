@@ -115,11 +115,6 @@ const column = reactive<Column.ColumnOptions[]>([
     width: 120
   },
   {
-    prop: 'username',
-    label: '用户',
-    width: 120
-  },
-  {
     prop: 'avatar',
     label: '头像',
     align: 'center',
@@ -160,12 +155,12 @@ const column = reactive<Column.ColumnOptions[]>([
     label: '待审核提现',
     width: 100,
     align: 'center',
-    formatter(row: any) {
-      const cnt = row.pending_withdrawal_cnt || 0;
+    render: (scope: any) => {
+      const cnt = scope.row.pending_withdrawal_cnt || 0;
       if (cnt === 0) {
-        return '<span style="color:#909399">0</span>';
+        return <span style="color:#909399">0</span>;
       }
-      return `<span style="color:#f56c6c;font-weight:bold">${cnt}</span>`;
+      return <span style="color:#f56c6c;font-weight:bold">{cnt}</span>;
     }
   },
   {

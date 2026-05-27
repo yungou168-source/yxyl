@@ -229,6 +229,12 @@ const loadTable = ref<boolean>(false);
 // 分页
 const total = ref(0);
 
+const queryFrom = reactive({
+  status: -1,
+  page_size: 15,
+  page_index: 1
+});
+
 // 自动刷新定时器
 let autoRefreshTimer: ReturnType<typeof setInterval> | null = null;
 
