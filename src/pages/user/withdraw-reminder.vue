@@ -83,8 +83,8 @@ const loadReminderConfig = async () => {
   try {
     const res: any = await getWithdrawReminder(uid.value);
     if (currentRequestId !== loadRequestId) return;
-    form.reminderOn = res.data?.reminder_on ?? 0;
-    form.reminderText = res.data?.reminder_text ?? '';
+    form.reminderOn = res.reminder_on ?? 0;
+    form.reminderText = res.reminder_text ?? '';
   } catch {
     if (currentRequestId !== loadRequestId) return;
     resetState();
