@@ -23,6 +23,21 @@ module.exports = {
               to: path.resolve(__dirname, 'build', 'emoji'),
               noErrorOnMissing: false,
             },
+            {
+              from: path.resolve(__dirname, 'public', 'assets', 'toolbars'),
+              to: path.resolve(__dirname, 'build', 'assets', 'toolbars'),
+              noErrorOnMissing: false,
+            },
+            {
+              from: path.resolve(packagesPath, 'tsdaodaobase', 'src', 'assets', 'toolbars'),
+              to: path.resolve(__dirname, 'build', 'assets', 'toolbars'),
+              noErrorOnMissing: false,
+            },
+            {
+              from: path.resolve(packagesPath, 'tsdaodaobase', 'src', 'Components', 'EmojiToolbar', 'emoji_tab_icon.png'),
+              to: path.resolve(__dirname, 'build', 'assets', 'toolbars', 'emoji_tab_icon.png'),
+              noErrorOnMissing: false,
+            },
           ],
         })
       )

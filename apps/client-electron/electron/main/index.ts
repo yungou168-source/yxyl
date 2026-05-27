@@ -130,7 +130,7 @@ let isFullScreen = false;
 let isOsx = process.platform === "darwin";
 let isWin = !isOsx;
 
-const isDevelopment = process.env.NODE_ENV !== "production";
+const isDevelopment = !app.isPackaged;
 
 let mainMenu: (Electron.MenuItemConstructorOptions | Electron.MenuItem)[] = [
   {
@@ -398,15 +398,19 @@ function buildWindowConfig(profileUid: string, extraTitleSuffix?: string) {
   // When getUserMedia({audio: true}) is called, the system will prompt for permission.
 
   // Load custom icon for the window
+  // Use app.getAppPath() for reliable path resolution (works for both asar and unpacked)
+  const appRoot = app.getAppPath();
   let iconPath: string | undefined;
-  if (app.isPackaged) {
-    iconPath = join(__dirname, "../../resources/icons/icon.png");
-    const unpackedPath = iconPath.replace("app.asar", "app.asar.unpacked");
-    if (fs.existsSync(unpackedPath)) {
-      iconPath = unpackedPath;
+  const asarIconPath = join(appRoot, "resources/icons/icon.png");
+  if (app.isPackaged && fs.existsSync(asarIconPath)) {
+    iconPath = asarIconPath;
+  }
+  // For unpacked (asar disabled), resources is at appRoot/resources/
+  if (!iconPath || !fs.existsSync(iconPath)) {
+    const unpackedIconPath = join(appRoot, "resources/icons/icon.png");
+    if (fs.existsSync(unpackedIconPath)) {
+      iconPath = unpackedIconPath;
     }
-  } else {
-    iconPath = join(__dirname, "../../resources/icons/icon.png");
   }
 
   let icon: Electron.NativeImage | undefined;
@@ -443,23 +447,11 @@ function buildWindowConfig(profileUid: string, extraTitleSuffix?: string) {
       // 持久化到 app.getPath("sessionStorage")/partitions/persist_{uid}/ 目录下
       partition: `persist:${profileUid}`,
       preload: (() => {
-        const isPacked = app.isPackaged;
-        if (isPacked) {
-          const asarPreload = path.join(__dirname, "../../preload/out/index.js");
-          const unpackedPreload = path.join(process.resourcesPath, "app.asar.unpacked/electron/preload/out/index.js");
-          if (fs.existsSync(unpackedPreload)) {
-            console.log("[DEBUG] Using unpacked preload:", unpackedPreload);
-            return unpackedPreload;
-          }
-          if (fs.existsSync(asarPreload)) {
-            console.log("[DEBUG] Using asar preload:", asarPreload);
-            return asarPreload;
-          }
-          console.warn("[DEBUG] Preload not found, using unpacked as fallback:", unpackedPreload);
-          return unpackedPreload;
-        } else {
-          return path.join(__dirname, "../preload/out/index.js");
-        }
+        const appRoot = app.getAppPath();
+        // For both asar and unpacked, preload is at appRoot/electron/preload/out/index.js
+        const preloadPath = join(appRoot, "electron/preload/out/index.js");
+        console.log("[DEBUG] Preload path:", preloadPath, "exists:", fs.existsSync(preloadPath));
+        return preloadPath;
       })(),
       contextIsolation: true,
       nodeIntegration: false,
@@ -509,16 +501,20 @@ function createProfileWindow(
     .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
     .join("&");
 
-  if (isDevelopment) {
+    if (isDevelopment) {
     win.loadURL(`http://localhost:3001?${queryString}`);
   } else {
-    const CLIENT_BUILD = join(__dirname, "../build/index.html");
-    console.log("[DEBUG] Loading production build from:", CLIENT_BUILD);
-    console.log("[DEBUG] File exists:", fs.existsSync(CLIENT_BUILD));
-    console.log("[DEBUG] isPacked:", app.isPackaged);
-    console.log("[DEBUG] __dirname:", __dirname);
-    win.loadFile(CLIENT_BUILD, { query }).catch((err) => {
-      console.error("[ERROR] loadFile failed:", err);
+    const appPath = app.getAppPath();
+    const CLIENT_BUILD = join(appPath, "build/index.html");
+    logger.info(`[DEBUG] Loading production build from: ${CLIENT_BUILD}`);
+    logger.info(`[DEBUG] File exists: ${fs.existsSync(CLIENT_BUILD)}`);
+    logger.info(`[DEBUG] app.getAppPath(): ${appPath}`);
+
+    logger.info("[DEBUG] Calling win.loadFile()...");
+    win.loadFile(CLIENT_BUILD, { query }).then(() => {
+      logger.info("[DEBUG] win.loadFile() succeeded (page loading started)");
+    }).catch((err) => {
+      logger.error(`[ERROR] win.loadFile() failed: ${err}`);
     });
   }
 
@@ -527,13 +523,38 @@ function createProfileWindow(
     win.setMenu(Menu.buildFromTemplate(mainMenu));
   }
 
-  // 监听加载失败事件
+  // 监听所有可能的加载事件
   win.webContents.on("did-fail-load", (event, errorCode, errorDescription) => {
-    console.error(`[WEBVIEW] Failed to load: ${errorCode} - ${errorDescription}`);
+    logger.error(`[WEBVIEW] Failed to load: ${errorCode} - ${errorDescription}`);
   });
   win.webContents.on("did-finish-load", () => {
-    console.log("[WEBVIEW] Finished loading successfully");
+    logger.info("[WEBVIEW] Finished loading successfully");
   });
+  win.webContents.on("page-title-updated", (event, title) => {
+    logger.info(`[WEBVIEW] Page title updated: ${title}`);
+  });
+  win.webContents.on("render-process-gone", (event, details) => {
+    logger.error(`[WEBVIEW] Render process gone: ${details.reason}`);
+    logger.error(`[WEBVIEW] Render process gone details: ${JSON.stringify(details)}`);
+  });
+  win.webContents.on("crashed", (event, killed) => {
+    logger.error(`[WEBVIEW] Renderer crashed! killed=${killed}`);
+  });
+  win.webContents.on("console-message", (event, level, message, line, sourceId) => {
+    const levels = ["verbose", "info", "warn", "error"];
+    const levelName = levels[level] || "unknown";
+    if (level >= 2) {
+      logger.info(`[WEBVIEW console][${levelName}] ${message} (${sourceId}:${line})`);
+    }
+  });
+  win.webContents.on("dom-ready", () => {
+    logger.info("[WEBVIEW] DOM is ready");
+  });
+
+  // 非 macOS 系统设置菜单
+  if (!isOsx) {
+    win.setMenu(Menu.buildFromTemplate(mainMenu));
+  }
 
   return win;
 }

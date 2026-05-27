@@ -11,7 +11,6 @@ import { LottieSticker } from "../../Messages/LottieSticker";
 
 interface EmojiToolbarProps {
     conversationContext: ConversationContext
-    icon: string
 }
 
 interface EmojiToolbarState {
@@ -168,7 +167,7 @@ export class EmojiPanel extends Component<EmojiPanelProps, EmojiPanelState> {
                     e.stopPropagation()
                     this.setState({ category: "emoji" })
                 }}>
-                    <img alt="" src={`${process.env.PUBLIC_URL || ''}/assets/toolbars/emoji_tab_icon.png`}></img>
+                    <img alt="" src={require("./emoji_tab_icon.png")}></img>
                 </div>
                 {
                     stickerCategories.map((stickerCategory) => {

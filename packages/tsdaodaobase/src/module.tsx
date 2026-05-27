@@ -519,7 +519,6 @@ export default class BaseModule implements IModule {
       return (
         <EmojiToolbar
           conversationContext={ctx}
-          icon={`${process.env.PUBLIC_URL || ''}/assets/toolbars/func_face_normal.png`}
         ></EmojiToolbar>
       );
     });
@@ -531,7 +530,7 @@ export default class BaseModule implements IModule {
       }
       return (
         <IconClick
-          icon={`${process.env.PUBLIC_URL || ''}/assets/toolbars/func_mention_normal.png`}
+          icon={require("./assets/toolbars/func_mention_normal.png")}
           onClick={() => {
             ctx.messageInputContext().insertText("@");
           }}
@@ -542,7 +541,7 @@ export default class BaseModule implements IModule {
     WKApp.endpoints.registerChatToolbar("chattoolbar.screenshot", (ctx) => {
       return (
         <IconClick
-          icon={`${process.env.PUBLIC_URL || ''}/assets/toolbars/func_screenshot.png`}
+          icon={require("./assets/toolbars/func_screenshot.png")}
           onClick={() => {
             if ((window as any).__POWERED_ELECTRON__) {
               (window as any).ipc.send('screenshots-start', {})
@@ -556,7 +555,7 @@ export default class BaseModule implements IModule {
     WKApp.endpoints.registerChatToolbar("chattoolbar.image", (ctx) => {
       return (
         <ImageToolbar
-          icon={`${process.env.PUBLIC_URL || ''}/assets/toolbars/func_upload_image.png`}
+          icon={require("./assets/toolbars/func_upload_image.png")}
           conversationContext={ctx}
         ></ImageToolbar>
       );
