@@ -84,6 +84,7 @@ meta:
 
 <script lang="tsx" setup>
 import { useRouter } from 'vue-router';
+import { onMounted, onUnmounted } from 'vue';
 import { ElButton, ElSpace, ElAvatar, ElDropdown, ElDropdownMenu, ElDropdownItem, ElMessage, ElMessageBox } from 'element-plus';
 import Devices from '@/pages/message/components/Devices.vue';
 import FundModal from './components/FundModal.vue';
@@ -312,6 +313,23 @@ const loadTable = ref<boolean>(false);
 // 分页
 const total = ref(0);
 
+// 自动刷新定时器
+let autoRefreshTimer: ReturnType<typeof setInterval> | null = null;
+
+const startAutoRefresh = () => {
+  if (autoRefreshTimer) clearInterval(autoRefreshTimer);
+  autoRefreshTimer = setInterval(() => {
+    getUserList(false);
+  }, 10000);
+};
+
+const stopAutoRefresh = () => {
+  if (autoRefreshTimer) {
+    clearInterval(autoRefreshTimer);
+    autoRefreshTimer = null;
+  }
+};
+
 // 查询
 const queryFrom = reactive({
   keyword: '',
@@ -319,10 +337,10 @@ const queryFrom = reactive({
   page_index: 1
 });
 
-const getUserList = () => {
-  loadTable.value = true;
+const getUserList = (showLoading = true) => {
+  if (showLoading) loadTable.value = true;
   userListGet(queryFrom).then((res: any) => {
-    loadTable.value = false;
+    if (showLoading) loadTable.value = false;
     tableData.value = res.list;
     total.value = res.count;
   });
@@ -511,6 +529,11 @@ const onDelete = (item: any) => {
 // 初始化
 onMounted(() => {
   getUserList();
+  startAutoRefresh();
+});
+
+onUnmounted(() => {
+  stopAutoRefresh();
 });
 </script>
 
