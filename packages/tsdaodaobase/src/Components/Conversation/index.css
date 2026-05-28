@@ -1,6 +1,6 @@
 
 :root {
-    --wk-conversation-footer: 500px;
+    --wk-conversation-footer: 500px !important;
     --wk-height-conversation-replyview: 50px;
 }
 
@@ -56,7 +56,7 @@ body[theme-mode=dark] .wk-conversation-content {
 
 .wk-conversation-footer {
     width: 100%;
-    height: 500px;
+    height: var(--wk-conversation-footer);
     display: flex;
     justify-content: center;
     flex-direction: column;
@@ -186,7 +186,7 @@ body[theme-mode=dark] .wk-conversation-topview {
 
 
 .wk-conversation-multiplepanel {
-    height: 500px;
+    height: var(--wk-conversation-footer);
     background-color: var(--wk-color-secondary);
     width: 100%;
     z-index: 999;

@@ -91,6 +91,7 @@ import { SubscriberList } from "./Components/Subscribers/list";
 import GlobalSearch from "./Components/GlobalSearch";
 import { handleGlobalSearchClick } from "./Pages/Chat/vm";
 import { ApproveGroupMemberCell } from "./Messages/ApproveGroupMember";
+import { RichTextContent, RichTextCell } from "./Messages/RichText";
 import { notificationUtil } from "./Utils/NotificationUtil";
 import { RTCMessageHandler } from "./Service/RTC/RTCMessageHandler";
 import { RTCCell } from "./Messages/RTCCell/index";
@@ -185,6 +186,8 @@ export default class BaseModule implements IModule {
             return LocationCell;
           case MessageContentTypeConst.screenshot:
             return ScreenshotCell;
+          case MessageContentTypeConst.richText:
+            return RichTextCell;
           case MessageContentType.signalMessage: // 端对端加密错误消息
           case MessageContentTypeConst.approveGroupMember: // 审批群成员
             return ApproveGroupMemberCell;
@@ -244,6 +247,10 @@ export default class BaseModule implements IModule {
       MessageContentTypeConst.mergeForward,
       () => new MergeforwardContent()
     ); // 合并转发
+    WKSDK.shared().register(
+      MessageContentTypeConst.richText,
+      () => new RichTextContent()
+    );
     WKSDK.shared().register(
       MessageContentTypeConst.screenshot,
       () => new ScreenshotContent()
@@ -1634,11 +1641,12 @@ export default class BaseModule implements IModule {
                   .mute(v, channel)
                   .then(() => {
                     ctx.loading = false;
+                    Toast.success(v ? '已开启免打扰' : '已关闭免打扰');
                     data.refresh();
                   })
                   .catch((err: any) => {
                     ctx.loading = false;
-                    Toast.error('操作失败，请检查网络');
+                    Toast.error(err?.msg || err?.message || '操作失败，请检查网络');
                   });
               },
             },
@@ -1657,11 +1665,12 @@ export default class BaseModule implements IModule {
                   .top(v, channel)
                   .then(() => {
                     ctx.loading = false;
+                    Toast.success(v ? '已置顶聊天' : '已取消置顶');
                     data.refresh();
                   })
                   .catch((err: any) => {
                     ctx.loading = false;
-                    Toast.error('操作失败，请检查网络');
+                    Toast.error(err?.msg || err?.message || '操作失败，请检查网络');
                   });
               },
             },
@@ -1675,17 +1684,18 @@ export default class BaseModule implements IModule {
             properties: {
               title: "保存到通讯录",
               checked: channelInfo?.orgData?.save === 1,
-              onCheck: (v: boolean, ctx: ListItemSwitchContext) => {
+                onCheck: (v: boolean, ctx: ListItemSwitchContext) => {
                 ctx.loading = true;
                 ChannelSettingManager.shared
                   .save(v, channel)
                   .then(() => {
                     ctx.loading = false;
+                    Toast.success(v ? '已保存到通讯录' : '已从通讯录移除');
                     data.refresh();
                   })
                   .catch((err: any) => {
                     ctx.loading = false;
-                    Toast.error('操作失败，请检查网络');
+                    Toast.error(err?.msg || err?.message || '操作失败，请检查网络');
                   });
               },
             },
@@ -1707,11 +1717,12 @@ export default class BaseModule implements IModule {
                       .forbidden(v, channel)
                       .then(() => {
                         ctx.loading = false;
+                        Toast.success(v ? '已开启全员禁言' : '已关闭全员禁言');
                         data.refresh();
                       })
                       .catch((err: any) => {
                         ctx.loading = false;
-                        Toast.error('操作失败，请检查网络');
+                        Toast.error(err?.msg || err?.message || '操作失败，请检查网络');
                       });
                   },
                 },
@@ -1757,11 +1768,12 @@ export default class BaseModule implements IModule {
                       .forbiddenAddFriend(v, channel)
                       .then(() => {
                         ctx.loading = false;
+                        Toast.success(v ? '已禁止互加好友' : '已允许互加好友');
                         data.refresh();
                       })
                       .catch((err: any) => {
                         ctx.loading = false;
-                        Toast.error('操作失败，请检查网络');
+                        Toast.error(err?.msg || err?.message || '操作失败，请检查网络');
                       });
                   },
                 },
@@ -1781,11 +1793,12 @@ export default class BaseModule implements IModule {
                     .save(v, channel)
                     .then(() => {
                       ctx.loading = false;
+                      Toast.success(v ? '已保存到通讯录' : '已从通讯录移除');
                       data.refresh();
                     })
                     .catch((err: any) => {
                       ctx.loading = false;
-                      Toast.error('操作失败，请检查网络');
+                      Toast.error(err?.msg || err?.message || '操作失败，请检查网络');
                     });
                 },
               },

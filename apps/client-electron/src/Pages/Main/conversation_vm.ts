@@ -1,5 +1,5 @@
 import { WKApp, ProviderListener } from "@tsdaodao/base";
-import { Channel, ChannelTypePerson, ChannelTypeGroup } from "wukongimjssdk";
+import { Channel, ChannelTypePerson, ChannelTypeGroup, WKSDK } from "wukongimjssdk";
 import { Toast } from "@douyinfe/semi-ui";
 
 export interface ConversationItem {
@@ -20,8 +20,62 @@ export class ConversationVM extends ProviderListener {
   refreshing: boolean = false;
   error: string = "";
 
-  async didMount(): Promise<void> {
-    await this.loadConversations();
+  didMount(): void {
+    this.loadConversations();
+    this.setupListeners();
+  }
+
+  didUnMount(): void {
+    this.removeListeners();
+  }
+
+  private channelListener: ((channelInfo: any) => void) | null = null;
+  private cmdListener: ((cmd: string, param: any) => void) | null = null;
+
+  private setupListeners(): void {
+    // 监听频道信息变更（头像更新）
+    this.channelListener = (channelInfo: any) => {
+      const idx = this.conversations.findIndex(
+        (c) => c.channelID === channelInfo.channelID && c.channelType === channelInfo.channelType
+      );
+      if (idx !== -1) {
+        if (channelInfo.logo) {
+          this.conversations[idx].avatar = channelInfo.logo;
+        }
+        this.notifyListener();
+      }
+    };
+    WKSDK.shared().channelManager.addListener(this.channelListener);
+
+    // 监听服务端推送的头像更新命令
+    this.cmdListener = (cmd: string, param: any) => {
+      if (cmd === "groupAvatarUpdate") {
+        const groupNo = param.group_no;
+        this.changeChannelAvatarTag(groupNo, ChannelTypeGroup);
+        // 刷新该群的会话头像
+        const idx = this.conversations.findIndex(
+          (c) => c.channelID === groupNo && c.channelType === ChannelTypeGroup
+        );
+        if (idx !== -1) {
+          this.notifyListener();
+        }
+      } else if (cmd === "userAvatarUpdate") {
+        const uid = param.uid;
+        this.changeChannelAvatarTag(uid, ChannelTypePerson);
+      }
+    };
+    WKSDK.shared().chatManager.addCMDListener(this.cmdListener);
+  }
+
+  private removeListeners(): void {
+    if (this.channelListener) {
+      WKSDK.shared().channelManager.removeListener(this.channelListener);
+      this.channelListener = null;
+    }
+    if (this.cmdListener) {
+      WKSDK.shared().chatManager.removeCMDListener(this.cmdListener);
+      this.cmdListener = null;
+    }
   }
 
   async loadConversations(): Promise<void> {
@@ -172,18 +226,42 @@ export class ConversationVM extends ProviderListener {
     }
   }
 
+  private avatarTagMap: Map<string, string> = new Map();
+
   getAvatarURL(item: ConversationItem): string {
     const baseURL = WKApp.apiClient.config.apiURL;
+    const tagKey = `channelAvatarTag:${item.channelType}${item.channelID}`;
+    let v = this.avatarTagMap.get(tagKey) || "";
+
     if (item.avatar && item.avatar !== "") {
+      let url: string;
       if (item.avatar.startsWith("http")) {
-        return item.avatar;
+        url = item.avatar;
+      } else {
+        url = `${baseURL}${item.avatar}`;
       }
-      return `${baseURL}${item.avatar}`;
+      if (v) {
+        url += (url.includes("?") ? "&" : "?") + "v=" + v;
+      }
+      return url;
     }
+    let url: string;
     if (item.channelType === ChannelTypePerson) {
-      return `${baseURL}users/${item.channelID}/avatar`;
+      url = `${baseURL}users/${item.channelID}/avatar`;
+    } else {
+      url = `${baseURL}groups/${item.channelID}/avatar`;
     }
-    return `${baseURL}groups/${item.channelID}/avatar`;
+    if (v) {
+      url += "?v=" + v;
+    }
+    return url;
+  }
+
+  private changeChannelAvatarTag(channelID: string, channelType: number): void {
+    const tagKey = `channelAvatarTag:${channelType}${channelID}`;
+    const t = new Date().getTime();
+    this.avatarTagMap.set(tagKey, `${t}`);
+    localStorage.setItem(tagKey, `${t}`);
   }
 
   openChat(item: ConversationItem): void {

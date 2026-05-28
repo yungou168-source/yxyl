@@ -223,15 +223,23 @@ export default class ConversationList extends Component<ConversationListProps, C
     }
 
     onTop(channelInfo: ChannelInfo) {
-        ChannelSettingManager.shared.top(!channelInfo.top, channelInfo.channel).catch((err: any) => {
-            Toast.error(err?.msg || err?.message || "置顶操作失败");
-        });
+        ChannelSettingManager.shared.top(!channelInfo.top, channelInfo.channel)
+            .then(() => {
+                Toast.success(channelInfo.top ? '已取消置顶' : '已置顶聊天');
+            })
+            .catch((err: any) => {
+                Toast.error(err?.msg || err?.message || "置顶操作失败");
+            });
     }
 
     onMute(channelInfo: ChannelInfo) {
-        ChannelSettingManager.shared.mute(!channelInfo.mute, channelInfo.channel).catch((err: any) => {
-            Toast.error(err?.msg || err?.message || "免打扰设置失败");
-        });
+        ChannelSettingManager.shared.mute(!channelInfo.mute, channelInfo.channel)
+            .then(() => {
+                Toast.success(channelInfo.mute ? '已关闭免打扰' : '已开启免打扰');
+            })
+            .catch((err: any) => {
+                Toast.error(err?.msg || err?.message || "免打扰设置失败");
+            });
     }
 
     onCloseChat(channel: Channel) { // 关闭聊天
