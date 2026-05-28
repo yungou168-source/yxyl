@@ -672,11 +672,7 @@ func (m *Message) syncMessageExtra(c *wkhttp.Context) {
 	resps := make([]*messageExtraResp, 0, len(extraModels))
 	if len(extraModels) > 0 {
 		for _, extraModel := range extraModels {
-			resp := newMessageExtraResp(extraModel)
-			log.Info("[DEBUG] syncMessageExtra response",
-				zap.String("messageID", extraModel.MessageID),
-				zap.Int("ReadedCount", extraModel.ReadedCount))
-			resps = append(resps, resp)
+			resps = append(resps, newMessageExtraResp(extraModel))
 		}
 	}
 	c.Response(resps)
@@ -1875,12 +1871,6 @@ func newSyncChannelMessageResp(resp *config.SyncChannelMessageResp, loginUID str
 			messageUserExtra := messageUserExtraMap[messageIDStr]
 			msgResp := &MsgSyncResp{}
 			msgResp.from(message, loginUID, messageExtra, messageUserExtra, messageReactionMap[strconv.FormatInt(message.MessageID, 10)], channelOffsetMessageSeq)
-			if messageExtra != nil {
-				log.Info("[DEBUG] syncChannelMessage messageExtra",
-					zap.String("messageID", messageIDStr),
-					zap.Int("ReadedCount", messageExtra.ReadedCount),
-					zap.Int64("Version", messageExtra.Version))
-			}
 			messages = append(messages, msgResp)
 		}
 	}
@@ -2191,12 +2181,6 @@ func newMessageExtraResp(m *messageExtraDetailModel) *messageExtraResp {
 		IsPinned:        m.IsPinned,
 		ExtraVersion:    m.Version,
 	}
-
-	log.Info("[DEBUG] newMessageExtraResp",
-		zap.String("messageID", m.MessageID),
-		zap.Int("ReadedCount", m.ReadedCount),
-		zap.Int("Readed", m.Readed),
-		zap.Int64("ExtraVersion", m.Version))
 
 	return resp
 }

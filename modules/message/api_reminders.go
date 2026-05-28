@@ -135,6 +135,9 @@ func (m *Message) listenerMessages(messages []*config.MessageResp) {
 		m.handleReminders(reminders)
 	}
 
+	// 为每条消息创建 message_extra 记录（确保 readed_count 有初始值，前端能正确显示已读状态）
+	go m.createMessageExtraForMessages(messages)
+
 }
 
 func (m *Message) getReminders(messages []*config.MessageResp) []*remindersModel {
@@ -318,5 +321,28 @@ func newReminderResp(m *remindersDetailModel) *reminderResp {
 		IsLocate:     m.IsLocate,
 		Version:      m.Version,
 		Done:         m.Done,
+	}
+}
+
+// createMessageExtraForMessages 为消息列表创建 message_extra 记录（如果不存在）
+// 这确保每条消息都有初始扩展数据，readed_count 默认为 0，前端能正确显示消息状态
+func (m *Message) createMessageExtraForMessages(messages []*config.MessageResp) {
+	if len(messages) == 0 {
+		return
+	}
+	// 过滤掉不持久化的消息和只同步一次的消息
+	validMessages := make([]*config.MessageResp, 0, len(messages))
+	for _, msg := range messages {
+		if msg.Header.SyncOnce == 1 || msg.Header.NoPersist == 1 {
+			continue
+		}
+		validMessages = append(validMessages, msg)
+	}
+	if len(validMessages) == 0 {
+		return
+	}
+	err := m.messageExtraDB.CreateMessageExtraIfNotExist(validMessages)
+	if err != nil {
+		m.Error("创建消息扩展数据失败！", zap.Error(err))
 	}
 }

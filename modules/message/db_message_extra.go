@@ -1,8 +1,11 @@
 package message
 
 import (
+	"fmt"
 	"sort"
+	"time"
 
+	"github.com/YiXiang/YiXiangServerLib/common"
 	"github.com/YiXiang/YiXiangServerLib/config"
 	"github.com/YiXiang/YiXiangServerLib/pkg/db"
 	"github.com/YiXiang/YiXiangServerLib/pkg/util"
@@ -49,6 +52,38 @@ func (m *messageExtraDB) insertOrUpdatePinnedTx(md *messageExtraModel, tx *dbr.T
 func (m *messageExtraDB) insertOrUpdateDeleted(md *messageExtraModel) error {
 	_, err := m.session.InsertBySql("INSERT INTO message_extra (message_id,message_seq,channel_id,channel_type,is_deleted,version) VALUES (?,?,?,?,?,?) ON DUPLICATE KEY UPDATE is_deleted=VALUES(is_deleted),version=VALUES(version)", md.MessageID, md.MessageSeq, md.ChannelID, md.ChannelType, md.IsDeleted, md.Version).Exec()
 	return err
+}
+
+// CreateMessageExtraIfNotExist 批量创建 message_extra 记录（如果不存在），确保每条消息都有初始扩展数据
+func (m *messageExtraDB) CreateMessageExtraIfNotExist(messages []*config.MessageResp) error {
+	if len(messages) == 0 {
+		return nil
+	}
+	tx, err := m.session.Begin()
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			tx.Rollback()
+			panic(r)
+		}
+	}()
+	for _, msg := range messages {
+		messageIDStr := fmt.Sprintf("%d", msg.MessageID)
+		fakeChannelID := msg.ChannelID
+		if msg.ChannelType == common.ChannelTypePerson.Uint8() {
+			fakeChannelID = common.GetFakeChannelIDWith(msg.FromUID, msg.ChannelID)
+		}
+		version := time.Now().UnixNano() / 1e3
+		_, err = tx.InsertBySql("INSERT IGNORE INTO message_extra (message_id,message_seq,channel_id,channel_type,from_uid,version) VALUES (?,?,?,?,?,?)",
+			messageIDStr, msg.MessageSeq, fakeChannelID, msg.ChannelType, msg.FromUID, version).Exec()
+		if err != nil {
+			tx.Rollback()
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // 是否存在相同编辑内容
