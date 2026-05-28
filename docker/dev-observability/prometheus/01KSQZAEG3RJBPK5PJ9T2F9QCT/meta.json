@@ -1,7 +1,7 @@
 {
-	"ulid": "01KSN62084XNPF42JZEWY3YHMA",
-	"minTime": 1779890402624,
-	"maxTime": 1779897600000,
+	"ulid": "01KSQZAEG3RJBPK5PJ9T2F9QCT",
+	"minTime": 1779984002624,
+	"maxTime": 1779991200000,
 	"stats": {
 		"numSamples": 543840,
 		"numFloatSamples": 543840,
@@ -11,7 +11,7 @@
 	"compaction": {
 		"level": 1,
 		"sources": [
-			"01KSN62084XNPF42JZEWY3YHMA"
+			"01KSQZAEG3RJBPK5PJ9T2F9QCT"
 		]
 	},
 	"version": 1
