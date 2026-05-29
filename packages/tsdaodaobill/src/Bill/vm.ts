@@ -42,10 +42,14 @@ export class BillListVM {
             if (Array.isArray(list)) {
                 this._records = list.map((item: any) => ({
                     id: item.id || 0,
-                    type: item.type === 1 ? "recharge" : item.type === 2 ? "withdraw" : item.type === 3 ? "income" : "expense",
+                    type: item.source_type === 2
+                        ? "withdraw"
+                        : item.type === 1 ? "recharge"
+                        : item.type === 3 ? "income"
+                        : "expense",
                     amount: item.amount != null ? String(item.amount) : "0",
                     title: item.type_name || item.title || item.name || "",
-                    status: item.type === 2
+                    status: item.source_type === 2
                         ? (item.withdrawal_status === 0 ? "pending"
                            : item.withdrawal_status === 1 ? "completed"
                            : "rejected")

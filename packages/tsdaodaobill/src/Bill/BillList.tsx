@@ -37,7 +37,7 @@ export class BillListPage extends Component {
     private getStatusLabel(status: BillRecord["status"]): string {
         switch (status) {
             case "pending": return "处理中";
-            case "completed": return "已完成";
+            case "completed": return "已通过";
             case "rejected": return "已拒绝";
             default: return "";
         }
@@ -53,6 +53,9 @@ export class BillListPage extends Component {
     }
 
     private formatAmount(amount: string, type: BillRecord["type"]): string {
+        if (amount.startsWith("-")) {
+            return `¥${amount}`;
+        }
         const prefix = type === "recharge" || type === "income" ? "+" : "-";
         return `${prefix}¥${amount}`;
     }
@@ -105,28 +108,36 @@ export class BillListPage extends Component {
                         </div>
                     ) : (
                         <div className="wk-bill-items">
-                            {records.map((record) => (
-                                <div
-                                    key={record.id}
-                                    className="wk-bill-item"
-                                    onClick={() => WKApp.routeLeft.push(<BillDetailPage record={record} />)}
-                                >
-                                    <div className="wk-bill-item-left">
-                                        <div className="wk-bill-item-title">{record.title || this.getTypeLabel(record.type)}</div>
-                                        <div className="wk-bill-item-date">{this.formatDateTime(record.createdAt)}</div>
-                                        {record.remark && (
-                                            <div className="wk-bill-item-remark">{record.remark}</div>
-                                        )}
-                                    </div>
-                                    <div className="wk-bill-item-right">
-                                        <div className={`wk-bill-item-amount ${this.getTypeClass(record.type)}`}>
-                                            {this.formatAmount(record.amount, record.type)}
+                            {records.map((record, idx) => (
+                                <React.Fragment key={record.id}>
+                                    {idx > 0 && records[idx - 1].type !== record.type && (
+                                        <div className="wk-bill-type-divider">
+                                            <div className="wk-bill-type-divider-line"></div>
+                                            <span className="wk-bill-type-divider-label">{this.getTypeLabel(record.type)}</span>
+                                            <div className="wk-bill-type-divider-line"></div>
                                         </div>
-                                        <div className={`wk-bill-item-status ${this.getStatusClass(record.status)}`}>
-                                            {this.getStatusLabel(record.status)}
+                                    )}
+                                    <div
+                                        className="wk-bill-item"
+                                        onClick={() => WKApp.routeLeft.push(<BillDetailPage record={record} />)}
+                                    >
+                                        <div className="wk-bill-item-left">
+                                            <div className="wk-bill-item-title">{record.title || this.getTypeLabel(record.type)}</div>
+                                            <div className="wk-bill-item-date">{this.formatDateTime(record.createdAt)}</div>
+                                            {record.remark && (
+                                                <div className="wk-bill-item-remark">{record.remark}</div>
+                                            )}
+                                        </div>
+                                        <div className="wk-bill-item-right">
+                                            <div className={`wk-bill-item-amount ${this.getTypeClass(record.type)}`}>
+                                                {this.formatAmount(record.amount, record.type)}
+                                            </div>
+                                            <div className={`wk-bill-item-status ${this.getStatusClass(record.status)}`}>
+                                                {this.getStatusLabel(record.status)}
+                                            </div>
                                         </div>
                                     </div>
-                                </div>
+                                </React.Fragment>
                             ))}
                         </div>
                     )}

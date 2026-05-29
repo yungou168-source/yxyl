@@ -22,7 +22,7 @@ export class BillDetailPage extends Component<BillDetailPageProps> {
     private getStatusLabel(status: BillRecord["status"]): string {
         switch (status) {
             case "pending": return "处理中";
-            case "completed": return "已完成";
+            case "completed": return "已通过";
             case "rejected": return "已拒绝";
             default: return "";
         }

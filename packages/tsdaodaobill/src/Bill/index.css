@@ -85,6 +85,37 @@
     flex-direction: column;
 }
 
+.wk-bill-type-divider {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 16px;
+    background-color: var(--wk-color-background);
+}
+
+.wk-bill-type-divider-line {
+    flex: 1;
+    height: 1px;
+    background: repeating-linear-gradient(
+        to right,
+        var(--wk-color-font-tip) 0px,
+        var(--wk-color-font-tip) 4px,
+        transparent 4px,
+        transparent 8px
+    );
+    opacity: 0.4;
+}
+
+.wk-bill-type-divider-label {
+    flex-shrink: 0;
+    font-size: 11px;
+    color: var(--wk-color-font-tip);
+    opacity: 0.7;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 0 4px;
+}
+
 .wk-bill-item {
     display: flex;
     align-items: center;
@@ -316,6 +347,24 @@ body[theme-mode=dark] .wk-bill-item:active {
 .wk-bill-detail-remark {
     text-align: right;
     line-height: 1.5;
+}
+
+body[theme-mode=dark] .wk-bill-type-divider {
+    background-color: var(--wk-color-background-dark);
+}
+
+body[theme-mode=dark] .wk-bill-type-divider-line {
+    background: repeating-linear-gradient(
+        to right,
+        var(--wk-color-font-tip-dark) 0px,
+        var(--wk-color-font-tip-dark) 4px,
+        transparent 4px,
+        transparent 8px
+    );
+}
+
+body[theme-mode=dark] .wk-bill-type-divider-label {
+    color: var(--wk-color-font-tip-dark);
 }
 
 /* Dark mode */
