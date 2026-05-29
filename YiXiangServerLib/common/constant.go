@@ -115,6 +115,8 @@ const (
 	GroupAllowViewHistoryMsg = "allow_view_history_msg"
 	// GroupAllowMemberPinnedMessage 是否允许成员置顶消息
 	GroupAllowMemberPinnedMessage = "allow_member_pinned_message"
+	// GroupAttrKeyNoticePinned 群公告置顶
+	GroupAttrKeyNoticePinned = "notice_pinned"
 )
 
 // 命令消息

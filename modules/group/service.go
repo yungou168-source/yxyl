@@ -409,6 +409,7 @@ type InfoResp struct {
 	GroupType           GroupType `json:"group_type"`             // 群类型
 	Name                string    `json:"name"`                   // 群名称
 	Notice              string    `json:"notice"`                 // 群公告
+	NoticePinned       int       `json:"notice_pinned"`           // 群公告是否置顶
 	Creator             string    `json:"creator"`                // 创建者uid
 	Status              int       `json:"status"`                 // 群状态
 	Forbidden           int       `json:"forbidden"`              // 是否全员禁言
@@ -426,6 +427,7 @@ func toInfoResp(m *Model) *InfoResp {
 		GroupType:           GroupType(m.GroupType),
 		Name:                m.Name,
 		Notice:              m.Notice,
+		NoticePinned:       m.NoticePinned,
 		Creator:             m.Creator,
 		Status:              m.Status,
 		Forbidden:           m.Forbidden,
@@ -536,6 +538,7 @@ type GroupResp struct {
 	Role                     int       `json:"role"`                        // 我在群聊里的角色
 	ForbiddenExpirTime       int64     `json:"forbidden_expir_time"`        // 我在此群的禁言过期时间
 	AllowMemberPinnedMessage int       `json:"allow_member_pinned_message"` //是否允许群成员置顶消息
+	NoticePinned            int       `json:"notice_pinned"`                //群公告是否置顶
 	CreatedAt                string    `json:"created_at"`
 	UpdatedAt                string    `json:"updated_at"`
 	Version                  int64     `json:"version"` // 群数据版本
@@ -567,6 +570,7 @@ func (g *GroupResp) from(model *DetailModel) *GroupResp {
 		Status:                   model.Status,
 		AllowViewHistoryMsg:      model.AllowViewHistoryMsg,
 		AllowMemberPinnedMessage: model.AllowMemberPinnedMessage,
+		NoticePinned:            model.NoticePinned,
 		CreatedAt:                model.CreatedAt.String(),
 		UpdatedAt:                model.UpdatedAt.String(),
 	}

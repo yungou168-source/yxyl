@@ -276,7 +276,7 @@ var groupUpdateActionMap = map[string]groupUpdateActionFnc{
 		// 通知群内成员更新频道
 		return ctx.g.ctx.SendChannelUpdateToGroup(groupNo)
 	},
-	// 群发言频率限制
+		// 群发言频率限制
 	"send_limit_per_minute": func(ctx *groupUpdateContext, value interface{}) error {
 		if err := ctx.checkPermissions(); err != nil {
 			return err
@@ -292,6 +292,18 @@ var groupUpdateActionMap = map[string]groupUpdateActionFnc{
 		}
 		groupNo := ctx.groupModel.GroupNo
 		// 通知群内成员更新频道
+		return ctx.g.ctx.SendChannelUpdateToGroup(groupNo)
+	},
+	common.GroupAttrKeyNoticePinned: func(ctx *groupUpdateContext, value interface{}) error {
+		if err := ctx.checkPermissions(); err != nil {
+			return err
+		}
+		ctx.groupModel.NoticePinned = int(value.(float64))
+		err := ctx.updateGroup()
+		if err != nil {
+			return err
+		}
+		groupNo := ctx.groupModel.GroupNo
 		return ctx.g.ctx.SendChannelUpdateToGroup(groupNo)
 	},
 }

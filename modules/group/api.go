@@ -2926,6 +2926,7 @@ type groupDetailResp struct {
 	GroupNo     string `json:"group_no"`  // 群编号
 	Name        string `json:"name"`      // 群名称
 	Notice      string `json:"notice"`    // 群公告
+	NoticePinned int   `json:"notice_pinned"` // 群公告是否置顶
 	Forbidden   int    `json:"forbidden"` // 是否全员禁言
 	CreatedAt   string `json:"created_at"`
 	UpdatedAt   string `json:"updated_at"`
@@ -2935,14 +2936,15 @@ type groupDetailResp struct {
 
 func (g groupDetailResp) from(model *Model, memberCount int64) groupDetailResp {
 	return groupDetailResp{
-		GroupNo:     model.GroupNo,
-		Name:        model.Name,
-		Notice:      model.Notice,
-		Version:     model.Version,
-		Forbidden:   model.Forbidden,
-		MemberCount: memberCount,
-		CreatedAt:   model.CreatedAt.String(),
-		UpdatedAt:   model.UpdatedAt.String(),
+		GroupNo:       model.GroupNo,
+		Name:          model.Name,
+		Notice:        model.Notice,
+		NoticePinned:  model.NoticePinned,
+		Version:       model.Version,
+		Forbidden:     model.Forbidden,
+		MemberCount:   memberCount,
+		CreatedAt:     model.CreatedAt.String(),
+		UpdatedAt:     model.UpdatedAt.String(),
 	}
 }
 

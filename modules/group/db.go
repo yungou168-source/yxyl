@@ -264,6 +264,7 @@ func (d *DB) UpdateTx(model *Model, tx *dbr.Tx) error {
 		"version":   model.Version,
 		"forbidden": model.Forbidden,
 		"invite":    model.Invite,
+		"notice_pinned": model.NoticePinned,
 	}).Where("id=?", model.Id).Exec()
 	return err
 }
@@ -282,6 +283,7 @@ func (d *DB) Update(model *Model) error {
 		"allow_view_history_msg":       model.AllowViewHistoryMsg,
 		"allow_member_pinned_message":  model.AllowMemberPinnedMessage,
 		"send_limit_per_minute":        model.SendLimitPerMinute,
+		"notice_pinned":                model.NoticePinned,
 	}).Where("id=?", model.Id).Exec()
 	return err
 }
@@ -529,6 +531,7 @@ type Model struct {
 	ForbiddenAddFriend       int    //群内禁止加好友
 	AllowViewHistoryMsg      int    // 是否允许新成员查看历史消息
 	AllowMemberPinnedMessage int    // 是否允许群成员置顶消息
+	NoticePinned            int    // 群公告是否置顶
 	SendLimitPerMinute      int    // 每分钟发言次数限制（0表示不限制）
 	Category                 string // 群分类
 	db.BaseModel
