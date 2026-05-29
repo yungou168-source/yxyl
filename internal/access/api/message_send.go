@@ -2,7 +2,9 @@ package api
 
 import (
 	"encoding/base64"
+	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/WuKongIM/WuKongIM/internal/observability/diagnostics/tracectx"
 	"github.com/WuKongIM/WuKongIM/internal/usecase/message"
@@ -83,6 +85,16 @@ func (s *Server) handleSendMessage(c *gin.Context) {
 	if requestScoped {
 		channelID = ""
 		channelType = 0
+	}
+	// ====== RTC DEBUG: Log incoming message header flags ======
+	payloadStr := string(payload)
+	if len(payloadStr) > 200 {
+		payloadStr = payloadStr[:200] + "..."
+	}
+	// Check if it's a call_invite signal (contains "call_invite" in JSON payload)
+	if strings.Contains(payloadStr, "call_invite") || strings.Contains(payloadStr, "action") {
+		fmt.Printf("[RTC_DEBUG] handleSendMessage: from=%s channel=%s/%d noPersist=%v syncOnce=%v payload=%s\n",
+			req.FromUID, channelID, channelType, noPersist, syncOnce, payloadStr)
 	}
 
 	result, err := s.messages.Send(reqCtx, message.SendCommand{

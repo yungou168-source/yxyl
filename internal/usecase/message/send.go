@@ -3,6 +3,7 @@ package message
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -61,16 +62,33 @@ func (a *App) Send(ctx context.Context, cmd SendCommand) (SendResult, error) {
 
 	if cmd.Framer.NoPersist {
 		if cmd.Framer.SyncOnce || alreadyCommandChannel {
+			payloadStr := string(cmd.Payload)
+			if len(payloadStr) > 200 {
+				payloadStr = payloadStr[:200] + "..."
+			}
+			fmt.Printf("[RTC_DEBUG] send.Send: noPersist=true, syncOnce=%v -> routing to sendRealtime cmd_channel=%s payload=%s\n", cmd.Framer.SyncOnce, runtimechannelid.ToCommandChannel(cmd.ChannelID), payloadStr)
 			realtimeCmd := cmd
 			realtimeCmd.ChannelID = runtimechannelid.ToCommandChannel(cmd.ChannelID)
 			return a.sendRealtime(ctx, realtimeCmd, nil)
 		}
+		fmt.Printf("[RTC_DEBUG] send.Send: noPersist=true, syncOnce=%v -> SILENTLY DROPPED\n", cmd.Framer.SyncOnce)
 		return SendResult{Reason: frame.ReasonSuccess}, nil
 	}
 
 	appendCmd := cmd
 	if cmd.Framer.SyncOnce || alreadyCommandChannel {
+		payloadStr := string(cmd.Payload)
+		if len(payloadStr) > 200 {
+			payloadStr = payloadStr[:200] + "..."
+		}
+		fmt.Printf("[RTC_DEBUG] send.Send: noPersist=false, syncOnce=%v -> routing to sendDurable cmd_channel=%s payload=%s\n", cmd.Framer.SyncOnce, runtimechannelid.ToCommandChannel(cmd.ChannelID), payloadStr)
 		appendCmd.ChannelID = runtimechannelid.ToCommandChannel(cmd.ChannelID)
+	} else {
+		payloadStr := string(cmd.Payload)
+		if len(payloadStr) > 200 {
+			payloadStr = payloadStr[:200] + "..."
+		}
+		fmt.Printf("[RTC_DEBUG] send.Send: noPersist=false, syncOnce=%v -> routing to sendDurable normal_channel=%s payload=%s\n", cmd.Framer.SyncOnce, cmd.ChannelID, payloadStr)
 	}
 
 	if a.cluster == nil {

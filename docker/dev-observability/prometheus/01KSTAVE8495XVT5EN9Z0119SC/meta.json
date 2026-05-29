@@ -1,0 +1,18 @@
+{
+	"ulid": "01KSTAVE8495XVT5EN9Z0119SC",
+	"minTime": 1780063202624,
+	"maxTime": 1780070400000,
+	"stats": {
+		"numSamples": 544320,
+		"numFloatSamples": 544320,
+		"numSeries": 1134,
+		"numChunks": 4536
+	},
+	"compaction": {
+		"level": 1,
+		"sources": [
+			"01KSTAVE8495XVT5EN9Z0119SC"
+		]
+	},
+	"version": 1
+}
