@@ -183,6 +183,15 @@ func (ch *Channel) channelGet(c *wkhttp.Context) {
 		}
 	}
 
+	// 群频道：显式查询 notice_pinned（防止迁移未执行时 extra 中缺失）
+	if channelType == common.ChannelTypeGroup.Uint8() {
+		noticePinned, err := ch.groupService.GetNoticePinned(channelID)
+		if err != nil {
+			ch.Warn("查询群公告置顶状态失败", zap.String("groupNo", channelID), zap.Error(err))
+		}
+		channelResp.Extra["notice_pinned"] = noticePinned
+	}
+
 	c.JSON(http.StatusOK, channelResp)
 
 }

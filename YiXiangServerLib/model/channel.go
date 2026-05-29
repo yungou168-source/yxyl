@@ -31,10 +31,11 @@ type ChannelResp struct {
 	BeDeleted   int `json:"be_deleted"`   // 是否被对方删除
 	BeBlacklist int `json:"be_blacklist"` // 是否被对方拉入黑名单
 	// 群特有
-	Notice    string `json:"notice"`    // 群公告
-	Save      int    `json:"save"`      // 群是否保存
-	Forbidden int    `json:"forbidden"` // 群是否全员禁言
-	Invite    int    `json:"invite"`    // 是否开启邀请
+	Notice       string `json:"notice"`        // 群公告
+	NoticePinned int    `json:"notice_pinned"`  // 群公告是否置顶
+	Save         int    `json:"save"`          // 群是否保存
+	Forbidden    int    `json:"forbidden"`      // 群是否全员禁言
+	Invite       int    `json:"invite"`         // 是否开启邀请
 
 	Flame       int `json:"flame"`        // 阅后即焚
 	FlameSecond int `json:"flame_second"` // 阅后即焚秒数

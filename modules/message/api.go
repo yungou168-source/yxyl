@@ -2053,6 +2053,16 @@ func (m *MsgSyncResp) from(msgResp *config.MessageResp, loginUID string, message
 	}
 	m.Payload = payloadMap
 
+	// 对于 type=99 的信令消息，提取 payload.content 注入 SignalPayload
+	// 以便 Android 客户端能够获取完整的信令内容
+	if !setting.Signal && payloadMap != nil {
+		if typeVal, ok := payloadMap["type"].(float64); ok && int(typeVal) == common.CMD.Int() {
+			if contentVal, ok := payloadMap["content"].(string); ok && contentVal != "" {
+				m.SignalPayload = contentVal
+			}
+		}
+	}
+
 	msgReactionList := make([]*reactionSimpleResp, 0, len(reactionModels))
 	if len(reactionModels) > 0 {
 		for _, reaction := range reactionModels {

@@ -167,8 +167,9 @@ func newChannelRespWithGroupResp(groupResp *GroupResp) *model.ChannelResp {
 	resp.Name = groupResp.Name
 	resp.Remark = groupResp.Remark
 	resp.Logo = fmt.Sprintf("groups/%s/avatar", groupResp.GroupNo)
-	resp.Notice = groupResp.Notice
-	resp.Mute = groupResp.Mute
+	resp.Notice      = groupResp.Notice
+	resp.NoticePinned = groupResp.NoticePinned
+	resp.Mute        = groupResp.Mute
 	resp.Stick = groupResp.Top
 	resp.Receipt = groupResp.Receipt
 	resp.ShowNick = groupResp.ShowNick
@@ -189,6 +190,7 @@ func newChannelRespWithGroupResp(groupResp *GroupResp) *model.ChannelResp {
 	extraMap["allow_view_history_msg"] = groupResp.AllowViewHistoryMsg
 	extraMap["group_type"] = groupResp.GroupType
 	extraMap["allow_member_pinned_message"] = groupResp.AllowMemberPinnedMessage
+	extraMap["notice_pinned"] = groupResp.NoticePinned
 	if groupResp.MemberCount != 0 {
 		extraMap["member_count"] = groupResp.MemberCount
 	}

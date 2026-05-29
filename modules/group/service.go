@@ -28,6 +28,8 @@ type IService interface {
 	GetGroupDetails(groupNos []string, uid string) ([]*GroupResp, error)
 	// 获取群详情
 	GetGroupDetail(groupNo string, uid string) (*GroupResp, error)
+	// 获取群公告置顶状态
+	GetNoticePinned(groupNo string) (int, error)
 
 	// -------------------- 群设置 --------------------
 	// GetSettings 获取群的设置
@@ -233,6 +235,18 @@ func (s *Service) GetGroupDetail(groupNo string, uid string) (*GroupResp, error)
 		groupResp.ForbiddenExpirTime = memberOfMe.ForbiddenExpirTime
 	}
 	return groupResp, nil
+}
+
+func (s *Service) GetNoticePinned(groupNo string) (int, error) {
+	groupInfo, err := s.db.QueryWithGroupNo(groupNo)
+	if err != nil {
+		s.Error("查询群公告置顶状态失败", zap.String("groupNo", groupNo), zap.Error(err))
+		return 0, err
+	}
+	if groupInfo == nil {
+		return 0, nil
+	}
+	return groupInfo.NoticePinned, nil
 }
 
 func (s *Service) GetGroups(groupNos []string) ([]*InfoResp, error) {

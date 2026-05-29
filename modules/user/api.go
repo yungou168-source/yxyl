@@ -80,6 +80,7 @@ type User struct {
 	appService               app.IService
 	balanceDB                *balanceDB
 	fundLogDB                *fundLogDB
+	withdrawalDB             *withdrawalDB
 }
 
 // New New
@@ -111,8 +112,9 @@ func New(ctx *config.Context) *User {
 		githubDB:                 newGithubDB(ctx),
 		commonService:            common2.NewService(ctx),
 		appService:               app.NewService(ctx),
-		balanceDB:              newBalanceDB(ctx),
+		balanceDB:             newBalanceDB(ctx),
 		fundLogDB:             newFundLogDB(ctx),
+		withdrawalDB:          newWithdrawalDB(ctx),
 	}
 	u.updateSystemUserToken()
 	u.AddSystemUids()
@@ -283,28 +285,60 @@ func (u *User) fundlogGet(c *wkhttp.Context) {
 		c.ResponseError(errors.New("查询资金明细数量错误"))
 		return
 	}
-	result := make([]map[string]interface{}, 0)
+
+	withdrawalList, err := u.withdrawalDB.QueryByUID(uid, uint64(pageIndex), uint64(pageSize))
+	if err != nil {
+		u.Warn("查询用户提现记录错误（不影响主流程）", zap.Error(err))
+		withdrawalList = nil
+	}
+
+	withdrawalCount := int64(0)
+	if withdrawalList != nil {
+		withdrawalCount = int64(len(withdrawalList))
+	}
+
+	result := make([]map[string]interface{}, 0, len(list)+len(withdrawalList))
+
 	for _, log := range list {
 		typeName := "充值"
 		if log.Type == 2 {
 			typeName = "扣除"
 		}
 		result = append(result, map[string]interface{}{
-			"id":            log.Id,
-			"uid":           log.UID,
-			"type":          log.Type,
-			"type_name":     typeName,
-			"amount":        log.Amount,
-			"balance":       log.Balance,
-			"remark":        log.Remark,
-			"operator_uid":  log.OperatorUID,
-			"operator_name": log.OperatorName,
-			"created_at":    log.CreatedAt,
+			"id":             log.Id,
+			"uid":            log.UID,
+			"type":           log.Type,
+			"type_name":      typeName,
+			"amount":         log.Amount,
+			"balance":        log.Balance,
+			"remark":         log.Remark,
+			"operator_uid":   log.OperatorUID,
+			"operator_name":  log.OperatorName,
+			"created_at":     log.CreatedAt,
+			"source_type":    1,
 		})
 	}
+
+	for _, w := range withdrawalList {
+		result = append(result, map[string]interface{}{
+			"id":                w.Id,
+			"uid":               w.UID,
+			"type":              2,
+			"type_name":         "提现",
+			"amount":            w.Amount,
+			"balance":           0,
+			"remark":            w.Remark,
+			"operator_uid":      w.OperatorUID,
+			"operator_name":     "",
+			"created_at":        w.CreatedAt.String(),
+			"source_type":       2,
+			"withdrawal_status": w.Status,
+		})
+	}
+
 	c.Response(map[string]interface{}{
 		"list":  result,
-		"count": count,
+		"count": count + withdrawalCount,
 	})
 }
 
