@@ -17,6 +17,7 @@ import { IconClose, IconEdit, IconReply } from "@douyinfe/semi-icons";
 import { Toast, Spin } from "@douyinfe/semi-ui";
 import { FlameMessageCell } from "../../Messages/Flame";
 import MessageReaded from "../MessageReaded";
+import { PinnedMessagesBar } from "../PinnedMessages";
 import { GroupAnnouncementBar } from "../GroupAnnouncement";
 
 export interface ConversationProps {
@@ -533,6 +534,7 @@ export class Conversation extends Component<ConversationProps> implements Conver
                     }} className={classNames("wk-conversation-content")}>
                         <div className="wk-conversation-messages" id={vm.messageContainerId} onScroll={this.handleScroll.bind(this)}>
                             <GroupAnnouncementBar vm={vm} />
+                            <PinnedMessagesBar vm={vm} isManagerOrCreator={vm.isManagerOrCreatorOfMe} />
                             {
                                 vm.messages.map((message, i) => {
                                     let last = false
