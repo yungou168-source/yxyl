@@ -156,11 +156,14 @@ push:
 #  friendApplyExpire: 15d # 好友申请token过期时间
 #  nameCacheExpire: 7d # 名称缓存过期时间
 
-##################### Livekit音视频配置 ####################
-livekit:
-  off: false                                         # 是否关闭livekit功能，false为开启
-  url: "wss://yixiang-mk2sxwvp.livekit.cloud"      # Livekit WebSocket连接地址
-  apiKey: "APIdX2voUFWRRoB"                          # Livekit API Key
-  apiSecret: "oezwQdG6v2c5aKJFbCsRJhv0q1F0RdFhLLMA4jA4rVX"                                      # Livekit API Secret（请在Livekit Cloud控制台获取）
-  inviteTimeoutSeconds: 60                            # 通话邀请超时时间（单位：秒）
-  roomMaxCount: 9                                    # 房间最大参与人数
+##################### 消息配置 ####################
+message:
+  sendMessageOn: true  # 是否开启接口发送消息（true=允许通过 HTTP API 代发消息，通话信令等业务消息需要此开关）
+
+##################### OWT 音视频配置 ####################
+owt:
+  off: false                                   # 是否关闭owt功能，false为开启
+  url: "https://103.112.96.71:3004"       # OWT Conference Server 地址
+  serviceID: "changeme-service-id"         # OWT Service ID
+  serviceKey: "changeme-service-key"        # OWT Service Key
+  roomMaxCount: 9                            # 房间最大参与人数
