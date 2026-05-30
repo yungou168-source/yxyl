@@ -164,6 +164,6 @@ message:
 owt:
   off: false                                   # 是否关闭owt功能，false为开启
   url: "https://103.112.96.71:3004"       # OWT Conference Server 地址
-  serviceID: "changeme-service-id"         # OWT Service ID
-  serviceKey: "changeme-service-key"        # OWT Service Key
+  serviceID: "6a1b2e6619ef270cb180baec"         # OWT Service ID
+  serviceKey: "scnXRZE3uzRHbqZ+OdlpQ+5aTflc7TLP9lLZf1UmMduJSbmvNAKPTGdU41+dO+ci+QhKCsPhSGAwcaIOxesxM3CWhoDQSthE89mi+1O4kczYg3+BHN/vSRtSZy3fCi9F0gV3nNvIeZrGrAcZUZF8X2gQMen1sVcMl5dpmOxRnKQ="        # OWT Service Key
   roomMaxCount: 9                            # 房间最大参与人数
