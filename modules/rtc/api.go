@@ -34,7 +34,7 @@ func (r *RTC) Route(c *wkhttp.WKHttp) {
 	auth.GET("/rtc/token", r.getToken)
 }
 
-// getToken 获取 LiveKit RTC 通话 Token
+// getToken 获取 OWT RTC 通话 Token
 func (r *RTC) getToken(c *wkhttp.Context) {
 	roomId := c.Query("room_id")
 	identity := c.Query("identity")
@@ -44,7 +44,6 @@ func (r *RTC) getToken(c *wkhttp.Context) {
 		c.ResponseError(fmt.Errorf("参数 room_id 不能为空"))
 		return
 	}
-	// identity 默认为当前登录用户
 	if identity == "" {
 		identity = c.GetLoginUID()
 	}
@@ -52,31 +51,31 @@ func (r *RTC) getToken(c *wkhttp.Context) {
 		name = identity
 	}
 
-	if r.ctx.GetConfig().Livekit.Off {
+	if r.ctx.GetConfig().OWT.Off {
 		c.ResponseError(fmt.Errorf("音视频通话功能已关闭"))
 		return
 	}
 
-	wsUrl := r.ctx.GetConfig().Livekit.URL
-	apiKey := r.ctx.GetConfig().Livekit.APIKey
-	apiSecret := r.ctx.GetConfig().Livekit.APISecret
+	serviceID := r.ctx.GetConfig().OWT.ServiceID
+	serviceKey := r.ctx.GetConfig().OWT.ServiceKey
+	owtURL := r.ctx.GetConfig().OWT.URL
 
-	if wsUrl == "" || apiKey == "" || apiSecret == "" {
-		r.Error("LiveKit 配置不完整", zap.String("ws_url", wsUrl), zap.String("api_key", apiKey))
+	if owtURL == "" || serviceID == "" || serviceKey == "" {
+		r.Error("OWT 配置不完整", zap.String("owt_url", owtURL), zap.String("service_id", serviceID))
 		c.ResponseError(fmt.Errorf("音视频服务未正确配置，请联系管理员"))
 		return
 	}
 
-	token, err := generateLiveKitToken(roomId, identity, name, apiKey, apiSecret)
+	token, err := generateOWTToken(roomId, identity, name, serviceID, serviceKey, owtURL)
 	if err != nil {
-		r.Error("生成 LiveKit Token 失败", zap.Error(err), zap.String("room_id", roomId), zap.String("identity", identity))
+		r.Error("生成 OWT Token 失败", zap.Error(err), zap.String("room_id", roomId), zap.String("identity", identity))
 		c.ResponseError(fmt.Errorf("生成通话凭证失败: %v", err))
 		return
 	}
 
 	c.Response(&tokenResult{
 		Token: token,
-		WsURL: wsUrl,
+		WsURL: owtURL,
 	})
 }
 
@@ -85,38 +84,28 @@ type tokenResult struct {
 	WsURL string `json:"ws_url"`
 }
 
-// generateLiveKitToken 生成 LiveKit JWT Token
-// LiveKit JWT Claims 规范参考: https://docs.livekit.io/server-sdk-go/token/
-func generateLiveKitToken(roomId, identity, name, apiKey, apiSecret string) (string, error) {
+// generateOWTToken 生成 OWT JWT Token
+// OWT 使用 HMAC-SHA256 签名，参考 OWT 官方文档
+func generateOWTToken(roomId, identity, name, serviceID, serviceKey, owtURL string) (string, error) {
 	now := time.Now()
 	expireAt := now.Add(6 * time.Hour)
 
-	// LiveKit JWT Claims (snake_case JSON 字段，与 LiveKit Server SDK 规范一致)
+	// OWT JWT Claims
 	claims := map[string]interface{}{
-		"aud":  "livekit",
-		"iss":  apiKey,
-		"sub":  identity,
-		"jti":  fmt.Sprintf("%d-%d", now.UnixNano(), now.UnixMicro()),
-		"nbf":  now.Unix(),
-		"iat":  now.Unix(),
-		"exp":  expireAt.Unix(),
-		"room": roomId,
-		"grants": map[string]interface{}{
-			"room":      roomId,
-			"room_join": true,
-			"metadata":  fmt.Sprintf(`{"name":"%s"}`, name),
-			"video": map[string]interface{}{
-				"room_admin":    false,
-				"room_join":     true,
-				"can_publish":   true,
-				"can_subscribe": true,
-			},
-			"audio": map[string]interface{}{
-				"room_admin":    false,
-				"room_join":     true,
-				"can_publish":   true,
-				"can_subscribe": true,
-			},
+		"aud":         owtURL,
+		"iss":         serviceID,
+		"sub":         roomId,
+		"jti":         fmt.Sprintf("%d-%d", now.UnixNano(), now.UnixMicro()),
+		"nbf":         now.Unix(),
+		"iat":         now.Unix(),
+		"exp":         expireAt.Unix(),
+		"participant": identity,
+		"name":        name,
+		"permissions": []string{
+			"publish",
+			"subscribe",
+			"sendRoomMessage",
+			"receiveRoomMessage",
 		},
 	}
 
@@ -138,7 +127,7 @@ func generateLiveKitToken(roomId, identity, name, apiKey, apiSecret string) (str
 	claimsB64 := base64.RawURLEncoding.EncodeToString(claimsJSON)
 
 	signingInput := headerB64 + "." + claimsB64
-	h := hmac.New(sha256.New, []byte(apiSecret))
+	h := hmac.New(sha256.New, []byte(serviceKey))
 	h.Write([]byte(signingInput))
 	signature := base64.RawURLEncoding.EncodeToString(h.Sum(nil))
 

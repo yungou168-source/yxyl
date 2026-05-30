@@ -183,6 +183,7 @@ type Config struct {
 	}
 	// ---------- owt ----------
 	OWT struct {
+		Off          bool   // 是否关闭owt功能
 		URL          string // owt api地址 例如： https://xx.xx.xx.xx:3000/v1
 		ServiceID    string // owt的服务ID
 		ServiceKey   string // owt的服务key （用户访问后台的api）
@@ -441,6 +442,7 @@ func New() *Config {
 		},
 		// ---------- rtc owt  ----------
 		OWT: struct {
+			Off          bool
 			URL          string
 			ServiceID    string
 			ServiceKey   string
@@ -699,6 +701,7 @@ func (c *Config) ConfigureWithViper(vp *viper.Viper) {
 	c.Github.ClientSecret = c.getString("github.clientSecret", c.Github.ClientSecret)
 
 	//#################### rtc owt ####################
+	c.OWT.Off = c.getBool("owt.off", c.OWT.Off)
 	c.OWT.URL = c.getString("owt.url", c.OWT.URL)
 	c.OWT.ServiceID = c.getString("owt.serviceID", c.OWT.ServiceID)
 	c.OWT.ServiceKey = c.getString("owt.serviceKey", c.OWT.ServiceKey)
