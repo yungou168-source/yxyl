@@ -589,3 +589,38 @@ func (g *GroupResp) from(model *DetailModel) *GroupResp {
 		UpdatedAt:                model.UpdatedAt.String(),
 	}
 }
+
+// GetNotice 获取群公告
+func (s *Service) GetNotice(groupNo string) (*GroupNoticeModel, error) {
+	return s.db.GetNotice(groupNo)
+}
+
+// SetNotice 设置群公告
+func (s *Service) SetNotice(groupNo string, noticeText string, messageID string, messageSeq int64, operatorUID string) error {
+	model := &GroupNoticeModel{
+		GroupNo:     groupNo,
+		Notice:      noticeText,
+		MessageID:   messageID,
+		MessageSeq:  messageSeq,
+		Pinned:      0,
+		OperatorUID: operatorUID,
+	}
+	return s.db.SaveNotice(model)
+}
+
+// SetNoticePinned 设置群公告置顶状态
+func (s *Service) SetNoticePinned(groupNo string, pinned int) error {
+	existing, err := s.db.GetNotice(groupNo)
+	if err != nil {
+		return err
+	}
+	if existing == nil {
+		return nil
+	}
+	return s.db.UpdateNoticePinned(groupNo, pinned)
+}
+
+// DeleteNotice 删除群公告
+func (s *Service) DeleteNotice(groupNo string) error {
+	return s.db.DeleteNotice(groupNo)
+}

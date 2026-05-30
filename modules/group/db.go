@@ -577,3 +577,39 @@ type MemberGroupDetailModel struct {
 	GroupName string // 群名称
 	MemberModel
 }
+
+// GetNotice 获取群公告
+func (d *DB) GetNotice(groupNo string) (*GroupNoticeModel, error) {
+	var notice GroupNoticeModel
+	_, err := d.session.Select("*").From("group_notice").Where("group_no = ?", groupNo).Get(&notice)
+	if err != nil {
+		return nil, err
+	}
+	if notice.Id == 0 {
+		return nil, nil
+	}
+	return &notice, nil
+}
+
+// SaveNotice 保存群公告（不存在则插入，存在则更新）
+func (d *DB) SaveNotice(notice *GroupNoticeModel) error {
+	existing, _ := d.GetNotice(notice.GroupNo)
+	if existing == nil {
+		_, err := d.session.InsertInto("group_notice").Columns("group_no", "notice", "message_id", "message_seq", "pinned", "operator_uid").Values(notice.GroupNo, notice.Notice, notice.MessageID, notice.MessageSeq, notice.Pinned, notice.OperatorUID).Exec()
+		return err
+	}
+	_, err := d.session.Update("group_notice").Set("notice", notice.Notice).Set("message_id", notice.MessageID).Set("message_seq", notice.MessageSeq).Set("pinned", notice.Pinned).Set("operator_uid", notice.OperatorUID).Where("group_no = ?", notice.GroupNo).Exec()
+	return err
+}
+
+// UpdateNoticePinned 更新群公告置顶状态
+func (d *DB) UpdateNoticePinned(groupNo string, pinned int) error {
+	_, err := d.session.Update("group_notice").Set("pinned", pinned).Where("group_no = ?", groupNo).Exec()
+	return err
+}
+
+// DeleteNotice 删除群公告
+func (d *DB) DeleteNotice(groupNo string) error {
+	_, err := d.session.DeleteFrom("group_notice").Where("group_no = ?", groupNo).Exec()
+	return err
+}
