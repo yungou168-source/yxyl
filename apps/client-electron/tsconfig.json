@@ -13,7 +13,7 @@
     "jsx": "react",
     "lib": ["dom", "es2017"],
     "downlevelIteration": true,
-    "outDir": "./electron/main/out",
+    "outDir": "./out-election",
     "rootDir": "./electron/main"
   },
   "include": ["electron/main/**/*"]

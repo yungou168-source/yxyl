@@ -28,7 +28,7 @@ module.exports = {
   // 只打包 client-electron 自己的渲染进程 build，不再依赖 apps/web/build
   files: ["resources/**/*", "electron/**/*", "build/**/*", "resources/icons/**/*", "node_modules/**/*", "electron/preload/out/**/*"],
   extraMetadata: {
-    main: "electron/main/out/index.js",
+    main: "out-election/index.js",
     name: "tsdaodao-client",
   },
   publish: [{

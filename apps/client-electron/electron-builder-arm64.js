@@ -20,9 +20,9 @@ module.exports = {
   electronDownload: {
     mirror: "https://registry.npmmirror.com/-/binary/electron/",
   },
-  files: ["resources/**/*", "out/**/*", "build/**/*"],
+  files: ["resources/**/*", "out-election/**/*", "build/**/*"],
   extraMetadata: {
-    main: "out/main/index.js",
+    main: "out-election/index.js",
     name: "tsdaodao-client",
   },
   publish: [{
