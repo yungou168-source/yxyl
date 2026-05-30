@@ -117,3 +117,18 @@ body[theme-mode=dark] .wk-list-item-title{
     font-size: 13px;
 
 }
+
+.wk-list-item-action-btn {
+    width: 44px;
+    min-width: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 0;
+    margin: -10px 0;
+    cursor: pointer;
+}
+
+body[theme-mode=dark] .wk-list-item-action-btn {
+    color: white;
+}

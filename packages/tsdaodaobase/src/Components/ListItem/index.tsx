@@ -32,7 +32,10 @@ export class ListItem extends Component<ListItemProps>{
     }
 }
 
-export class ListItemMuliteLine extends Component<ListItemProps>{
+export interface ListItemMuliteLineProps extends ListItemProps {
+}
+
+export class ListItemMuliteLine extends Component<ListItemMuliteLineProps>{
 
     hasSubtitle() {
         const { subTitle } = this.props
@@ -58,6 +61,57 @@ export class ListItemMuliteLine extends Component<ListItemProps>{
             }
 
 
+        </div>
+    }
+}
+
+export interface ListItemMuliteLineWithActionProps extends ListItemMuliteLineProps {
+    actionIcon?: React.ReactNode
+    onActionClick?: (e: React.MouseEvent) => void
+    actionVisible?: boolean
+}
+
+export class ListItemMuliteLineWithAction extends Component<ListItemMuliteLineWithActionProps>{
+
+    hasSubtitle() {
+        const { subTitle } = this.props
+        return subTitle && subTitle !== ""
+    }
+
+    handleActionClick = (e: React.MouseEvent) => {
+        e.stopPropagation()
+        const { onActionClick } = this.props
+        if (onActionClick) {
+            onActionClick(e)
+        }
+    }
+
+    render() {
+        const { style, title, subTitle, onClick, actionIcon, actionVisible = true } = this.props
+        return <div className="wk-list-item wk-list-item-ripple" style={{ "display": "flex", flexDirection: "row", alignItems: "flex-start" }} onClick={() => {
+            if (onClick) {
+                onClick()
+            }
+        }}>
+            <div style={{ flex: 1 }}>
+                <div className="wk-list-item-title">
+                    {title}
+                </div>
+                {
+                    this.hasSubtitle() ? <div className="wk-list-item-subtitle-muliteline">
+                        {subTitle}
+                    </div> : <div className="wk-list-item-subtitle wk-list-item-subtitle-oneline">
+                        未设置
+                    </div>
+                }
+            </div>
+            {
+                actionVisible && actionIcon && (
+                    <div className="wk-list-item-action-btn" onClick={this.handleActionClick}>
+                        {actionIcon}
+                    </div>
+                )
+            }
         </div>
     }
 }
