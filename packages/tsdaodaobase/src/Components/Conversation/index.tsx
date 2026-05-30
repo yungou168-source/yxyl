@@ -203,6 +203,11 @@ export class Conversation extends Component<ConversationProps> implements Conver
             this.insertText(this.vm.draft())
         }
 
+        // 加载群公告
+        if (this.vm.channel.channelType === ChannelTypeGroup) {
+            this.vm.loadGroupNotice()
+        }
+
         window.onbeforeunload = () => { // 浏览器关闭
             console.log("浏览器关闭--->")
             this.dealloc()

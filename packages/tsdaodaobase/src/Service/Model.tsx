@@ -146,6 +146,8 @@ export class MessageWrap {
     public message: Message
     public checked!: boolean // 是否选中
     public locateRemind?: boolean // 定位到消息后是否需要提醒
+    public isPinned: boolean = false // 是否置顶
+    public pinnedAt: number = 0 // 置顶时间
     constructor(message: Message) {
         this.message = message
         this.order = message.messageSeq * OrderFactor

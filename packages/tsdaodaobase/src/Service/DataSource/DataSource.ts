@@ -266,6 +266,34 @@ export interface ICommonDataSource {
      */
     forbiddenMember(channelNo: string, memberUID: string, action: number, key: number): Promise<void>
 
+    /**
+     * 获取群公告
+     * @param groupNo 群组编号
+     */
+    getGroupNotice(groupNo: string): Promise<any>
+
+    /**
+     * 设置群公告
+     * @param groupNo 群组编号
+     * @param notice 公告内容
+     * @param messageID 关联消息ID
+     * @param messageSeq 关联消息序号
+     */
+    setGroupNotice(groupNo: string, notice: string, messageID?: string, messageSeq?: number): Promise<void>
+
+    /**
+     * 设置群公告置顶状态
+     * @param groupNo 群组编号
+     * @param pinned 是否置顶: 0=取消置顶, 1=置顶
+     */
+    setGroupNoticePinned(groupNo: string, pinned: number): Promise<void>
+
+    /**
+     * 删除群公告
+     * @param groupNo 群组编号
+     */
+    deleteGroupNotice(groupNo: string): Promise<void>
+
 }
 
 

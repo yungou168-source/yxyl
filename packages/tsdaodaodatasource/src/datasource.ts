@@ -333,6 +333,46 @@ export class CommonDataSource implements ICommonDataSource {
         return channelInfos;
     }
 
+    /**
+     * 获取群公告
+     * @param groupNo 群组编号
+     */
+    async getGroupNotice(groupNo: string): Promise<any> {
+        return WKApp.apiClient.get(`groups/${groupNo}/notice`)
+    }
+
+    /**
+     * 设置群公告
+     * @param groupNo 群组编号
+     * @param notice 公告内容
+     * @param messageID 关联消息ID
+     * @param messageSeq 关联消息序号
+     */
+    async setGroupNotice(groupNo: string, notice: string, messageID?: string, messageSeq?: number): Promise<void> {
+        return WKApp.apiClient.put(`groups/${groupNo}/notice`, {
+            notice,
+            message_id: messageID || "",
+            message_seq: messageSeq || 0
+        })
+    }
+
+    /**
+     * 设置群公告置顶状态
+     * @param groupNo 群组编号
+     * @param pinned 是否置顶: 0=取消置顶, 1=置顶
+     */
+    async setGroupNoticePinned(groupNo: string, pinned: number): Promise<void> {
+        return WKApp.apiClient.put(`groups/${groupNo}/notice/pinned`, { pinned })
+    }
+
+    /**
+     * 删除群公告
+     * @param groupNo 群组编号
+     */
+    async deleteGroupNotice(groupNo: string): Promise<void> {
+        return WKApp.apiClient.delete(`groups/${groupNo}/notice`)
+    }
+
 }
 
 export class BankCardDataSource implements IBankCardDataSource {

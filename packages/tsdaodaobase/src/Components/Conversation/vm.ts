@@ -50,6 +50,18 @@ export default class ConversationVM extends ProviderListener {
     fileDragEnter?: boolean // 文件拖拽上传（拖进来了）
     fileDragLeave?: boolean // 文件拖拽上传（拖离开了）
 
+    // 群公告
+    public groupNotice: string = ""
+    public noticePinned: number = 0
+    public noticeMessageID: string = ""
+    public noticeMessageSeq: number = 0
+    private _noticeDismissed: boolean = false
+    public isManagerOrCreatorOfMe: boolean = false
+
+    // 置顶消息
+    public pinnedMessages: MessageWrap[] = []
+    private _pinnedExpanded: boolean = false
+
     private _selectMessage?: Message // 右键选中的消息
 
     selectUID?: string // 点击头像的用户uid
@@ -117,6 +129,14 @@ export default class ConversationVM extends ProviderListener {
 
     get showScrollToBottomBtn() {
         return this._showScrollToBottomBtn
+    }
+
+    public get pinnedExpanded(): boolean {
+        return this._pinnedExpanded
+    }
+
+    public get noticeDismissed(): boolean {
+        return this._noticeDismissed
     }
 
     set needSetUnread(v: boolean) {
@@ -1204,5 +1224,97 @@ export default class ConversationVM extends ProviderListener {
         }
         sendingMessages.push(message)
         ConversationVM.sendQueue.set(channelKey, sendingMessages)
+    }
+
+    // ============== 群公告相关 ==============
+    public dismissNotice(): void {
+        this._noticeDismissed = true
+        this.notifyListener()
+    }
+
+    public async loadGroupNotice(): Promise<void> {
+        if (this.channel.channelType !== ChannelTypeGroup) return
+        try {
+            const resp = await WKApp.dataSource.commonDataSource.getGroupNotice(this.channel.channelID)
+            if (resp?.data) {
+                this.groupNotice = resp.data.notice || ""
+                this.noticePinned = resp.data.pinned || 0
+                this.noticeMessageID = resp.data.message_id || ""
+                this.noticeMessageSeq = resp.data.message_seq || 0
+                this._noticeDismissed = false
+            } else {
+                this.groupNotice = ""
+                this.noticePinned = 0
+                this.noticeMessageID = ""
+                this.noticeMessageSeq = 0
+                this._noticeDismissed = false
+            }
+            this.notifyListener()
+        } catch (err) {
+            console.error("[ConversationVM] loadGroupNotice failed:", err)
+        }
+    }
+
+    public async setNoticePinned(pinned: boolean): Promise<void> {
+        try {
+            await WKApp.dataSource.commonDataSource.setGroupNoticePinned(this.channel.channelID, pinned ? 1 : 0)
+            this.noticePinned = pinned ? 1 : 0
+            this.notifyListener()
+            Toast.success(pinned ? "已置顶" : "已取消置顶")
+        } catch (err) {
+            Toast.error("设置失败")
+        }
+    }
+
+    public async setGroupNotice(notice: string, messageID?: string, messageSeq?: number): Promise<void> {
+        try {
+            await WKApp.dataSource.commonDataSource.setGroupNotice(this.channel.channelID, notice, messageID, messageSeq)
+            this.groupNotice = notice
+            this.noticeMessageID = messageID || ""
+            this.noticeMessageSeq = messageSeq || 0
+            this._noticeDismissed = false
+            this.notifyListener()
+            Toast.success("设置成功")
+        } catch (err) {
+            Toast.error("设置失败")
+        }
+    }
+
+    public async deleteGroupNotice(): Promise<void> {
+        try {
+            await WKApp.dataSource.commonDataSource.deleteGroupNotice(this.channel.channelID)
+            this.groupNotice = ""
+            this.noticeMessageID = ""
+            this.noticeMessageSeq = 0
+            this.notifyListener()
+            Toast.success("删除成功")
+        } catch (err) {
+            Toast.error("删除失败")
+        }
+    }
+
+    // ============== 置顶消息相关 ==============
+    public setPinnedExpanded(v: boolean) {
+        this._pinnedExpanded = v
+        this.notifyListener()
+    }
+
+    public async pinMessage(message: Message): Promise<void> {
+        const wrap = this.messages.find(m => m.clientMsgNo === message.clientMsgNo)
+        if (wrap) {
+            wrap.isPinned = true
+            wrap.pinnedAt = Date.now()
+            this.notifyListener()
+        }
+        Toast.success("已置顶")
+    }
+
+    public async unpinMessage(messageSeq: number): Promise<void> {
+        const wrap = this.messages.find(m => m.messageSeq === messageSeq)
+        if (wrap) {
+            wrap.isPinned = false
+            this.notifyListener()
+        }
+        Toast.success("已取消置顶")
     }
 }
