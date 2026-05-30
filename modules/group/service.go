@@ -30,6 +30,14 @@ type IService interface {
 	GetGroupDetail(groupNo string, uid string) (*GroupResp, error)
 	// 获取群公告置顶状态
 	GetNoticePinned(groupNo string) (int, error)
+	// 获取群公告
+	GetNotice(groupNo string) (*GroupNoticeModel, error)
+	// 设置群公告
+	SetNotice(groupNo string, noticeText string, messageID string, messageSeq int64, operatorUID string) error
+	// 设置群公告置顶状态
+	SetNoticePinned(groupNo string, pinned int) error
+	// 删除群公告
+	DeleteNotice(groupNo string) error
 
 	// -------------------- 群设置 --------------------
 	// GetSettings 获取群的设置

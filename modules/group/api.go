@@ -95,6 +95,10 @@ func (g *Group) Route(r *wkhttp.WKHttp) {
 		groups.POST("/:group_no/forbidden_with_member", g.forbiddenWithGroupMember)        // 禁言或解禁某个群成员
 		groups.POST("/:group_no/avatar", g.avatarUpload)                                   // 上传群头像
 		groups.DELETE("/:group_no/disband", g.disband)                                     // 解散群
+		groups.GET("/:group_no/notice", g.getGroupNotice)                                  // 获取群公告
+		groups.PUT("/:group_no/notice", g.setGroupNotice)                                 // 设置群公告
+		groups.PUT("/:group_no/notice/pinned", g.setNoticePinned)                         // 设置群公告置顶状态
+		groups.DELETE("/:group_no/notice", g.deleteGroupNotice)                            // 删除群公告
 	}
 	openGroups := r.Group("/v1/groups")
 	{ // 获取群头像

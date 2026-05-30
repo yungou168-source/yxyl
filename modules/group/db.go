@@ -581,7 +581,7 @@ type MemberGroupDetailModel struct {
 // GetNotice 获取群公告
 func (d *DB) GetNotice(groupNo string) (*GroupNoticeModel, error) {
 	var notice GroupNoticeModel
-	_, err := d.session.Select("*").From("group_notice").Where("group_no = ?", groupNo).Get(&notice)
+	_, err := d.session.Select("*").From("group_notice").Where("group_no = ?", groupNo).Load(&notice)
 	if err != nil {
 		return nil, err
 	}
