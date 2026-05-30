@@ -451,3 +451,22 @@ body[theme-mode=dark] .icon-pinned::before,
 body[theme-mode=dark] .icon-pinned-slash::before {
     color: #666;
 }
+
+/* 消息置顶角标 */
+.wk-message-pinned-badge {
+    position: absolute;
+    top: 2px;
+    right: 4px;
+    z-index: 1;
+    pointer-events: none;
+}
+
+.wk-message-pinned-badge::before {
+    content: "📌";
+    font-size: 10px;
+    color: #999;
+}
+
+body[theme-mode=dark] .wk-message-pinned-badge::before {
+    color: #666;
+}

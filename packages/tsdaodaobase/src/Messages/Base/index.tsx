@@ -224,6 +224,9 @@ export default class MessageBase extends Component<MessageBaseProps, any> {
                             <div className="wk-message-base-bubble" style={bubbleStyle} onContextMenu={(event) => {
                                 context.showContextMenus(message.message, event)
                             }}>
+                                {message.isPinned && (
+                                    <div className="wk-message-pinned-badge" title="已置顶"></div>
+                                )}
                                 <div className="wk-message-base-content">
                                     {this.props.children}
 
