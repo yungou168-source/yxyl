@@ -1,8 +1,10 @@
-import { Message, Channel } from "wukongimjssdk";
+import { Message, Channel, WKSDK, Setting } from "wukongimjssdk";
 import { MessageContentTypeConst } from "../../Service/Const";
 import { AudioService } from "../AudioService";
 import { notificationUtil } from "../../Utils/NotificationUtil";
-import WKSDK from "wukongimjssdk";
+
+// OWT Conference API types (we'll use the global owtf from the script)
+declare const owtf: any;
 
 // ==================== Types ====================
 
@@ -17,15 +19,29 @@ export enum RTCCallState {
 export interface RTCIncomingInfo {
   channel: Channel;
   fromUID: string;
-  sdp?: string;
+}
+
+// ==================== OWT Token Fetcher ====================
+
+async function fetchOWTToken(roomId: string): Promise<{ token: string; wsURL: string } | null> {
+  try {
+    const response = await fetch(`/server/v1/user/rtc/token?room_id=${encodeURIComponent(roomId)}&identity=${encodeURIComponent(WKSDK.shared().connectAckInfo.uid || "")}&name=${encodeURIComponent(WKSDK.shared().connectAckInfo.displayName || "")}`);
+    if (!response.ok) {
+      console.error("[RTCService] fetchOWTToken failed:", response.status);
+      return null;
+    }
+    const data = await response.json();
+    return { token: data.token, wsURL: data.ws_url };
+  } catch (err) {
+    console.error("[RTCService] fetchOWTToken exception:", err);
+    return null;
+  }
 }
 
 // ==================== RTCService ====================
 
 export class RTCService {
   private constructor() {
-    this.peerConnection = null;
-    this.localStream = null;
     this.state = RTCCallState.Idle;
     this.currentChannel = null;
     this.incomingQueue = [];
@@ -37,24 +53,14 @@ export class RTCService {
   public currentChannel: Channel | null;
   public incomingQueue: RTCIncomingInfo[];
 
-  private peerConnection: RTCPeerConnection | null;
-  private localStream: MediaStream | null;
-  private remoteStream: MediaStream | null = null;
+  private conferenceClient: any = null;
+  private localStream: any = null;
+  private remoteStreams: any[] = [];
   private isMuted = false;
   private callStartTime = 0;
+  private currentRoomId = "";
 
-  // WebRTC config — STUN built-in; TURN from server in Phase 5
-  private readonly rtcConfig: RTCConfiguration = {
-    iceServers: [
-      { urls: "stun:stun.l.google.com:19302" },
-      // TODO: Phase 5 — fetch TURN from server config
-    ],
-  };
-
-  // State change listeners (for RTCCallView subscription)
   private stateChangeListeners: Array<(state: RTCCallState) => void> = [];
-
-  // ==================== Public API ====================
 
   public addStateChangeListener(listener: (state: RTCCallState) => void): void {
     this.stateChangeListeners.push(listener);
@@ -64,133 +70,183 @@ export class RTCService {
     this.stateChangeListeners = this.stateChangeListeners.filter((l) => l !== listener);
   }
 
-  /**
-   * Initiate a call
-   */
+  // ==================== Public API ====================
+
   public async call(channel: Channel): Promise<void> {
     if (this.state !== RTCCallState.Idle) {
-      console.warn("[RTCService] call() called but state is not Idle, ignoring.");
+      console.warn("[RTCService] call() called but state is not Idle");
       return;
     }
     this.currentChannel = channel;
+    this.currentRoomId = `p2p_${channel.channelID}_${Date.now()}`;
     this.setState(RTCCallState.Calling);
     AudioService.shared.stopRingtone();
     AudioService.shared.playCallTone();
 
-    try {
-      this.localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    } catch (err) {
-      console.error("[RTCService] getUserMedia failed:", err);
-      this.notifyError("请允许麦克风权限");
+    const tokenData = await fetchOWTToken(this.currentRoomId);
+    if (!tokenData) {
+      console.error("[RTCService] Failed to get OWT token");
+      this.notifyError("获取通话凭证失败");
       this.reset();
       return;
     }
 
-    this.peerConnection = this.createPeerConnection();
-
-    this.localStream.getAudioTracks().forEach((track) => {
-      this.peerConnection!.addTrack(track, this.localStream!);
-    });
-
-    this.peerConnection.ontrack = (event) => {
-      if (event.streams && event.streams[0]) {
-        this.remoteStream = event.streams[0];
-        this.playRemoteAudio();
-      }
-    };
-
     try {
-      const offer = await this.peerConnection.createOffer();
-      await this.peerConnection.setLocalDescription(offer);
-      const content = { type: "offer", sdp: offer.sdp };
+      this.localStream = new owtf.LocalStream(false, {
+        audio: "voice",
+        video: false,
+      });
+
+      const confOptions = new owtf.ConferenceClientConfiguration();
+      this.conferenceClient = new owtf.ConferenceClient(tokenData.token, confOptions);
+
+      this.conferenceClient.on("stream-added", (event: any) => {
+        console.log("[RTCService] stream-added from:", event.origin);
+        event.stream.play("remote-audio");
+        this.remoteStreams.push(event.stream);
+        this.setState(RTCCallState.Connected);
+      });
+
+      this.conferenceClient.on("stream-removed", (event: any) => {
+        console.log("[RTCService] stream-removed:", event.origin);
+        this.remoteStreams = this.remoteStreams.filter((s) => s !== event.stream);
+        if (this.remoteStreams.length === 0 && this.state === RTCCallState.Connected) {
+          this.hangup();
+        }
+      });
+
+      this.conferenceClient.on("server-disconnected", () => {
+        console.log("[RTCService] server-disconnected");
+        this.cleanup();
+        this.reset();
+      });
+
+      this.conferenceClient.join(this.currentRoomId, "participant", this.localStream);
+
+      const content = {
+        room_id: this.currentRoomId,
+        caller: WKSDK.shared().connectAckInfo.uid,
+        caller_name: WKSDK.shared().connectAckInfo.displayName || WKSDK.shared().connectAckInfo.uid,
+        call_type: 0,
+        channel_id: channel.channelID,
+        channel_type: 1,
+        action: "call_invite",
+        callee: channel.channelID,
+        timestamp: Math.floor(Date.now() / 1000),
+      };
       this.sendRTCMessage(MessageContentTypeConst.rtcReceived, content);
     } catch (err) {
-      console.error("[RTCService] createOffer failed:", err);
+      console.error("[RTCService] call() exception:", err);
       this.notifyError("通话初始化失败");
-      this.hangup();
+      this.cleanup();
+      this.reset();
     }
   }
 
-  /**
-   * Accept incoming call
-   */
   public async accept(): Promise<void> {
     const incoming = this.incomingQueue.shift();
     if (!incoming) {
-      console.warn("[RTCService] accept() called but no incoming call.");
+      console.warn("[RTCService] accept() called but no incoming call");
       return;
     }
     this.currentChannel = incoming.channel;
     this.setState(RTCCallState.Connected);
 
-    try {
-      this.localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    } catch (err) {
-      console.error("[RTCService] getUserMedia failed on accept:", err);
-      this.notifyError("请允许麦克风权限");
-      this.sendRTCMessage(MessageContentTypeConst.rtcRefuse, {});
+    const tokenData = await fetchOWTToken(this.currentRoomId);
+    if (!tokenData) {
+      console.error("[RTCService] Failed to get OWT token for accept");
+      this.notifyError("获取通话凭证失败");
       this.reset();
       return;
     }
 
-    this.peerConnection = this.createPeerConnection();
+    try {
+      this.localStream = new owtf.LocalStream(false, {
+        audio: "voice",
+        video: false,
+      });
 
-    this.localStream.getAudioTracks().forEach((track) => {
-      this.peerConnection!.addTrack(track, this.localStream!);
-    });
+      const confOptions = new owtf.ConferenceClientConfiguration();
+      this.conferenceClient = new owtf.ConferenceClient(tokenData.token, confOptions);
 
-    this.peerConnection.ontrack = (event) => {
-      if (event.streams && event.streams[0]) {
-        this.remoteStream = event.streams[0];
-        this.playRemoteAudio();
-      }
-    };
+      this.conferenceClient.on("stream-added", (event: any) => {
+        console.log("[RTCService] stream-added from:", event.origin);
+        event.stream.play("remote-audio");
+        this.remoteStreams.push(event.stream);
+      });
 
-    if (incoming.sdp) {
-      try {
-        await this.peerConnection.setRemoteDescription(
-          new RTCSessionDescription({ type: "offer", sdp: incoming.sdp })
-        );
-        const answer = await this.peerConnection.createAnswer();
-        await this.peerConnection.setLocalDescription(answer);
-        const content = { type: "answer", sdp: answer.sdp };
-        this.sendRTCMessage(MessageContentTypeConst.rtcAccept, content);
-      } catch (err) {
-        console.error("[RTCService] accept setRemoteDescription failed:", err);
-        this.hangup();
-      }
+      this.conferenceClient.on("stream-removed", (event: any) => {
+        this.remoteStreams = this.remoteStreams.filter((s) => s !== event.stream);
+        if (this.remoteStreams.length === 0 && this.state === RTCCallState.Connected) {
+          this.hangup();
+        }
+      });
+
+      this.conferenceClient.on("server-disconnected", () => {
+        this.cleanup();
+        this.reset();
+      });
+
+      this.conferenceClient.join(this.currentRoomId, "participant", this.localStream);
+
+      const content = {
+        room_id: this.currentRoomId,
+        caller: WKSDK.shared().connectAckInfo.uid,
+        callee: incoming.fromUID,
+        action: "call_accept",
+        timestamp: Math.floor(Date.now() / 1000),
+      };
+      this.sendRTCMessage(MessageContentTypeConst.rtcAccept, content);
+    } catch (err) {
+      console.error("[RTCService] accept() exception:", err);
+      this.notifyError("通话初始化失败");
+      this.cleanup();
+      this.reset();
     }
   }
 
-  /** Reject incoming call */
   public refuse(): void {
     if (this.incomingQueue.length > 0) {
-      this.sendRTCMessage(MessageContentTypeConst.rtcRefuse, {});
+      const incoming = this.incomingQueue[0];
+      const content = {
+        room_id: this.currentRoomId,
+        callee: incoming.fromUID,
+        action: "call_refuse",
+        timestamp: Math.floor(Date.now() / 1000),
+      };
+      this.sendRTCMessage(MessageContentTypeConst.rtcRefuse, content);
     }
     this.reset();
   }
 
-  /** End current call */
   public hangup(): void {
-    this.sendRTCMessage(MessageContentTypeConst.rtcHangup, {});
+    const content = {
+      room_id: this.currentRoomId,
+      callee: this.currentChannel?.channelID || "",
+      action: "call_hangup",
+      timestamp: Math.floor(Date.now() / 1000),
+    };
+    this.sendRTCMessage(MessageContentTypeConst.rtcHangup, content);
     this.cleanup();
     this.reset();
   }
 
-  /** Cancel outgoing call (peer hasn't answered) */
   public cancel(): void {
-    this.sendRTCMessage(MessageContentTypeConst.rtcCancel, {});
+    const content = {
+      room_id: this.currentRoomId,
+      callee: this.currentChannel?.channelID || "",
+      action: "call_cancel",
+      timestamp: Math.floor(Date.now() / 1000),
+    };
+    this.sendRTCMessage(MessageContentTypeConst.rtcCancel, content);
     this.cleanup();
     this.reset();
   }
 
-  /** Toggle mute */
   public toggleMute(): void {
     if (!this.localStream) return;
     this.isMuted = !this.isMuted;
-    this.localStream.getAudioTracks().forEach((track) => {
-      track.enabled = !this.isMuted;
-    });
+    this.localStream.muteAudio(this.isMuted);
   }
 
   public getIsMuted(): boolean {
@@ -202,7 +258,6 @@ export class RTCService {
     return Math.floor((Date.now() - this.callStartTime) / 1000);
   }
 
-  /** Returns the channel of the incoming (ringing) call, or currentChannel if in an active call. */
   public getActiveChannel(): Channel | null {
     if (this.currentChannel) return this.currentChannel;
     if (this.incomingQueue.length > 0) return this.incomingQueue[0].channel;
@@ -211,58 +266,49 @@ export class RTCService {
 
   // ==================== Message Handler ====================
 
-  /**
-   * Called by RTCMessageHandler to process received RTC messages
-   */
   public onRTCMessage(message: Message): void {
     const content = message.content as any;
     const contentType = message.contentType;
 
     console.log("[RTCService] onRTCMessage:", contentType, content);
 
-    switch (contentType) {
-      case MessageContentTypeConst.rtcReceived:
-        this.handleRTCReceived(message, content);
+    if (!content || typeof content !== "object") return;
+
+    const action = content.action;
+    if (!action) return;
+
+    switch (action) {
+      case "call_invite":
+        this.handleCallInvite(message, content);
         break;
-      case MessageContentTypeConst.rtcAccept:
-        this.handleRTCAccept(content);
+      case "call_accept":
+        this.handleCallAccept(content);
         break;
-      case MessageContentTypeConst.rtcRefuse:
-        this.handleRTCRefuse();
+      case "call_refuse":
+        this.handleCallRefuse();
         break;
-      case MessageContentTypeConst.rtcHangup:
-        this.handleRTCHangup();
+      case "call_hangup":
+        this.handleCallHangup();
         break;
-      case MessageContentTypeConst.rtcCancel:
-        this.handleRTCCancel();
+      case "call_cancel":
+        this.handleCallCancel();
         break;
-      case MessageContentTypeConst.rtcMissed:
-        this.handleRTCMissed();
-        break;
-      case MessageContentTypeConst.rtcData:
-        this.handleRTCData(content);
-        break;
-      default:
+      case "call_missed":
+        this.handleCallMissed();
         break;
     }
   }
 
-  private async handleRTCReceived(message: Message, content: any): Promise<void> {
-    const channel = message.channel;
-    const fromUID = message.fromUID;
-    this.incomingQueue.push({
-      channel,
-      fromUID,
-      sdp: content.sdp,
-    });
-    // Keep only the latest incoming call
-    while (this.incomingQueue.length > 1) {
-      this.incomingQueue.shift();
-    }
-    this.setState(RTCCallState.Ringing);
+  private async handleCallInvite(message: Message, content: any): Promise<void> {
+    if (content.caller === WKSDK.shared().connectAckInfo.uid) return;
 
-    // Show native desktop notification for incoming call
-    await this.showIncomingCallNotification(channel, fromUID);
+    this.currentRoomId = content.room_id || "";
+    this.incomingQueue.push({
+      channel: message.channel,
+      fromUID: content.caller,
+    });
+    this.setState(RTCCallState.Ringing);
+    await this.showIncomingCallNotification(message.channel, content.caller);
   }
 
   private async showIncomingCallNotification(channel: Channel, fromUID: string): Promise<void> {
@@ -277,99 +323,38 @@ export class RTCService {
     }
   }
 
-  private async handleRTCAccept(content: any): Promise<void> {
-    if (!this.peerConnection) {
-      console.warn("[RTCService] rtcAccept but no peerConnection.");
-      return;
-    }
-    try {
-      await this.peerConnection.setRemoteDescription(
-        new RTCSessionDescription({ type: "answer", sdp: content.sdp })
-      );
-      this.setState(RTCCallState.Connected);
-    } catch (err) {
-      console.error("[RTCService] setRemoteDescription(answer) failed:", err);
-      this.hangup();
-    }
+  private handleCallAccept(content: any): void {
+    console.log("[RTCService] Call accepted by remote");
   }
 
-  private handleRTCRefuse(): void {
+  private handleCallRefuse(): void {
     this.cleanup();
     this.reset();
   }
 
-  private handleRTCHangup(): void {
+  private handleCallHangup(): void {
     this.cleanup();
     this.reset();
   }
 
-  private handleRTCCancel(): void {
+  private handleCallCancel(): void {
     this.cleanup();
     this.reset();
   }
 
-  private handleRTCMissed(): void {
+  private handleCallMissed(): void {
     this.cleanup();
     this.reset();
-  }
-
-  private async handleRTCData(content: any): Promise<void> {
-    if (content.type === "candidate" && this.peerConnection) {
-      try {
-        await this.peerConnection.addIceCandidate(
-          new RTCIceCandidate({
-            candidate: content.candidate,
-            sdpMid: content.sdpMid,
-            sdpMLineIndex: content.sdpMLineIndex,
-          })
-        );
-      } catch (err) {
-        console.error("[RTCService] addIceCandidate failed:", err);
-      }
-    }
   }
 
   // ==================== Private Methods ====================
-
-  private createPeerConnection(): RTCPeerConnection {
-    const pc = new RTCPeerConnection(this.rtcConfig);
-
-    pc.onicecandidate = (event) => {
-      if (event.candidate) {
-        const candidateData = {
-          type: "candidate",
-          candidate: event.candidate.candidate,
-          sdpMid: event.candidate.sdpMid,
-          sdpMLineIndex: event.candidate.sdpMLineIndex,
-        };
-        this.sendRTCMessage(MessageContentTypeConst.rtcData, candidateData);
-      }
-    };
-
-    pc.onconnectionstatechange = () => {
-      console.log("[RTCService] connectionState:", pc.connectionState);
-      if (pc.connectionState === "failed" || pc.connectionState === "disconnected") {
-        this.cleanup();
-        this.reset();
-      }
-    };
-
-    pc.oniceconnectionstatechange = () => {
-      console.log("[RTCService] iceConnectionState:", pc.iceConnectionState);
-      if (pc.iceConnectionState === "failed") {
-        pc.restartIce();
-      }
-    };
-
-    return pc;
-  }
 
   private sendRTCMessage(contentType: number, content: object): void {
     if (!this.currentChannel) {
       console.warn("[RTCService] sendRTCMessage but no currentChannel.");
       return;
     }
-    // Create a custom MessageContent subclass to carry RTC signaling data
+
     class RTCSignalContent extends (require("wukongimjssdk")).MessageContent {
       rtcData!: object;
       constructor(rtcData: object) {
@@ -389,8 +374,8 @@ export class RTCService {
         return JSON.stringify(this.rtcData);
       }
     }
+
     const rtcContent = new RTCSignalContent(content);
-    const { WKSDK, Setting } = require("wukongimjssdk");
     const setting = new Setting();
     WKSDK.shared().chatManager.send(rtcContent, this.currentChannel, setting);
   }
@@ -404,7 +389,6 @@ export class RTCService {
     if (state === RTCCallState.Connected) {
       this.callStartTime = Date.now();
       AudioService.shared.stopRingtone();
-      AudioService.shared.playCallTone();
     } else if (state === RTCCallState.Ringing && prevState === RTCCallState.Idle) {
       AudioService.shared.playRingtone();
     } else if (state === RTCCallState.Idle && prevState !== RTCCallState.Idle) {
@@ -418,35 +402,34 @@ export class RTCService {
   }
 
   private cleanup(): void {
+    if (this.conferenceClient) {
+      try {
+        this.conferenceClient.leave();
+      } catch (e) {
+        // ignore
+      }
+      this.conferenceClient = null;
+    }
     if (this.localStream) {
-      this.localStream.getTracks().forEach((track) => track.stop());
+      try {
+        this.localStream.close();
+      } catch (e) {
+        // ignore
+      }
       this.localStream = null;
     }
-    if (this.peerConnection) {
-      this.peerConnection.close();
-      this.peerConnection = null;
-    }
-    this.remoteStream = null;
+    this.remoteStreams = [];
     this.isMuted = false;
     this.callStartTime = 0;
   }
 
   private reset(): void {
     this.currentChannel = null;
+    this.currentRoomId = "";
     this.incomingQueue = [];
     AudioService.shared.stopRingtone();
     notificationUtil.closeAllNotifications();
     this.setState(RTCCallState.Idle);
-  }
-
-  private playRemoteAudio(): void {
-    if (!this.remoteStream) return;
-    const audio = new Audio();
-    audio.srcObject = this.remoteStream;
-    audio.autoplay = true;
-    audio.play().catch((err) => {
-      console.warn("[RTCService] playRemoteAudio failed:", err);
-    });
   }
 
   private notifyError(message: string): void {
