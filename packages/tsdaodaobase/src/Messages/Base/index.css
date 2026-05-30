@@ -432,3 +432,22 @@ body[theme-mode=dark] .wk-message-base-bubble-box.recv .svgAppendix .corner  {
     margin-top: 5px;
     color: var(--wk-color-font-tip);
 }
+
+/* 群公告置顶图标 */
+.icon-pinned::before {
+    content: "📌";
+    font-size: 14px;
+    color: #999;
+}
+
+.icon-pinned-slash::before {
+    content: "📌";
+    font-size: 14px;
+    color: #ccc;
+    opacity: 0.4;
+}
+
+body[theme-mode=dark] .icon-pinned::before,
+body[theme-mode=dark] .icon-pinned-slash::before {
+    color: #666;
+}

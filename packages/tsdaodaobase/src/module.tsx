@@ -28,6 +28,7 @@ import {
   ListItemButtonType,
   ListItemIcon,
   ListItemMuliteLine,
+  ListItemMuliteLineWithAction,
   ListItemSwitch,
   ListItemSwitchContext,
   ListItemTextLink,
@@ -1493,10 +1494,10 @@ export default class BaseModule implements IModule {
         );
         rows.push(
           new Row({
-            cell: ListItemMuliteLine,
+            cell: ListItemMuliteLineWithAction,
             properties: {
               title: "群公告",
-              subTitle: channelInfo?.orgData?.notice,
+              subTitle: channelInfo?.orgData?.notice || "未设置",
               onClick: () => {
                 if (!data.isManagerOrCreatorOfMe) {
                   Toast.warning("只有管理者才能修改群公告");
@@ -1506,10 +1507,16 @@ export default class BaseModule implements IModule {
                   context,
                   channelInfo?.orgData?.notice || "",
                   (value: string) => {
-                    return WKApp.dataSource.channelDataSource
-                      .updateField(channel, ChannelField.notice, value)
-                      .catch((err) => {
-                        Toast.error(err?.msg || err?.message || String(err) || "修改群公告失败");
+                    return WKApp.dataSource.commonDataSource
+                      .setGroupNotice(channel.channelID, value)
+                      .then(() => {
+                        if (channelInfo?.orgData) {
+                          channelInfo.orgData.notice = value
+                        }
+                        WKSDK.shared().channelManager.fetchChannelInfo(channel);
+                      })
+                      .catch((err: any) => {
+                        Toast.error(err?.msg || err?.message || "修改群公告失败");
                       });
                   },
                   "群公告",
@@ -1518,6 +1525,31 @@ export default class BaseModule implements IModule {
                   true
                 );
               },
+              actionIcon: channelInfo?.orgData?.noticePinned === 1
+                ? <i className="icon-pinned"></i>
+                : <i className="icon-pinned-slash"></i>,
+              onActionClick: () => {
+                if (!data.isManagerOrCreatorOfMe) {
+                  Toast.warning("只有管理者才能设置置顶");
+                  return;
+                }
+                if (!channelInfo?.orgData?.notice) {
+                  Toast.warning("请先设置群公告");
+                  return;
+                }
+                const newPinned = channelInfo?.orgData?.noticePinned === 1 ? 0 : 1
+                WKApp.dataSource.commonDataSource.setGroupNoticePinned(channel.channelID, newPinned)
+                  .then(() => {
+                    if (channelInfo?.orgData) {
+                      channelInfo.orgData.noticePinned = newPinned
+                    }
+                    WKSDK.shared().channelManager.fetchChannelInfo(channel);
+                  })
+                  .catch((err: any) => {
+                    Toast.error(err?.msg || "设置置顶失败");
+                  });
+              },
+              actionVisible: data.isManagerOrCreatorOfMe && !!channelInfo?.orgData?.notice,
             },
           })
         );
