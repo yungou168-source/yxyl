@@ -813,6 +813,77 @@ export default class BaseModule implements IModule {
       },
       4500
     );
+
+    // 置顶/取消置顶菜单（仅群聊的管理员/群主可见）
+    WKApp.endpoints.registerMessageContextMenus(
+      "contextmenus.pinMessage",
+      (message, context) => {
+        if (message.channel.channelType !== ChannelTypeGroup) return null;
+
+        const subscriberOfMe = WKSDK.shared().channelManager.getChannelSubscriber(
+          message.channel,
+          WKApp.loginInfo.uid
+        );
+        if (!subscriberOfMe) return null;
+        if (
+          subscriberOfMe.role !== GroupRole.manager &&
+          subscriberOfMe.role !== GroupRole.owner
+        )
+          return null;
+
+        const vm = (context as any).vm;
+        if (!vm) return null;
+
+        if (message.isPinned) {
+          return {
+            title: "取消置顶",
+            onClick: () => {
+              vm.unpinMessage(message.messageSeq);
+            },
+          };
+        } else {
+          return {
+            title: "置顶",
+            onClick: () => {
+              vm.pinMessage(message);
+            },
+          };
+        }
+      },
+      3400
+    );
+
+    // 设为群公告菜单（仅群聊的管理员/群主可见）
+    WKApp.endpoints.registerMessageContextMenus(
+      "contextmenus.setAsGroupNotice",
+      (message, context) => {
+        if (message.channel.channelType !== ChannelTypeGroup) return null;
+
+        const subscriberOfMe = WKSDK.shared().channelManager.getChannelSubscriber(
+          message.channel,
+          WKApp.loginInfo.uid
+        );
+        if (!subscriberOfMe) return null;
+        if (
+          subscriberOfMe.role !== GroupRole.manager &&
+          subscriberOfMe.role !== GroupRole.owner
+        )
+          return null;
+
+        const vm = (context as any).vm;
+        if (!vm) return null;
+
+        return {
+          title: "设为群公告",
+          onClick: () => {
+            const notice =
+              message.content.conversationDigest || String(message.content);
+            vm.setGroupNotice(notice, message.messageID, message.messageSeq);
+          },
+        };
+      },
+      3500
+    );
   }
 
   registerUserInfo() {
