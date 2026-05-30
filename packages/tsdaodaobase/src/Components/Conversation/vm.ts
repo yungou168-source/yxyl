@@ -1317,4 +1317,23 @@ export default class ConversationVM extends ProviderListener {
         }
         Toast.success("已取消置顶")
     }
+
+    // 定位消息
+    public locateMessage(messageSeq: number): void {
+        const messageWrap = this.findMessageWithMessageSeq(messageSeq)
+        if (messageWrap) {
+            this.scrollToMessage(messageWrap)
+            messageWrap.locateRemind = true
+            this.notifyListener()
+            return
+        }
+        // 本地不存在，则需要远程获取后再定位到消息
+        this.requestMessagesOfFirstPage(messageSeq, () => {
+            const newMessageWrap = this.findMessageWithMessageSeq(messageSeq)
+            if (newMessageWrap) {
+                newMessageWrap.locateRemind = true
+                this.notifyListener()
+            }
+        })
+    }
 }
