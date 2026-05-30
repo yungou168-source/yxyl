@@ -1,0 +1,26 @@
+{
+  "webrtc": {
+    "iceServers": [
+      {
+        "urls": "stun:103.112.96.71:3478"
+      },
+      {
+        "urls": "turn:103.112.96.71:3478",
+        "username": "owt",
+        "credential": "owt_secret_2026"
+      }
+    ]
+  },
+  "portal": {
+    "https": false,
+    "port": 3004,
+    "allowAnonymous": true
+  },
+  "cluster": {
+    "nodeId": "node-1"
+  },
+  "auth": {
+    "serviceID": "changeme-service-id",
+    "serviceKey": "changeme-service-key"
+  }
+}
