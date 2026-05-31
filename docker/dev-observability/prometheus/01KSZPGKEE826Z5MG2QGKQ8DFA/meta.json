@@ -1,0 +1,18 @@
+{
+	"ulid": "01KSZPGKEE826Z5MG2QGKQ8DFA",
+	"minTime": 1780243202631,
+	"maxTime": 1780250400000,
+	"stats": {
+		"numSamples": 539520,
+		"numFloatSamples": 539520,
+		"numSeries": 1124,
+		"numChunks": 4497
+	},
+	"compaction": {
+		"level": 1,
+		"sources": [
+			"01KSZPGKEE826Z5MG2QGKQ8DFA"
+		]
+	},
+	"version": 1
+}
