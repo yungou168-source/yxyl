@@ -9,6 +9,13 @@
       </template>
       <SubMenu :menu-list="subItem.children" />
     </el-sub-menu>
+    <!-- 外链：使用原生 <a> 标签，避免 el-menu-item 的路由导航干扰 -->
+    <a v-else-if="subItem.meta.isLink" :href="subItem.meta.isLink" target="_blank" rel="noopener noreferrer" class="el-menu-item" @click.stop>
+      <el-icon>
+        <component :is="subItem.meta.icon" />
+      </el-icon>
+      <span class="sle">{{ subItem.meta.title }}</span>
+    </a>
     <el-menu-item v-else :index="subItem.path" @click="handleClickMenu(subItem)">
       <el-icon>
         <component :is="subItem.meta.icon"></component>
@@ -45,7 +52,12 @@ const handleClickMenu = (subItem: Menu.MenuOptions) => {
     }
   }
 }
-.el-menu-item {
+// 通用菜单项样式：同时覆盖 el-menu-item 和外链的 <a> 标签
+.el-menu-item,
+a.el-menu-item {
+  display: flex;
+  align-items: center;
+  text-decoration: none;
   &:hover {
     color: var(--el-menu-hover-text-color);
   }
@@ -65,20 +77,18 @@ const handleClickMenu = (subItem: Menu.MenuOptions) => {
 .vertical,
 .classic,
 .transverse {
-  .el-menu-item {
-    &.is-active {
-      &::before {
-        left: 0;
-      }
+  .el-menu-item,
+  a.el-menu-item {
+    &.is-active::before {
+      left: 0;
     }
   }
 }
 .columns {
-  .el-menu-item {
-    &.is-active {
-      &::before {
-        right: 0;
-      }
+  .el-menu-item,
+  a.el-menu-item {
+    &.is-active::before {
+      right: 0;
     }
   }
 }

@@ -15,6 +15,7 @@ declare namespace Menu {
     activeMenu?: string;
     auth?: IRole[];
     isLink?: string;
+    isIframe?: boolean;
     index?: number;
     isHide?: boolean;
     isFull?: boolean;

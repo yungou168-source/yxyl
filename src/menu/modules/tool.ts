@@ -26,6 +26,21 @@ const home: Menu.MenuOptions = {
         isLink: '',
         title: 'APP升级'
       }
+    },
+    {
+      component: '',
+      name: 'toolHealthCheck',
+      path: '/tool/health-check',
+      meta: {
+        icon: 'i-bd-heart',
+        isAffix: false,
+        isFull: false,
+        isHide: false,
+        isKeepAlive: false,
+        isLink: 'https://www.backback.org/service-health-check/',
+        title: '健康检查',
+        isIframe: false
+      }
     }
   ]
 };

@@ -18,6 +18,13 @@
             </template>
             <SubMenu :menu-list="subItem.children" />
           </el-sub-menu>
+          <!-- 外链：使用原生 <a> 标签 -->
+          <a v-else-if="subItem.meta.isLink" :href="subItem.meta.isLink" target="_blank" rel="noopener noreferrer" class="el-menu-item" @click.stop>
+            <el-icon>
+              <component :is="subItem.meta.icon" />
+            </el-icon>
+            <span>{{ subItem.meta.title }}</span>
+          </a>
           <el-menu-item v-else :key="subItem.path + 'el-menu-item'" :index="subItem.path" @click="handleClickMenu(subItem)">
             <el-icon>
               <component :is="subItem.meta.icon"></component>
