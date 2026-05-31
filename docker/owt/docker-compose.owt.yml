@@ -20,6 +20,12 @@ services:
     restart: unless-stopped
     networks:
       - tsdd-network
+    healthcheck:
+      test: ["CMD", "curl", "-sk", "https://127.0.0.1:3004/", "-o", "/dev/null"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
 
 networks:
   tsdd-network:
