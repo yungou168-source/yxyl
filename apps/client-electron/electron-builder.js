@@ -26,7 +26,7 @@ module.exports = {
     mirror: "https://registry.npmmirror.com/-/binary/electron/",
   },
   // 只打包 client-electron 自己的渲染进程 build，不再依赖 apps/web/build
-  files: ["resources/**/*", "electron/**/*", "build/**/*", "resources/icons/**/*", "node_modules/**/*", "electron/preload/out/**/*"],
+  files: ["resources/**/*", "electron/**/*", "out-election/**/*", "build/**/*", "resources/icons/**/*", "node_modules/**/*", "electron/preload/out/**/*"],
   extraMetadata: {
     main: "out-election/index.js",
     name: "tsdaodao-client",

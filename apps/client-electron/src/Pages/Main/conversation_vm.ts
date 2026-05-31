@@ -1,4 +1,4 @@
-import { WKApp, ProviderListener } from "@tsdaodao/base";
+import { WKApp, ProviderListener, Convert } from "@tsdaodao/base";
 import { Channel, ChannelTypePerson, ChannelTypeGroup, WKSDK } from "wukongimjssdk";
 import { Toast } from "@douyinfe/semi-ui";
 
@@ -167,14 +167,8 @@ export class ConversationVM extends ProviderListener {
       const recents = conv.recents;
       if (recents && recents.length > 0) {
         const msg = recents[0];
-        const payload = msg.payload;
-        if (payload) {
-          if (payload.type === 1) {
-            lastMessage = payload.content || "";
-          } else {
-            lastMessage = payload.digest || `[消息类型:${payload.type}]`;
-          }
-        }
+        const messageModel = Convert.toMessage(msg);
+        lastMessage = messageModel.content?.conversationDigest || "";
       }
 
       const draft = conv.extra?.draft;
