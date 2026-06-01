@@ -1,0 +1,18 @@
+{
+	"ulid": "01KT221K844HEW1QK0XC9TZE3S",
+	"minTime": 1780322402631,
+	"maxTime": 1780329600000,
+	"stats": {
+		"numSamples": 540000,
+		"numFloatSamples": 540000,
+		"numSeries": 1125,
+		"numChunks": 4501
+	},
+	"compaction": {
+		"level": 1,
+		"sources": [
+			"01KT221K844HEW1QK0XC9TZE3S"
+		]
+	},
+	"version": 1
+}
