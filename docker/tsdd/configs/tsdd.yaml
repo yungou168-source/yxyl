@@ -58,6 +58,8 @@ minio: # minio配置（凭证通过 TS_MINIO_SECRETACCESSKEY 环境变量注入�
   # 注意：secretAccessKey 由 docker-compose.yml 中的 TS_MINIO_SECRETACCESSKEY 环境变量覆盖
   # 环境变量值来自 .env 中的 MINIO_ROOT_PASSWORD（当前为 Aa1234567）
   # 此处若留空，则使用环境变量值；若填写则优先级高于环境变量（仅推荐用于非 Docker 部署）
+  url: "http://minio:9000" # Docker 内部访问 MinIO（由 docker-compose 服务名解析）
+  downloadURL: "http://103.112.96.71:9000" # 浏览器可访问的公网地址
   secretAccessKey: ""
 #oss:  # aliyun oss配置
 #  endpoint: "" # oss endpoint 例如 oss-cn-hangzhou.aliyuncs.com

@@ -55,10 +55,11 @@ smsCode: "123456" # 测试短信验证码， 如果不为空，则短信验证�
 
 ##################### 文件服务 ####################
 #fileService: "minio" # 文件服务 minio or aliyunOSS or seaweedFS or qiniu
-#minio: # minio配置
-#  url: "" # minio地址 格式：http://xx.xx.xx.xx:9000
-#  accessKeyID: "minio" # minio accessKeyID（生产环境建议通过 TS_MINIO_ACCESSKEYID 环境变量注入）
-#  secretAccessKey: ""  # 生产环境建议通过 TS_MINIO_SECRETACCESSKEY 环境变量注入，不要在此处明文写入
+minio: # minio配置
+  url: "http://minio:9000" # Docker 内部访问 MinIO（由 docker-compose 服务名解析）
+  downloadURL: "http://103.112.96.71:9000" # 浏览器可访问的公网地址
+  accessKeyID: "minio" # minio accessKeyID（生产环境建议通过 TS_MINIO_ACCESSKEYID 环境变量注入）
+  secretAccessKey: ""  # 生产环境建议通过 TS_MINIO_SECRETACCESSKEY 环境变量注入，不要在此处明文写入
 #oss:  # aliyun oss配置
 #  endpoint: "" # oss endpoint 例如 oss-cn-hangzhou.aliyuncs.com
 #  bucketURL: "" # oss bucketURL 例如 https://xxxx.oss-cn-hangzhou.aliyuncs.com
