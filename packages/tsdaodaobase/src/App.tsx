@@ -490,6 +490,8 @@ export default class WKApp extends ProviderListener {
     const channelInfo = this.getChannelInfo(channel);
     if (channelInfo && channelInfo.logo && channelInfo.logo !== "") {
       let logo = channelInfo.logo;
+      // 移除已存在的 v= 参数，防止 ?v=&v=... 双重参数
+      logo = logo.replace(/([?&])v=[^&]*/g, "");
       if (logo.indexOf("?") != -1) {
         logo += "&v=" + avatarTag;
       } else {

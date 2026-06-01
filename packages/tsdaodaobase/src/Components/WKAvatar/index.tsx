@@ -14,16 +14,11 @@ interface WKAvatarProps {
 
 function getFallbackSVG(name: string, size: number = 50): string {
     if (!name || name.trim() === "") {
-        return `data:image/svg+xml;charset=UTF-8,<svg width="${size}" height="${size}" xmlns="http://www.w3.org/2000/svg">
-  <rect width="${size}" height="${size}" fill="#E8EAED"/>
-</svg>`;
+        return `data:image/svg+xml;charset=UTF-8,<svg xmlns='http://www.w3.org/2000/svg' width='${size}' height='${size}' viewBox='0 0 ${size} ${size}'><circle cx='${size/2}' cy='${size/2}' r='${size/2}' fill='%23E8EAED'/><text x='50%25' y='50%25' dominant-baseline='central' text-anchor='middle' font-family='sans-serif' font-size='${Math.round(size * 0.4)}' font-weight='600' fill='%23999'>?</text></svg>`;
     }
-    const firstChar = encodeURIComponent(name.trim()[0]);
+    const firstChar = encodeURIComponent(name.trim()[0].toUpperCase());
     const bgColor = "#E46342";
-    return `data:image/svg+xml;charset=UTF-8,<svg width="${size}" height="${size}" xmlns="http://www.w3.org/2000/svg">
-  <rect width="${size}" height="${size}" rx="${Math.round(size * 0.2)}" fill="${bgColor}"/>
-  <text x="50%" y="50%" dominant-baseline="central" text-anchor="middle" font-family="sans-serif" font-size="${Math.round(size * 0.4)}" font-weight="600" fill="white">${firstChar}</text>
-</svg>`;
+    return `data:image/svg+xml;charset=UTF-8,<svg xmlns='http://www.w3.org/2000/svg' width='${size}' height='${size}' viewBox='0 0 ${size} ${size}'><circle cx='${size/2}' cy='${size/2}' r='${size/2}' fill='${bgColor}'/><text x='50%25' y='50%25' dominant-baseline='central' text-anchor='middle' font-family='sans-serif' font-size='${Math.round(size * 0.4)}' font-weight='600' fill='white'>${firstChar}</text></svg>`;
 }
 
 export interface WKAvatarState {
@@ -60,6 +55,14 @@ export default class WKAvatar extends Component<WKAvatarProps, WKAvatarState> {
                 imgSrc = WKApp.shared.avatarChannel(channel)
             }
         }
+        if (!imgSrc || imgSrc.trim() === "") {
+            return getFallbackSVG(this.getFallbackName())
+        }
+        // 移除已存在的 v= 参数，防止 ?v=&_v=... 双重参数
+        imgSrc = imgSrc.replace(/([?&])v=[^&]*/g, "");
+        const hasExistingParam = imgSrc.includes("?");
+        const version = new Date().getTime();
+        imgSrc = hasExistingParam ? `${imgSrc}&_v=${version}` : `${imgSrc}?_v=${version}`;
         if (random && random !== "") {
             imgSrc = `${imgSrc}#${random}`
         }
@@ -86,9 +89,8 @@ export default class WKAvatar extends Component<WKAvatarProps, WKAvatarState> {
     };
 
     handleLoad() {
-        if(!this.state.loadedErr) {
-            this.setState({ src: this.getImageSrc() })
-        }
+        // 不再重新生成URL，避免handleLoad触发->URL变化->handleLoad触发的死循环
+        // 图片加载成功后保持当前URL即可
     }
     render() {
         const { style } = this.props

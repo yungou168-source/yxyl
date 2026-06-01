@@ -71,11 +71,28 @@ module.exports = {
     verifyUpdateCodeSignature: false,
     target: [
       {
+        target: 'msi',
+        arch: ['x64']
+      },
+      {
+        target: 'nsis',
+        arch: ['x64']
+      },
+      {
         target: 'zip',
         arch: ['x64']
       },
     ],
-    artifactName: "${productName}-${version}.${ext}"
+    artifactName: "${productName}-${version}-${arch}.${ext}"
+  },
+  nsis: {
+    oneClick: false,
+    perMachine: false,
+    allowToChangeInstallationDirectory: true,
+    deleteAppDataOnUninstall: false,
+    createDesktopShortcut: true,
+    createStartMenuShortcut: true,
+    shortcutName: "颐享养老",
   },
   linux: {
     target: ["AppImage", "deb"],

@@ -820,10 +820,7 @@ export default class BaseModule implements IModule {
       (message, context) => {
         if (message.channel.channelType !== ChannelTypeGroup) return null;
 
-        const subscriberOfMe = WKSDK.shared().channelManager.getChannelSubscriber(
-          message.channel,
-          WKApp.loginInfo.uid
-        );
+        const subscriberOfMe = WKSDK.shared().channelManager.getSubscribeOfMe(message.channel);
         if (!subscriberOfMe) return null;
         if (
           subscriberOfMe.role !== GroupRole.manager &&
@@ -859,10 +856,7 @@ export default class BaseModule implements IModule {
       (message, context) => {
         if (message.channel.channelType !== ChannelTypeGroup) return null;
 
-        const subscriberOfMe = WKSDK.shared().channelManager.getChannelSubscriber(
-          message.channel,
-          WKApp.loginInfo.uid
-        );
+        const subscriberOfMe = WKSDK.shared().channelManager.getSubscribeOfMe(message.channel);
         if (!subscriberOfMe) return null;
         if (
           subscriberOfMe.role !== GroupRole.manager &&
@@ -1780,30 +1774,57 @@ export default class BaseModule implements IModule {
           })
         );
 
-        // 保存群
-        rows.push(
-          new Row({
-            cell: ListItemSwitch,
-            properties: {
-              title: "保存到通讯录",
-              checked: channelInfo?.orgData?.save === 1,
+        if (channel.channelType == ChannelTypeGroup) {
+          // 保存到通讯录（仅群聊）
+          rows.push(
+            new Row({
+              cell: ListItemSwitch,
+              properties: {
+                title: "保存到通讯录",
+                checked: channelInfo?.orgData?.save === 1,
                 onCheck: (v: boolean, ctx: ListItemSwitchContext) => {
-                ctx.loading = true;
-                ChannelSettingManager.shared
-                  .save(v, channel)
-                  .then(() => {
-                    ctx.loading = false;
-                    Toast.success(v ? '已保存到通讯录' : '已从通讯录移除');
-                    data.refresh();
-                  })
-                  .catch((err: any) => {
-                    ctx.loading = false;
-                    Toast.error(err?.msg || err?.message || '操作失败，请检查网络');
-                  });
+                  ctx.loading = true;
+                  ChannelSettingManager.shared
+                    .save(v, channel)
+                    .then(() => {
+                      ctx.loading = false;
+                      Toast.success(v ? '已保存到通讯录' : '已从通讯录移除');
+                      data.refresh();
+                    })
+                    .catch((err: any) => {
+                      ctx.loading = false;
+                      Toast.error(err?.msg || err?.message || '操作失败，请检查网络');
+                    });
+                },
               },
-            },
-          })
-        );
+            })
+          );
+        } else if (channel.channelType == ChannelTypePerson) {
+          // 保存到通讯录（私聊）
+          rows.push(
+            new Row({
+              cell: ListItemSwitch,
+              properties: {
+                title: "保存到通讯录",
+                checked: channelInfo?.orgData?.save === 1,
+                onCheck: (v: boolean, ctx: ListItemSwitchContext) => {
+                  ctx.loading = true;
+                  ChannelSettingManager.shared
+                    .save(v, channel)
+                    .then(() => {
+                      ctx.loading = false;
+                      Toast.success(v ? '已保存到通讯录' : '已从通讯录移除');
+                      data.refresh();
+                    })
+                    .catch((err: any) => {
+                      ctx.loading = false;
+                      Toast.error(err?.msg || err?.message || '操作失败，请检查网络');
+                    });
+                },
+              },
+            })
+          );
+        }
 
         if (channel.channelType == ChannelTypeGroup) {
           // 全员禁言（仅管理员可见）
@@ -1883,30 +1904,6 @@ export default class BaseModule implements IModule {
               })
             );
           }
-
-          rows.push(
-            new Row({
-              cell: ListItemSwitch,
-              properties: {
-                title: "保存到通讯录",
-                checked: channelInfo?.orgData?.save === 1,
-                onCheck: (v: boolean, ctx: ListItemSwitchContext) => {
-                  ctx.loading = true;
-                  ChannelSettingManager.shared
-                    .save(v, channel)
-                    .then(() => {
-                      ctx.loading = false;
-                      Toast.success(v ? '已保存到通讯录' : '已从通讯录移除');
-                      data.refresh();
-                    })
-                    .catch((err: any) => {
-                      ctx.loading = false;
-                      Toast.error(err?.msg || err?.message || '操作失败，请检查网络');
-                    });
-                },
-              },
-            })
-          );
         }
         return new Section({
           rows: rows,

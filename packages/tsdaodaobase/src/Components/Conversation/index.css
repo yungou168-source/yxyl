@@ -1,13 +1,14 @@
 
 :root {
-    --wk-conversation-footer: 500px !important;
+    --wk-conversation-footer: 605px;
     --wk-height-conversation-replyview: 50px;
 }
 
 .wk-conversation {
     width: 100%;
     height: 100%;
-    position: relative;
+    display: grid;
+    grid-template-rows: 1fr auto;
 }
 
 
@@ -18,9 +19,11 @@
 
 .wk-conversation-content {
     width: 100%;
-    height: calc(100% - 500px);
+    min-height: 0;
+    height: 100%;
     position: relative;
-    transition: height 150ms ease-out,opacity 150ms ease-out;
+    overflow-y: auto;
+    overflow-x: hidden;
 }
 
 body[theme-mode=dark] .wk-conversation-content {
@@ -28,9 +31,8 @@ body[theme-mode=dark] .wk-conversation-content {
 }
 
 .wk-conversation-hasreply .wk-conversation-content {
-    height: calc(100% - var(--wk-conversation-footer) - var(--wk-height-conversation-replyview));
+    /* 已由 flex 布局自动处理高度，无需手动计算 */
 }
-
 
 .wk-conversation-messages {
     width: 100%;
@@ -56,12 +58,10 @@ body[theme-mode=dark] .wk-conversation-content {
 
 .wk-conversation-footer {
     width: 100%;
-    height: var(--wk-conversation-footer);
+    flex-shrink: 0;
     display: flex;
     justify-content: center;
     flex-direction: column;
-    position: absolute;
-    bottom: 0px;
 }
 
 

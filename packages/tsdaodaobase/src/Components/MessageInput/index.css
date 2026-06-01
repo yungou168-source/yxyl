@@ -18,9 +18,10 @@ body[theme-mode=dark] .wk-messageinput-box {
 } */
 
 .wk-messageinput-inputbox {
-    height: 500px;
+    height: 120px;
+    max-height: 120px;
     width: 100%;
-    padding: 0px 15px 15px 15px;
+    padding: 8px 15px 8px 15px;
     box-sizing: border-box;
 }
 
@@ -30,10 +31,11 @@ body[theme-mode=dark] .wk-messageinput-box {
     border: none;
     color: #333;
     font-size: 14px;
-    overflow-y: scroll;
+    overflow: hidden;
     display: inline-block;
     -webkit-user-modify: read-write-plaintext-only;
     outline: none;
+    max-height: 120px;
 }
 
 body[theme-mode=dark] .wk-messageinput-input {
@@ -43,6 +45,8 @@ body[theme-mode=dark] .wk-messageinput-input {
 .wk-messageinput-input textarea {
     outline: none;
     border: none;
+    max-height: 120px;
+    overflow-y: auto !important;
 }
 
 .wk-messageinput-input:empty:before {

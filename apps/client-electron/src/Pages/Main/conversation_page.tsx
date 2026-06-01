@@ -180,7 +180,7 @@ class ConversationListItem extends Component<ConversationListItemProps> {
             alt={item.channelName}
             onError={(e) => {
               (e.target as HTMLImageElement).src =
-                "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23cccccc'%3E%3Cpath d='M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='12' cy='7' r='4'/%3E%3C/svg%3E";
+                "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='50' height='50' viewBox='0 0 50 50'%3E%3Ccircle cx='25' cy='25' r='25' fill='%23E8EAED'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='central' text-anchor='middle' font-family='sans-serif' font-size='20' font-weight='600' fill='%23999'%3E%3F%3C/text%3E%3C/svg%3E";
             }}
           />
           {item.top && <div className="wk-conversation-top-badge">置顶</div>}

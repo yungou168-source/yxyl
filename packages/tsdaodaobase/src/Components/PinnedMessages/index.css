@@ -1,6 +1,9 @@
 .wk-pinned-area {
     background-color: #fff8e6;
     border-bottom: 1px solid #f0e6cc;
+    position: sticky;
+    top: 36px;
+    z-index: 9;
 }
 
 body[theme-mode=dark] .wk-pinned-area {

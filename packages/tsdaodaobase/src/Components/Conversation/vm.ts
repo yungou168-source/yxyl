@@ -1235,12 +1235,13 @@ export default class ConversationVM extends ProviderListener {
     public async loadGroupNotice(): Promise<void> {
         if (this.channel.channelType !== ChannelTypeGroup) return
         try {
-            const resp = await WKApp.dataSource.commonDataSource.getGroupNotice(this.channel.channelID)
-            if (resp?.data) {
-                this.groupNotice = resp.data.notice || ""
-                this.noticePinned = resp.data.pinned || 0
-                this.noticeMessageID = resp.data.message_id || ""
-                this.noticeMessageSeq = resp.data.message_seq || 0
+            const resp: any = await WKApp.dataSource.commonDataSource.getGroupNotice(this.channel.channelID)
+            // 后端直接返回数据（无 data 包装），且无 notice 时返回 {group_no, notice: "", pinned: 0}
+            if (resp?.notice !== undefined) {
+                this.groupNotice = resp.notice || ""
+                this.noticePinned = resp.pinned || 0
+                this.noticeMessageID = resp.message_id || ""
+                this.noticeMessageSeq = resp.message_seq || 0
                 this._noticeDismissed = false
             } else {
                 this.groupNotice = ""

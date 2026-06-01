@@ -25,7 +25,11 @@ export class ConversationWrap {
 
     public get avatar() {
         if (this.channelInfo && this.channelInfo.logo && this.channelInfo.logo !== "") {
-            return `${WKApp.dataSource.commonDataSource.getImageURL(this.channelInfo.logo)}?v=${WKApp.shared.getChannelAvatarTag(this.channel)}`
+            let logoUrl = WKApp.dataSource.commonDataSource.getImageURL(this.channelInfo.logo);
+            // 移除已存在的 v= 参数，防止双重参数
+            logoUrl = logoUrl.replace(/([?&])v=[^&]*/g, "");
+            const avatarTag = WKApp.shared.getChannelAvatarTag(this.channel);
+            return `${logoUrl}?v=${avatarTag}`;
         }
         return WKApp.shared.avatarChannel(this.channel)
     }

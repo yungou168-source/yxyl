@@ -25,7 +25,7 @@ export interface RTCIncomingInfo {
 
 async function fetchOWTToken(roomId: string): Promise<{ token: string; wsURL: string } | null> {
   try {
-    const response = await fetch(`/server/v1/user/rtc/token?room_id=${encodeURIComponent(roomId)}&identity=${encodeURIComponent(WKSDK.shared().connectAckInfo.uid || "")}&name=${encodeURIComponent(WKSDK.shared().connectAckInfo.displayName || "")}`);
+    const response = await fetch(`/v1/rtc/token?room_id=${encodeURIComponent(roomId)}&identity=${encodeURIComponent(WKSDK.shared().connectAckInfo.uid || "")}&name=${encodeURIComponent(WKSDK.shared().connectAckInfo.displayName || "")}`);
     if (!response.ok) {
       console.error("[RTCService] fetchOWTToken failed:", response.status);
       return null;

@@ -227,27 +227,22 @@ export class ConversationVM extends ProviderListener {
     const tagKey = `channelAvatarTag:${item.channelType}${item.channelID}`;
     let v = this.avatarTagMap.get(tagKey) || "";
 
-    if (item.avatar && item.avatar !== "") {
-      let url: string;
-      if (item.avatar.startsWith("http")) {
-        url = item.avatar;
-      } else {
-        url = `${baseURL}${item.avatar}`;
-      }
-      if (v) {
-        url += (url.includes("?") ? "&" : "?") + "v=" + v;
-      }
-      return url;
-    }
+    let avatarPath = item.avatar || "";
     let url: string;
-    if (item.channelType === ChannelTypePerson) {
-      url = `${baseURL}users/${item.channelID}/avatar`;
+    if (avatarPath.startsWith("http")) {
+      url = avatarPath;
     } else {
-      url = `${baseURL}groups/${item.channelID}/avatar`;
+      url = `${baseURL}${avatarPath}`;
     }
-    if (v) {
-      url += "?v=" + v;
+
+    // 移除已存在的 v= 参数，防止 ?v=&v=... 双重参数
+    url = url.replace(/([?&])v=[^&]*/g, "");
+
+    // 确保 avatarTag 不为空
+    if (!v) {
+      v = String(new Date().getTime());
     }
+    url += (url.includes("?") ? "&" : "?") + "v=" + v;
     return url;
   }
 

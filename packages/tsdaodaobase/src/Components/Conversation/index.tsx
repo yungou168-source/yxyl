@@ -532,9 +532,9 @@ export class Conversation extends Component<ConversationProps> implements Conver
                         this.dragStart()
 
                     }} className={classNames("wk-conversation-content")}>
+                        <GroupAnnouncementBar vm={vm} />
+                        <PinnedMessagesBar vm={vm} isManagerOrCreator={vm.isManagerOrCreatorOfMe} />
                         <div className="wk-conversation-messages" id={vm.messageContainerId} onScroll={this.handleScroll.bind(this)}>
-                            <GroupAnnouncementBar vm={vm} />
-                            <PinnedMessagesBar vm={vm} isManagerOrCreator={vm.isManagerOrCreatorOfMe} />
                             {
                                 vm.messages.map((message, i) => {
                                     let last = false
