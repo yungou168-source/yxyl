@@ -223,6 +223,7 @@ func newChannelRespWithUserDetailResp(userDetailResp *UserDetailResp) *model.Cha
 	resp.Logo = fmt.Sprintf("users/%s/avatar", userDetailResp.UID)
 	resp.Follow = userDetailResp.Follow
 	resp.Status = 1 // 1v1 频道正常状态（避免客户端误判为封禁）
+	resp.Receipt = userDetailResp.Receipt
 	resp.Extra = map[string]interface{}{
 		"short_no": userDetailResp.ShortNo,
 	}
@@ -236,6 +237,7 @@ func UpdateChannelRespWithUserDetailResp(resp *model.ChannelResp, userDetailResp
 	resp.Logo = fmt.Sprintf("users/%s/avatar", userDetailResp.UID)
 	resp.Follow = userDetailResp.Follow
 	resp.Status = 1 // 1v1 频道正常状态
+	resp.Receipt = userDetailResp.Receipt
 	resp.Extra = map[string]interface{}{
 		"short_no": userDetailResp.ShortNo,
 	}
