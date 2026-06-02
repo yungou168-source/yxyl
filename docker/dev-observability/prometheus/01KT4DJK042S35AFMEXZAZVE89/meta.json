@@ -1,0 +1,18 @@
+{
+	"ulid": "01KT4DJK042S35AFMEXZAZVE89",
+	"minTime": 1780401602631,
+	"maxTime": 1780408800000,
+	"stats": {
+		"numSamples": 544320,
+		"numFloatSamples": 544320,
+		"numSeries": 1134,
+		"numChunks": 4537
+	},
+	"compaction": {
+		"level": 1,
+		"sources": [
+			"01KT4DJK042S35AFMEXZAZVE89"
+		]
+	},
+	"version": 1
+}

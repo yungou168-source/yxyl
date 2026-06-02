@@ -1,0 +1,18 @@
+{
+	"ulid": "01KT4VA1G3YT43MVPQT92C8YCG",
+	"minTime": 1780416002632,
+	"maxTime": 1780423200000,
+	"stats": {
+		"numSamples": 544320,
+		"numFloatSamples": 544320,
+		"numSeries": 1134,
+		"numChunks": 4537
+	},
+	"compaction": {
+		"level": 1,
+		"sources": [
+			"01KT4VA1G3YT43MVPQT92C8YCG"
+		]
+	},
+	"version": 1
+}
