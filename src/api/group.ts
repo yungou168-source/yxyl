@@ -60,3 +60,11 @@ export function groupLiftbanPut(params: any) {
     method: 'put'
   });
 }
+
+// 更新群发言频率限制
+export function groupSendLimitPut(params: any) {
+  return request({
+    url: `/manager/groups/${params.groupNo}/send_limit/${params.limit}`,
+    method: 'put'
+  });
+}

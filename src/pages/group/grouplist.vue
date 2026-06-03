@@ -55,6 +55,19 @@
     </div>
     <!-- 发消息 -->
     <bd-send-msg v-model:value="sendValue" v-bind="sendInfo" />
+    <!-- 发言频率限制 -->
+    <el-dialog v-model="sendLimitVisible" title="发言频率限制" width="400px">
+      <div style="margin-bottom: 12px; color: #666; font-size: 13px;">
+        设置群内每分钟最大发言次数，设为0表示不限制
+      </div>
+      <el-form-item label="每分钟发言次数">
+        <el-input-number v-model="sendLimitValue" :min="0" :max="999" />
+      </el-form-item>
+      <template #footer>
+        <el-button @click="sendLimitVisible = false">取消</el-button>
+        <el-button type="primary" @click="confirmSendLimit">确定</el-button>
+      </template>
+    </el-dialog>
   </bd-page>
 </template>
 
@@ -66,10 +79,10 @@ meta:
 
 <script lang="tsx" setup>
 import { useRouter } from 'vue-router';
-import { ElButton, ElSpace, ElAvatar, ElDropdown, ElDropdownMenu, ElDropdownItem, ElMessage, ElMessageBox } from 'element-plus';
+import { ElButton, ElSpace, ElAvatar, ElDropdown, ElDropdownMenu, ElDropdownItem, ElMessage, ElMessageBox, ElDialog, ElFormItem, ElInputNumber } from 'element-plus';
 import { BU_DOU_CONFIG } from '@/config';
 // API 接口
-import { groupListGet, groupForbiddenPut, groupLiftbanPut } from '@/api/group';
+import { groupListGet, groupForbiddenPut, groupLiftbanPut, groupSendLimitPut } from '@/api/group';
 
 const router = useRouter();
 /**
@@ -132,6 +145,15 @@ const column = reactive<Column.ColumnOptions[]>([
     width: 180
   },
   {
+    prop: 'send_limit_per_minute',
+    label: '发言频率',
+    width: 100,
+    formatter(row: any) {
+      const limit = row.send_limit_per_minute;
+      return limit === 0 || limit == null ? '不限制' : `${limit}条/分钟`;
+    }
+  },
+  {
     prop: 'operation',
     label: '操作',
     align: 'center',
@@ -168,6 +190,10 @@ const column = reactive<Column.ColumnOptions[]>([
                     <ElDropdownItem onClick={() => onLiftban(scope.row)}>
                       <i-bd-info class={'mr-4px'} />
                       {scope.row.status === 1 ? '封禁' : '解禁'}
+                    </ElDropdownItem>
+                    <ElDropdownItem onClick={() => onSendLimit(scope.row)}>
+                      <i-bd-forbid class={'mr-4px'} />
+                      发言频率限制
                     </ElDropdownItem>
                   </ElDropdownMenu>
                 );
@@ -334,6 +360,36 @@ const onLiftban = (item: any) => {
         type: 'info',
         message: '取消成功！'
       });
+    });
+};
+
+// 发言频率限制
+const sendLimitVisible = ref(false);
+const sendLimitValue = ref(0);
+const sendLimitGroupNo = ref('');
+const sendLimitGroupName = ref('');
+
+const onSendLimit = (item: any) => {
+  sendLimitGroupNo.value = item.group_no;
+  sendLimitGroupName.value = item.name;
+  sendLimitValue.value = item.send_limit_per_minute || 0;
+  sendLimitVisible.value = true;
+};
+
+const confirmSendLimit = () => {
+  groupSendLimitPut({
+    groupNo: sendLimitGroupNo.value,
+    limit: sendLimitValue.value
+  })
+    .then(() => {
+      sendLimitVisible.value = false;
+      getTableList();
+      ElMessage({ type: 'success', message: '发言频率限制设置成功！' });
+    })
+    .catch((err: any) => {
+      if (err.status == 400) {
+        ElMessage.error(err.msg || '设置失败');
+      }
     });
 };
 // 初始化
