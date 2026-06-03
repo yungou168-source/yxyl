@@ -21,6 +21,7 @@ export interface ProfileInfo {
   lastLoginAt: number; // Unix timestamp ms
   token?: string;       // 可选：用于自动登录（已登录过的账号免重新输入密码）
   shortNo?: string;
+  password?: string;    // 加密后的密码，用于记住密码自动填充
 }
 
 interface ProfileRegistry {
@@ -164,11 +165,12 @@ class ProfileManager {
     const reg = this.loadRegistry();
     const idx = reg.profiles.findIndex((p) => p.uid === info.uid);
     if (idx >= 0) {
-      // 合并：保留 token（用于自动登录），更新其他字段
+      // 合并：保留 token 和 password（用于自动登录），更新其他字段
       reg.profiles[idx] = {
         ...reg.profiles[idx],
         ...info,
         token: info.token ?? reg.profiles[idx].token,
+        password: info.password ?? reg.profiles[idx].password,
       };
     } else {
       reg.profiles.push(info);
@@ -198,6 +200,89 @@ class ProfileManager {
     const reg = this.loadRegistry();
     reg.lastActiveUid = uid;
     this.saveRegistry();
+  }
+
+  // ------------------------------------------------------------------
+  // 账号凭证（用户名+密码，用于记住密码自动登录）
+  // ------------------------------------------------------------------
+
+  /** 获取某 uid 的凭证文件路径 */
+  private getCredentialsFilePath(uid: string): string {
+    return path.join(this.getProfilePath(uid), "credentials.json");
+  }
+
+  /** 获取已保存的账号凭证 */
+  getCredentials(uid: string): { username?: string; password?: string } | null {
+    try {
+      const filePath = this.getCredentialsFilePath(uid);
+      if (fs.existsSync(filePath)) {
+        const raw = fs.readFileSync(filePath, "utf8");
+        return JSON.parse(raw);
+      }
+    } catch (_) { /* ignore */ }
+    return null;
+  }
+
+  /** 保存账号凭证（用户名和密码） */
+  saveCredentials(uid: string, credentials: { username?: string; password?: string }) {
+    try {
+      const filePath = this.getCredentialsFilePath(uid);
+      const dir = path.dirname(filePath);
+      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(filePath, JSON.stringify(credentials), "utf8");
+    } catch (e) {
+      console.error("[ProfileManager] Failed to save credentials:", e);
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // 登录信息（token/name/shortNo 等），用于跨 partition 恢复登录态
+  // 当临时 uid 窗口登录成功并切换到真实 uid 窗口时，新窗口可从这里恢复
+  // ------------------------------------------------------------------
+
+  /** 持久化保存的 LoginInfo 字段子集 */
+  private getLoginInfoFilePath(uid: string): string {
+    return path.join(this.getProfilePath(uid), "login_info.json");
+  }
+
+  /** 保存登录信息到主进程（按真实 uid 维度持久化） */
+  saveLoginInfo(uid: string, loginInfo: {
+    appID?: string;
+    token?: string;
+    shortNo?: string;
+    name?: string;
+    sex?: number;
+    payPasswordChanged?: number;
+  }): void {
+    if (!uid) return;
+    try {
+      const filePath = this.getLoginInfoFilePath(uid);
+      const dir = path.dirname(filePath);
+      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(filePath, JSON.stringify(loginInfo), "utf8");
+    } catch (e) {
+      console.error("[ProfileManager] Failed to save login info:", e);
+    }
+  }
+
+  /** 读取已保存的登录信息（按 uid） */
+  getLoginInfo(uid: string): {
+    appID?: string;
+    token?: string;
+    shortNo?: string;
+    name?: string;
+    sex?: number;
+    payPasswordChanged?: number;
+  } | null {
+    if (!uid) return null;
+    try {
+      const filePath = this.getLoginInfoFilePath(uid);
+      if (fs.existsSync(filePath)) {
+        const raw = fs.readFileSync(filePath, "utf8");
+        return JSON.parse(raw);
+      }
+    } catch (_) { /* ignore */ }
+    return null;
   }
 
   // ------------------------------------------------------------------

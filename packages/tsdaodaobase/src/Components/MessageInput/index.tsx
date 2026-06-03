@@ -54,6 +54,7 @@ export default class MessageInput extends Component<MessageInputProps, MessageIn
     toolbars: Array<ElementType>
     inputRef: any
     eventListener: any
+    escKeyListener!: (e: KeyboardEvent) => void
     constructor(props: MessageInputProps) {
         super(props)
         this.toolbars = []
@@ -62,6 +63,15 @@ export default class MessageInput extends Component<MessageInputProps, MessageIn
             mentionCache: {},
             quickReplySelectIndex: 0,
         }
+
+        // ESC 关闭当前聊天窗口
+        this.escKeyListener = (e: KeyboardEvent) => {
+            if (e.key === "Escape") {
+                WKApp.routeRight.pop();
+            }
+        };
+        document.addEventListener("keydown", this.escKeyListener);
+
         if (props.onAddMention) {
             props.onAddMention(this.addMention.bind(this))
         }
@@ -110,6 +120,9 @@ export default class MessageInput extends Component<MessageInputProps, MessageIn
             document.removeEventListener("keydown", this.eventListener)
         }
 
+        if (this.escKeyListener) {
+            document.removeEventListener("keydown", this.escKeyListener)
+        }
     }
 
     handleKeyPressed(e: any) {
@@ -124,6 +137,10 @@ export default class MessageInput extends Component<MessageInputProps, MessageIn
         this.send()
     }
 
+    // 客户端发言频率限制：每个会话内维护最近 60 秒的发送时间戳
+    private sendTimestamps: number[] = []
+    private static readonly RATE_WINDOW_MS = 60 * 1000
+
     send() {
         const { value } = this.state;
         if (value && value.length > 20000) {
@@ -131,6 +148,22 @@ export default class MessageInput extends Component<MessageInputProps, MessageIn
                 content: "输入内容长度不能大于20000字符！",
             })
             return
+        }
+        // 客户端发言频率限制（按当前频道的 send_limit_per_minute 配置）
+        const sendLimit = this.getSendLimitPerMinute()
+        if (sendLimit > 0) {
+            const now = Date.now()
+            // 清理 60s 窗口外的记录
+            this.sendTimestamps = this.sendTimestamps.filter(t => now - t < MessageInput.RATE_WINDOW_MS)
+            if (this.sendTimestamps.length >= sendLimit) {
+                const oldest = this.sendTimestamps[0]
+                const waitSec = Math.ceil((MessageInput.RATE_WINDOW_MS - (now - oldest)) / 1000)
+                Notification.error({
+                    content: `发言过于频繁，请${waitSec}秒后再试`,
+                })
+                return
+            }
+            this.sendTimestamps.push(now)
         }
         if (this.props.onSend && value && value.trim() !== "") {
             let formatValue = this.formatMentionText(value);
@@ -142,6 +175,27 @@ export default class MessageInput extends Component<MessageInputProps, MessageIn
             quickReplySelectIndex: 0,
             mentionCache: {},
         });
+    }
+
+    /**
+     * 读取当前频道的发言频率限制（次/分钟）
+     * 优先读 channelInfo.orgData.send_limit_per_minute，否则 fallback 到 0（不限制）
+     */
+    getSendLimitPerMinute(): number {
+        try {
+            const ctx = this.props.context
+            if (!ctx) return 0
+            const channel = ctx.channel?.()
+            if (!channel) return 0
+            const channelInfo = WKSDK.shared().channelManager.getChannelInfo(channel) as any
+            const orgData = channelInfo?.orgData
+            if (orgData && typeof orgData.send_limit_per_minute === "number") {
+                return Math.max(0, orgData.send_limit_per_minute)
+            }
+        } catch (e) {
+            console.warn("[MessageInput] getSendLimitPerMinute failed:", e)
+        }
+        return 0
     }
 
     formatMentionText(text: string) {

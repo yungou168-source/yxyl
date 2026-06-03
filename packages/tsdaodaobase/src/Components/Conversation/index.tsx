@@ -41,6 +41,7 @@ export class Conversation extends Component<ConversationProps> implements Conver
     // 已读弹窗相关
     private _showMessageReaded: boolean = false
     private _messageReadedMessageID: string = ""
+    private _channelInfoListener?: (channelInfo: ChannelInfo) => void
 
     constructor(props: any) {
         super(props)
@@ -208,6 +209,13 @@ export class Conversation extends Component<ConversationProps> implements Conver
         // 加载群公告
         if (this.vm.channel.channelType === ChannelTypeGroup) {
             this.vm.loadGroupNotice()
+            // 监听 channelInfo 更新（如管理员在群设置里改了公告/置顶），同步刷新群公告栏
+            this._channelInfoListener = (channelInfo: ChannelInfo) => {
+                if (channelInfo?.channel?.isEqual(channel)) {
+                    this.vm.syncGroupNoticeFromChannelInfo()
+                }
+            }
+            WKSDK.shared().channelManager.addListener(this._channelInfoListener)
         }
 
         window.onbeforeunload = () => { // 浏览器关闭
@@ -234,6 +242,10 @@ export class Conversation extends Component<ConversationProps> implements Conver
         this.markConversationExtra()
         WKApp.shared.openChannel = undefined
         WKSDK.shared().conversationManager.openConversation = undefined
+        if (this._channelInfoListener) {
+            WKSDK.shared().channelManager.removeListener(this._channelInfoListener)
+            this._channelInfoListener = undefined
+        }
     }
 
 

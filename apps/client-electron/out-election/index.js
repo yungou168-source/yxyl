@@ -760,6 +760,25 @@ electron_1.app.on("ready", () => {
             throw e;
         }
     });
+    // 视频文件代理（携带认证头，用于 PC 端视频播放）
+    electron_1.ipcMain.handle("fetch-video-buffer", async (_event, url) => {
+        try {
+            if (!url || typeof url !== "string" || (!url.startsWith("http://") && !url.startsWith("https://"))) {
+                throw new Error("Invalid video URL");
+            }
+            const response = await fetch(url);
+            if (!response.ok)
+                throw new Error(`HTTP ${response.status}`);
+            const arrayBuffer = await response.arrayBuffer();
+            const contentType = response.headers.get("content-type") || "video/mp4";
+            logger.info(`[IPC] fetch-video-buffer: success, size=${arrayBuffer.byteLength}, type=${contentType}`);
+            return { data: Array.from(new Uint8Array(arrayBuffer)), contentType };
+        }
+        catch (e) {
+            logger.error("fetch-video-buffer failed:", e);
+            throw e;
+        }
+    });
     electron_1.ipcMain.on("restart-app", () => restartApp());
     electron_1.ipcMain.handle("test-notification-icon", () => {
         notification_1.electronNotificationManager.testIconLoading();

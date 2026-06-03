@@ -25,6 +25,8 @@ type SavedProfile = {
 
 type LoginProps = {
     onLoginSuccess?: () => void
+    prefillUsername?: string
+    prefillPassword?: string
 }
 
 class Login extends Component<LoginProps, LoginState> {
@@ -41,6 +43,17 @@ class Login extends Component<LoginProps, LoginState> {
 
     componentDidMount() {
         this.loadSavedProfiles();
+        // 如果有预填凭证，自动填充到登录表单
+        const { prefillUsername, prefillPassword } = this.props;
+        if (prefillUsername || prefillPassword) {
+            const vm = (this as any)._vm as LoginVM;
+            if (vm) {
+                if (prefillUsername) vm.username = prefillUsername;
+                if (prefillPassword) vm.password = prefillPassword;
+                // 手动触发一次渲染让 UI 显示填充的值
+                this.forceUpdate();
+            }
+        }
     }
 
     async loadSavedProfiles() {
@@ -127,8 +140,15 @@ class Login extends Component<LoginProps, LoginState> {
                 });
                 return;
             }
-            // 窗口不存在，创建新窗口
-            const result = await (window as any).profileAPI.createNewWindow().catch((err: any) => {
+            // 获取已保存的凭证（用户名+密码）
+            let credentials: { username?: string; password?: string } | null = null;
+            try {
+                credentials = await (window as any).profileAPI.getCredentials(profile.uid);
+            } catch (e) {
+                console.warn("[Login] getCredentials failed:", e);
+            }
+            // 窗口不存在，创建新窗口并传入凭证
+            const result = await (window as any).profileAPI.createNewWindow(credentials).catch((err: any) => {
                 console.error("[Login] createNewWindow failed:", err);
                 return { success: false, error: "新建窗口失败" };
             });
@@ -287,6 +307,7 @@ class Login extends Component<LoginProps, LoginState> {
                                         maxLength={11}
                                         placeholder="请输入手机号"
                                         className="wk-login-input-phone"
+                                        value={vm.username || ""}
                                         onChange={this.handlePhoneInput}
                                         autoComplete="tel"
                                     />
@@ -324,6 +345,7 @@ class Login extends Component<LoginProps, LoginState> {
                                         type={this.state.passwordVisible ? "text" : "password"}
                                         placeholder="请输入密码"
                                         className="wk-login-input-password"
+                                        value={vm.password || ""}
                                         onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
                                             vm.password = e.target.value;
                                         }}

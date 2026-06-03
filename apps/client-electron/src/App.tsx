@@ -110,6 +110,19 @@ export default function App() {
   const [walletRoute, setWalletRoute] = useState<AppRoute | null>(null);
   const [showAccountSwitcher, setShowAccountSwitcher] = useState(false);
 
+  // 记住密码：从 URL 参数读取预填凭证
+  const [prefillCredentials, setPrefillCredentials] = useState<{ username?: string; password?: string } | null>(null);
+
+  useEffect(() => {
+    // 从 URL 参数读取预填凭证（由主进程创建窗口时传入）
+    const params = new URLSearchParams(window.location.search);
+    const username = params.get("username") || undefined;
+    const password = params.get("password") || undefined;
+    if (username || password) {
+      setPrefillCredentials({ username, password });
+    }
+  }, []);
+
   useEffect(() => {
     const checkLogin = () => {
       const loggedIn = WKApp.loginInfo.isLogined();
@@ -147,14 +160,14 @@ export default function App() {
     };
   }, []);
 
-  const handleLoginSuccess = () => {
+  const handleLoginSuccess = (credentials?: { username?: string; password?: string }) => {
     setIsLoggedIn(true);
     // 注册账号信息到主进程，用于多账号管理
-    registerProfileOnLogin();
+    registerProfileOnLogin(credentials);
   };
 
   /** 登录成功后向主进程注册账号信息 */
-  const registerProfileOnLogin = async () => {
+  const registerProfileOnLogin = async (credentials?: { username?: string; password?: string }) => {
     // 非 Electron 环境跳过
     if (!(window as any).__POWERED_ELECTRON__ || !(window as any).profileAPI) {
       console.warn("[App] registerProfileOnLogin: not in Electron or profileAPI unavailable, skip");
@@ -168,7 +181,14 @@ export default function App() {
       }
       // 获取当前窗口的临时 uid（如果是新建账号窗口，URL 中的 uid 是 __new__{timestamp}）
       const currentUid = await window.profileAPI.getCurrentUid();
-      console.log("[App] registerProfileOnLogin - currentUid from window:", currentUid, "real uid:", uid);
+      console.log("[App] registerProfileOnLogin - currentUid from window:", currentUid, "real uid:", uid, "hasCredentials:", !!credentials);
+
+      // 记住密码：仅在有凭证（用户名密码登录）时保存到当前 session 的 localStorage
+      // localStorage 是 partition 级别的（每个 uid 一份），因此后续重新打开窗口也能读取
+      const sid = WKApp.loginInfo.getSID();
+      if (sid && credentials?.password) {
+        localStorage.setItem(`pwd:${sid}`, credentials.password);
+      }
 
       const profileInfo: ProfileInfo = {
         uid,
@@ -176,7 +196,26 @@ export default function App() {
         lastLoginAt: Date.now(),
         token: WKApp.loginInfo.token,
         shortNo: WKApp.loginInfo.shortNo,
-      };
+        // 仅在确实有凭证时附带 credentials，主进程会保存到 credentials.json
+        _credentials: credentials,
+      } as any;
+
+      // 关键修复：把登录态（token/name/shortNo/...）也保存到主进程（按真实 uid 持久化）。
+      // 临时窗口关闭后真实 uid 窗口启动时，可通过 getLoginInfo 恢复登录态，
+      // 避免"重新登录才能发送消息"的问题。
+      try {
+        await window.profileAPI.saveLoginInfo(uid, {
+          appID: WKApp.loginInfo.appID,
+          token: WKApp.loginInfo.token,
+          shortNo: WKApp.loginInfo.shortNo,
+          name: WKApp.loginInfo.name,
+          sex: WKApp.loginInfo.sex,
+          payPasswordChanged: WKApp.loginInfo.payPasswordChanged,
+        });
+        console.log("[App] Login info saved to main process for uid:", uid);
+      } catch (err) {
+        console.error("[App] Failed to save login info to main process:", err);
+      }
 
       // 如果是新建账号窗口（临时 uid），需要主进程处理替换
       if (currentUid && currentUid.startsWith("__new__")) {
@@ -237,7 +276,7 @@ export default function App() {
                 width: 360,
                 maxWidth: '90vw',
               }}>
-                <Login onLoginSuccess={handleLoginSuccess} />
+                <Login onLoginSuccess={handleLoginSuccess} prefillUsername={prefillCredentials?.username} prefillPassword={prefillCredentials?.password} />
               </div>
             </div>
           ) : walletRoute !== null ? (

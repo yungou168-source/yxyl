@@ -50,7 +50,7 @@ export default class ContactsList extends Component<any, ContactsState> {
                 if(v.uid === channelInfo.channel.channelID) {
                     exist = true
                     v.name = channelInfo.title
-                    v.remark = channelInfo?.orgData.remark 
+                    v.remark = channelInfo?.orgData.remark
                     return
                 }
             })
@@ -68,12 +68,41 @@ export default class ContactsList extends Component<any, ContactsState> {
         ContactsListManager.shared.setRefreshList = () => {
             this.setState({})
         }
+
+        // 监听好友被接受事件，刷新联系人列表
+        this.friendAcceptedHandler = () => {
+            this.rebuildIndex()
+        }
+        WKApp.mittBus.on("friend-accepted", this.friendAcceptedHandler)
+
+        // 监听联系人列表变化（即使当前没挂载时也有事件，下次进入时主动拉取最新数据）
+        this.contactsListChangedHandler = () => {
+            // contactsSync 已在外部触发，这里只需重建索引
+            this.rebuildIndex()
+        }
+        WKApp.mittBus.on("contacts-list-changed", this.contactsListChangedHandler)
+
+        // 保险：组件挂载时主动同步一次最新联系人（处理"添加好友后没刷新就切到联系人页"的场景）
+        try {
+            WKApp.dataSource.contactsSync()
+        } catch (e) {
+            console.warn("[Contacts] contactsSync on mount failed:", e)
+        }
     }
+
+    friendAcceptedHandler!: () => void
+    contactsListChangedHandler!: () => void
 
     componentWillUnmount() {
         ContactsListManager.shared.setRefreshList = undefined
         WKApp.dataSource.removeContactsChangeListener(this.contactsChangeListener)
         WKSDK.shared().channelManager.removeListener(this.channelInfoListener)
+        if (this.friendAcceptedHandler) {
+            WKApp.mittBus.off("friend-accepted", this.friendAcceptedHandler)
+        }
+        if (this.contactsListChangedHandler) {
+            WKApp.mittBus.off("contacts-list-changed", this.contactsListChangedHandler)
+        }
     }
 
 

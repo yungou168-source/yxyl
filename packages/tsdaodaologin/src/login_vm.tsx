@@ -53,7 +53,10 @@ export class LoginVM extends ProviderListener {
     private _panelType: string = "login" // login | register
 
     // Callback when login succeeds
-    onLoginSuccess?: () => void
+    onLoginSuccess?: (data?: { username?: string; password?: string }) => void
+    /** 最近一次手机号登录使用的用户名和密码（用于记住密码） */
+    lastLoginUsername?: string
+    lastLoginPassword?: string
 
     set autoRefresh(v: boolean) {
         this._autoRefresh = v
@@ -169,6 +172,9 @@ export class LoginVM extends ProviderListener {
 
     async requestLoginWithUsernameAndPwd(username: string, password: string) {
         this.loginLoading = true
+        // 记录本次登录的用户名和密码（仅在本次尝试成功后使用）
+        this.lastLoginUsername = username
+        this.lastLoginPassword = password
         this.notifyListener()
         const device = this.getDevice()
         let deviceFlag = 1 // web
@@ -270,7 +276,15 @@ export class LoginVM extends ProviderListener {
         WKApp.endpoints.callOnLogin()
 
         // Notify parent component of successful login
-        this.onLoginSuccess?.()
+        // 仅当通过用户名密码登录时才回传凭证；扫码登录等无密码场景不传
+        const credentials = (this.lastLoginUsername && this.lastLoginPassword)
+            ? { username: this.lastLoginUsername, password: this.lastLoginPassword }
+            : undefined
+        this.onLoginSuccess?.(credentials)
+
+        // 消费完后清空，避免影响后续登录
+        this.lastLoginUsername = undefined
+        this.lastLoginPassword = undefined
     }
 
     requestUUID() {

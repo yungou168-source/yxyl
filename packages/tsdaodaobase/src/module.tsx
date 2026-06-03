@@ -77,7 +77,6 @@ import { ChannelSettingManager } from "./Service/ChannelSetting";
 import { DefaultEmojiService } from "./Service/EmojiService";
 import IconClick from "./Components/IconClick";
 import EmojiToolbar from "./Components/EmojiToolbar";
-import FileToolbar from "./Components/FileToolbar";
 import VideoToolbar from "./Components/VideoToolbar";
 import MergeforwardContent, { MergeforwardCell } from "./Messages/Mergeforward";
 import { UserInfoRouteData } from "./Components/UserInfo/vm";
@@ -366,6 +365,10 @@ export default class BaseModule implements IModule {
         }
 
         WKApp.dataSource.contactsSync(); // 同步联系人
+        WKApp.mittBus.emit("friend-accepted"); // 通知联系人列表刷新
+
+        // 刷新联系人列表 UI（显示新好友）
+        ContactsListManager.shared.refreshList();
 
         const friendApplys = WKApp.shared.getFriendApplys();
         if (friendApplys && friendApplys.length > 0) {
@@ -569,11 +572,12 @@ export default class BaseModule implements IModule {
         ></ImageToolbar>
       );
     });
-    WKApp.endpoints.registerChatToolbar("chattoolbar.transfer", (ctx) => {
+    WKApp.endpoints.registerChatToolbar("chattoolbar.video", (ctx) => {
       return (
-        <FileToolbar
+        <VideoToolbar
+          icon={require("./assets/toolbars/func_upload_file.png")}
           conversationContext={ctx}
-        ></FileToolbar>
+        ></VideoToolbar>
       );
     });
   }

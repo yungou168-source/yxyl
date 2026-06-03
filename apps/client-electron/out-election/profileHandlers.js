@@ -70,6 +70,18 @@ function registerProfileHandlers() {
     electron_1.ipcMain.handle("profile:get", (_event, uid) => {
         return profileManager_1.profileManager.getProfile(uid);
     });
+    // 获取已保存的账号凭证（用户名和密码，用于记住密码）
+    electron_1.ipcMain.handle("profile:get-credentials", (_event, uid) => {
+        return profileManager_1.profileManager.getCredentials(uid);
+    });
+    // 保存账号登录信息到主进程（按真实 uid 持久化），用于跨 partition 恢复登录态
+    electron_1.ipcMain.handle("profile:save-login-info", (_event, uid, loginInfo) => {
+        profileManager_1.profileManager.saveLoginInfo(uid, loginInfo);
+    });
+    // 读取已保存的登录信息
+    electron_1.ipcMain.handle("profile:get-login-info", (_event, uid) => {
+        return profileManager_1.profileManager.getLoginInfo(uid);
+    });
     // 获取上次活动的账号
     electron_1.ipcMain.handle("profile:get-last-active", () => {
         return profileManager_1.profileManager.getLastActiveUid();
@@ -77,6 +89,10 @@ function registerProfileHandlers() {
     // 注册/更新账号信息（登录成功后在渲染进程调用）
     electron_1.ipcMain.handle("profile:on-login", (_event, profileInfo) => {
         profileManager_1.profileManager.addOrUpdateProfile(profileInfo);
+        // 如果有凭证则保存
+        if (profileInfo.uid && profileInfo._credentials) {
+            profileManager_1.profileManager.saveCredentials(profileInfo.uid, profileInfo._credentials);
+        }
         refreshTrayMenuFn === null || refreshTrayMenuFn === void 0 ? void 0 : refreshTrayMenuFn();
     });
     // 删除账号
@@ -163,8 +179,8 @@ function registerProfileHandlers() {
             }
         }
     });
-    // 补充：新建账号窗口
-    electron_1.ipcMain.handle("profile:create-new-window", () => {
+    // 补充：新建账号窗口（支持传入预填凭证）
+    electron_1.ipcMain.handle("profile:create-new-window", (_event, credentials) => {
         // 检查窗口数量限制
         if (getActiveWindowCount() >= MAX_WINDOW_COUNT) {
             console.warn(`[ProfileHandlers] Max window count (${MAX_WINDOW_COUNT}) reached, rejecting new window`);
@@ -172,8 +188,14 @@ function registerProfileHandlers() {
         }
         const tempUid = `__new__${Date.now()}`;
         if (createProfileWindowFn) {
-            createProfileWindowFn(tempUid, "新账号");
-            console.log(`[ProfileHandlers] New account window created: ${tempUid}`);
+            // 将凭证编码为 URL 参数传递给新窗口
+            const extraQueryParams = {};
+            if (credentials === null || credentials === void 0 ? void 0 : credentials.username)
+                extraQueryParams.username = credentials.username;
+            if (credentials === null || credentials === void 0 ? void 0 : credentials.password)
+                extraQueryParams.password = credentials.password;
+            createProfileWindowFn(tempUid, "新账号", extraQueryParams);
+            console.log(`[ProfileHandlers] New account window created: ${tempUid}, credentials: ${!!(credentials === null || credentials === void 0 ? void 0 : credentials.username)}`);
         }
         else {
             console.error("[ProfileHandlers] createProfileWindowFn not registered yet!");

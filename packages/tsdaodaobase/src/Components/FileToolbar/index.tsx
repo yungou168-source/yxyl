@@ -1,7 +1,6 @@
 import { ConversationContext } from "@tsdaodao/base";
 import React from "react";
 import { Component, ReactNode } from "react";
-import { FileContent } from "../../Messages/File";
 import { VideoContent } from "../../Messages/Video";
 import "./index.css"
 
@@ -22,7 +21,6 @@ export default class FileToolbar extends Component<FileToolbarProps, FileToolbar
     }
 
     $videoInput: any
-    $fileInput: any
 
     componentDidMount() {
         document.addEventListener("click", this.handleDocumentClick.bind(this))
@@ -48,18 +46,6 @@ export default class FileToolbar extends Component<FileToolbarProps, FileToolbar
         const file = this.$videoInput.files[0]
         if (file) {
             this.showVideo(file)
-        }
-    }
-
-    onFileClick = (event: any) => {
-        event.stopPropagation()
-        event.target.value = ''
-    }
-
-    onFileChange = () => {
-        const file = this.$fileInput.files[0]
-        if (file) {
-            this.sendFile(file)
         }
     }
 
@@ -90,8 +76,8 @@ export default class FileToolbar extends Component<FileToolbarProps, FileToolbar
 
         video.onloadeddata = () => {
             const canvas = document.createElement("canvas")
-            canvas.width = video.videoWidth || 320
-            canvas.height = video.videoHeight || 240
+            canvas.width = video.videoWidth
+            canvas.height = video.videoHeight
             const ctx = canvas.getContext("2d")
             if (ctx) {
                 ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
@@ -115,13 +101,6 @@ export default class FileToolbar extends Component<FileToolbarProps, FileToolbar
         content.height = height
         content.size = file.size
         content.cover = coverUrl
-        conversationContext.sendMessage(content)
-        this.setState({ showMenu: false })
-    }
-
-    sendFile(file: File) {
-        const { conversationContext } = this.props
-        const content = new FileContent(file)
         conversationContext.sendMessage(content)
         this.setState({ showMenu: false })
     }
@@ -161,25 +140,6 @@ export default class FileToolbar extends Component<FileToolbarProps, FileToolbar
                                 <div className="wk-filetoolbar-menu-item-desc">选择本地视频发送</div>
                             </div>
                         </div>
-                        <div
-                            className="wk-filetoolbar-menu-item"
-                            onClick={() => {
-                                this.$fileInput.click()
-                            }}
-                        >
-                            <div className="wk-filetoolbar-menu-item-icon">
-                                <svg viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg">
-                                    <path d="M256 128h364.8l179.2 179.2v588.8a42.667 42.667 0 0 1-42.667 42.667H298.667a42.667 42.667 0 0 1-42.667-42.667V170.667A42.667 42.667 0 0 1 256 128z" fill="#E8EAF0"/>
-                                    <path d="M256 128h364.8l179.2 179.2v588.8a42.667 42.667 0 0 1-42.667 42.667H298.667a42.667 42.667 0 0 1-42.667-42.667V170.667A42.667 42.667 0 0 1 256 128z" fill="none" stroke="#90A4AE" stroke-width="21.333"/>
-                                    <path d="M620.8 128v170.667h170.667" fill="#CFD8DC"/>
-                                    <path d="M640 405.333h85.333M640 512h128M640 618.667h42.667M640 725.333h64" stroke="#90A4AE" stroke-width="21.333" stroke-linecap="round"/>
-                                </svg>
-                            </div>
-                            <div className="wk-filetoolbar-menu-item-text">
-                                <div className="wk-filetoolbar-menu-item-title">发送文件</div>
-                                <div className="wk-filetoolbar-menu-item-desc">选择本地文件发送</div>
-                            </div>
-                        </div>
                     </div>
                 )}
                 <input
@@ -189,15 +149,6 @@ export default class FileToolbar extends Component<FileToolbarProps, FileToolbar
                     type="file"
                     multiple={false}
                     accept="video/*"
-                    style={{ display: "none" }}
-                />
-                <input
-                    onClick={this.onFileClick}
-                    onChange={this.onFileChange}
-                    ref={(ref) => { this.$fileInput = ref }}
-                    type="file"
-                    multiple={false}
-                    accept="*"
                     style={{ display: "none" }}
                 />
             </div>

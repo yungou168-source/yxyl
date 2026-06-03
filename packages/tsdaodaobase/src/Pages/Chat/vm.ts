@@ -101,7 +101,16 @@ export class ChatVM extends ProviderListener {
                 if (conversation.lastMessage?.content && conversation.lastMessage?.contentType === MessageContentType.text) {
                     conversation.lastMessage.content.text = ProhibitwordsService.shared.filter(conversation.lastMessage?.content.text)
                 }
-                this.conversations = [new ConversationWrap(conversation), ...this.conversations]
+                // 检查是否已存在（防止重复 add 破坏置顶顺序）
+                const existIdx = this.findConversationIndex(conversation.channel)
+                if (existIdx >= 0) {
+                    this.conversations[existIdx].conversation = conversation
+                } else {
+                    this.conversations = [new ConversationWrap(conversation), ...this.conversations]
+                }
+                // 关键修复：新会话 add 后必须重新 sortConversations，
+                // 否则置顶会话会被新会话顶到非置顶位置之下。
+                this.sortConversations()
                 this.notifyListener()
             } else if (action === ConversationAction.update) {
                 console.log("ConversationAction-----update")
@@ -165,6 +174,16 @@ export class ChatVM extends ProviderListener {
                 }
             }
         }
+    }
+
+    findConversationIndex(channel: Channel): number {
+        if (!this.conversations) return -1
+        for (let i = 0; i < this.conversations.length; i++) {
+            if (this.conversations[i].channel.isEqual(channel)) {
+                return i
+            }
+        }
+        return -1
     }
 
     keepPosition(y: number) {

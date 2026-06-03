@@ -1177,12 +1177,35 @@ export default class ConversationVM extends ProviderListener {
         return messageWraps
     }
 
+    // 客户端发言频率限制：每个频道一个时间戳队列，保留 60s 窗口
+    private sendTimestamps: Map<string, number[]> = new Map()
+    private static readonly RATE_WINDOW_MS = 60 * 1000
+
     // 发送消息
     async sendMessage(content: MessageContent, channel: Channel): Promise<Message> {
         const channelInfo = WKSDK.shared().channelManager.getChannelInfo(channel)
         let setting = new Setting()
         if (channelInfo?.orgData.receipt === 1) {
             setting.receiptEnabled = true
+        }
+        // 客户端发言频率限制（防止 MessageInput 之外的发送途径绕过）
+        const limit = Math.max(0, Number(channelInfo?.orgData?.send_limit_per_minute) || 0)
+        if (limit > 0) {
+            const key = channel.getChannelKey()
+            const now = Date.now()
+            let arr = this.sendTimestamps.get(key) || []
+            arr = arr.filter(t => now - t < ConversationVM.RATE_WINDOW_MS)
+            if (arr.length >= limit) {
+                const oldest = arr[0]
+                const waitSec = Math.ceil((ConversationVM.RATE_WINDOW_MS - (now - oldest)) / 1000)
+                Toast.error(`发言过于频繁，请${waitSec}秒后再试`)
+                // 抛出带特殊标记的 error，让上层不要走消息 ACK 处理
+                const rateLimitErr: any = new Error("RATE_LIMIT")
+                rateLimitErr.isRateLimit = true
+                throw rateLimitErr
+            }
+            arr.push(now)
+            this.sendTimestamps.set(key, arr)
         }
         const message = await WKSDK.shared().chatManager.send(content, channel, setting)
         const messageWrap = new MessageWrap(message)
@@ -1234,15 +1257,46 @@ export default class ConversationVM extends ProviderListener {
 
     public async loadGroupNotice(): Promise<void> {
         if (this.channel.channelType !== ChannelTypeGroup) return
+
+        // 优先从 channelInfo 的 orgData 同步一份（避免一次网络往返的延迟）
+        try {
+            const channelInfo = WKSDK.shared().channelManager.getChannelInfo(this.channel)
+            const orgData = channelInfo?.orgData as any
+            if (orgData) {
+                if (typeof orgData.notice === "string" && orgData.notice !== this.groupNotice) {
+                    this.groupNotice = orgData.notice
+                    // 内容变了：重置 dismissed 状态，让用户重新看到新公告
+                    this._noticeDismissed = false
+                }
+                if (typeof orgData.notice_pinned === "number" && orgData.notice_pinned !== this.noticePinned) {
+                    this.noticePinned = orgData.notice_pinned
+                } else if (typeof orgData.noticePinned === "number" && orgData.noticePinned !== this.noticePinned) {
+                    this.noticePinned = orgData.noticePinned
+                }
+                if (orgData.notice_message_id && !this.noticeMessageID) {
+                    this.noticeMessageID = orgData.notice_message_id
+                }
+                if (orgData.notice_message_seq && !this.noticeMessageSeq) {
+                    this.noticeMessageSeq = orgData.notice_message_seq
+                }
+            }
+        } catch (e) {
+            console.warn("[ConversationVM] sync from channelInfo.orgData failed:", e)
+        }
+
         try {
             const resp: any = await WKApp.dataSource.commonDataSource.getGroupNotice(this.channel.channelID)
             // 后端直接返回数据（无 data 包装），且无 notice 时返回 {group_no, notice: "", pinned: 0}
             if (resp?.notice !== undefined) {
-                this.groupNotice = resp.notice || ""
+                const newNotice = resp.notice || ""
+                if (newNotice !== this.groupNotice) {
+                    this.groupNotice = newNotice
+                    // 内容变了：重置 dismissed 状态
+                    this._noticeDismissed = false
+                }
                 this.noticePinned = resp.pinned || 0
                 this.noticeMessageID = resp.message_id || ""
                 this.noticeMessageSeq = resp.message_seq || 0
-                this._noticeDismissed = false
             } else {
                 this.groupNotice = ""
                 this.noticePinned = 0
@@ -1253,6 +1307,37 @@ export default class ConversationVM extends ProviderListener {
             this.notifyListener()
         } catch (err) {
             console.error("[ConversationVM] loadGroupNotice failed:", err)
+            this.notifyListener()
+        }
+    }
+
+    /**
+     * 从 channelInfo.orgData 同步群公告（不发起网络请求）
+     * 用于 channelInfo 更新（如 setGroupNotice/setNoticePinned 后）触发
+     */
+    public syncGroupNoticeFromChannelInfo(): void {
+        if (this.channel.channelType !== ChannelTypeGroup) return
+        try {
+            const channelInfo = WKSDK.shared().channelManager.getChannelInfo(this.channel)
+            const orgData = channelInfo?.orgData as any
+            if (!orgData) return
+            let changed = false
+            if (typeof orgData.notice === "string" && orgData.notice !== this.groupNotice) {
+                this.groupNotice = orgData.notice
+                this._noticeDismissed = false
+                changed = true
+            }
+            const newPinned = typeof orgData.notice_pinned === "number" ? orgData.notice_pinned
+                : (typeof orgData.noticePinned === "number" ? orgData.noticePinned : null)
+            if (newPinned !== null && newPinned !== this.noticePinned) {
+                this.noticePinned = newPinned
+                changed = true
+            }
+            if (changed) {
+                this.notifyListener()
+            }
+        } catch (e) {
+            console.warn("[ConversationVM] syncGroupNoticeFromChannelInfo failed:", e)
         }
     }
 

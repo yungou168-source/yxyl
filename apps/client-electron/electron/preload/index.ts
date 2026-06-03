@@ -24,6 +24,8 @@ contextBridge.exposeInMainWorld("ipc", {
     ipcRenderer.invoke("fetch-image-buffer", url),
   copyImageToClipboard: (data: number[], contentType: string): Promise<{ success: boolean }> =>
     ipcRenderer.invoke("copy-image-to-clipboard", data, contentType),
+  fetchVideoBuffer: (url: string): Promise<{ data: number[], contentType: string }> =>
+    ipcRenderer.invoke("fetch-video-buffer", url),
 });
 
 // ─────────────────────────────────────────────────────────────
@@ -78,9 +80,9 @@ contextBridge.exposeInMainWorld("profileAPI", {
   refreshMenu: (): Promise<void> =>
     ipcRenderer.invoke("profile:refresh-menu"),
 
-  /** 补充：新建账号窗口 */
-  createNewWindow: (): Promise<string> =>
-    ipcRenderer.invoke("profile:create-new-window"),
+  /** 补充：新建账号窗口（可传入预填账号信息） */
+  createNewWindow: (credentials?: { username: string; password: string }): Promise<{ success: boolean; error?: string; tempUid?: string }> =>
+    ipcRenderer.invoke("profile:create-new-window", credentials),
 
   /** 补充：切换到其他账号窗口 */
   switchAccount: (uid: string): Promise<boolean> =>
@@ -89,6 +91,34 @@ contextBridge.exposeInMainWorld("profileAPI", {
   /** 补充：退出当前账号（关闭当前窗口） */
   logout: (): Promise<{ closed: boolean; shouldQuit: boolean }> =>
     ipcRenderer.invoke("profile:logout"),
+
+  /** 获取已保存的账号凭证（用户名和密码） */
+  getCredentials: (uid: string): Promise<{ username?: string; password?: string } | null> =>
+    ipcRenderer.invoke("profile:get-credentials", uid),
+
+  /** 把当前账号的登录信息（token/name/shortNo/sex/...）保存到主进程，
+   *  以便在临时窗口关闭、真实 uid 窗口重建后，新窗口能从主进程恢复登录态。
+   *  调用前请确保已调用 profileAPI.onLogin 注册账号。 */
+  saveLoginInfo: (uid: string, loginInfo: {
+    appID?: string;
+    token?: string;
+    shortNo?: string;
+    name?: string;
+    sex?: number;
+    payPasswordChanged?: number;
+  }): Promise<void> =>
+    ipcRenderer.invoke("profile:save-login-info", uid, loginInfo),
+
+  /** 渲染进程启动时调用：从主进程读取该 uid 上次保存的登录信息（如果存在） */
+  getLoginInfo: (uid: string): Promise<{
+    appID?: string;
+    token?: string;
+    shortNo?: string;
+    name?: string;
+    sex?: number;
+    payPasswordChanged?: number;
+  } | null> =>
+    ipcRenderer.invoke("profile:get-login-info", uid),
 });
 
 // Type for renderer
@@ -110,6 +140,7 @@ declare global {
       setWindowTitle: (title: string) => Promise<boolean>;
       fetchImageBuffer: (url: string) => Promise<{ data: number[]; contentType: string }>;
       copyImageToClipboard: (data: number[], contentType: string) => Promise<{ success: boolean }>;
+      fetchVideoBuffer: (url: string) => Promise<{ data: number[]; contentType: string }>;
     };
     profileAPI: {
       list: () => Promise<ProfileInfo[]>;
@@ -124,9 +155,26 @@ declare global {
       closeWindow: (uid: string) => Promise<void>;
       replaceTempUid: (tempUid: string, realUid: string) => Promise<boolean>;
       refreshMenu: () => Promise<void>;
-      createNewWindow: () => Promise<string>;
+      createNewWindow: (credentials?: { username: string; password: string }) => Promise<{ success: boolean; error?: string; tempUid?: string }>;
       switchAccount: (uid: string) => Promise<boolean>;
       logout: () => Promise<{ closed: boolean; shouldQuit: boolean }>;
+      getCredentials: (uid: string) => Promise<{ username?: string; password?: string } | null>;
+      saveLoginInfo: (uid: string, loginInfo: {
+        appID?: string;
+        token?: string;
+        shortNo?: string;
+        name?: string;
+        sex?: number;
+        payPasswordChanged?: number;
+      }) => Promise<void>;
+      getLoginInfo: (uid: string) => Promise<{
+        appID?: string;
+        token?: string;
+        shortNo?: string;
+        name?: string;
+        sex?: number;
+        payPasswordChanged?: number;
+      } | null>;
     };
   }
 }

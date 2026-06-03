@@ -438,8 +438,16 @@ export default class WKApp extends ProviderListener {
 
   startMain() {
     this.connectIM();
-    WKApp.dataSource.contactsSync(); // 同步通讯录
-    ProhibitwordsService.shared.sync(); // 同步敏感词
+    // 监听 IM 连接状态，等连接成功后同步数据
+    const connectOnce = (status: ConnectStatus) => {
+      if (status === ConnectStatus.Connected) {
+        WKSDK.shared().connectManager.removeConnectStatusListener(connectOnce);
+        WKApp.dataSource.contactsSync(); // 同步通讯录（必须在 IM 连接后调用）
+        ProhibitwordsService.shared.sync(); // 同步敏感词
+      }
+    };
+    WKSDK.shared().connectManager.addConnectStatusListener(connectOnce);
+
     // PC端初始化窗口标题（包含当前好友申请未读数）
     if (this.isPC) {
       const unreadCount = this.getFriendApplysUnreadCount();

@@ -84,6 +84,8 @@ interface EmojiPanelState {
     emojis: Emoji[]
     category: string
     stickers: any[]
+    stickerCategories: any[]
+    stickerCategoriesLoading: boolean
 }
 
 interface EmojiPanelProps {
@@ -91,7 +93,6 @@ interface EmojiPanelProps {
     onSticker?: (sticker: any) => void
 }
 
-var stickerCategories = new Array<any>()
 export class EmojiPanel extends Component<EmojiPanelProps, EmojiPanelState> {
     emojiService: EmojiService
 
@@ -101,7 +102,9 @@ export class EmojiPanel extends Component<EmojiPanelProps, EmojiPanelState> {
         this.state = {
             emojis: [],
             category: "emoji",
-            stickers: []
+            stickers: [],
+            stickerCategories: [],
+            stickerCategoriesLoading: false,
         }
     }
 
@@ -109,16 +112,24 @@ export class EmojiPanel extends Component<EmojiPanelProps, EmojiPanelState> {
         this.setState({
             emojis: this.emojiService.getAllEmoji()
         })
-        this.requestStickerCategory()
+        // 每次挂载都重新拉取一次表情包分类，避免出现"重新登录才显示"的问题
+        this.requestStickerCategory(true)
     }
 
-    requestStickerCategory() {
-        if (!stickerCategories || stickerCategories.length === 0) {
-            WKApp.dataSource.commonDataSource.userStickerCategory().then((result) => {
-                stickerCategories = result
-                this.setState({})
-            })
-        }
+    /**
+     * 请求表情包分类列表
+     * @param force 是否强制重新请求（即使已存在）
+     */
+    requestStickerCategory(force: boolean = false) {
+        if (this.state.stickerCategoriesLoading) return
+        if (!force && this.state.stickerCategories.length > 0) return
+        this.setState({ stickerCategoriesLoading: true })
+        WKApp.dataSource.commonDataSource.userStickerCategory().then((result) => {
+            this.setState({ stickerCategories: result || [], stickerCategoriesLoading: false })
+        }).catch((err) => {
+            console.error("[EmojiPanel] userStickerCategory failed:", err)
+            this.setState({ stickerCategoriesLoading: false })
+        })
     }
     requestStickers(category: string) {
         WKApp.dataSource.commonDataSource.getStickers(category).then((result) => {
@@ -129,7 +140,7 @@ export class EmojiPanel extends Component<EmojiPanelProps, EmojiPanelState> {
     }
 
     render(): React.ReactNode {
-        const { emojis, category, stickers } = this.state
+        const { emojis, category, stickers, stickerCategories } = this.state
         const { onEmoji, onSticker } = this.props
         return <div className="wk-emojipanel">
             <div className={classNames("wk-emojipanel-content", category !== "emoji" ? "wk-emojipanel-content-sticker" : undefined)}>

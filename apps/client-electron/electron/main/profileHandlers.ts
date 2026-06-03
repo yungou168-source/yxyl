@@ -30,8 +30,8 @@ import { profileManager, ProfileInfo } from "./profileManager";
 const MAX_WINDOW_COUNT = 10;
 
 // 动态导入 index.ts 中的 createProfileWindow（避免循环依赖）
-let createProfileWindowFn: ((profileUid: string, extraTitleSuffix?: string) => BrowserWindow) | null = null;
-export function registerCreateProfileWindowFn(fn: (profileUid: string, extraTitleSuffix?: string) => BrowserWindow) {
+let createProfileWindowFn: ((profileUid: string, extraTitleSuffix?: string, extraQueryParams?: Record<string, string>) => BrowserWindow) | null = null;
+export function registerCreateProfileWindowFn(fn: (profileUid: string, extraTitleSuffix?: string, extraQueryParams?: Record<string, string>) => BrowserWindow) {
   createProfileWindowFn = fn;
 }
 
@@ -74,6 +74,35 @@ export function registerProfileHandlers() {
     return profileManager.getProfile(uid);
   });
 
+  // 获取已保存的账号凭证（用户名和密码，用于记住密码）
+  ipcMain.handle("profile:get-credentials", (_event, uid: string): { username?: string; password?: string } | null => {
+    return profileManager.getCredentials(uid);
+  });
+
+  // 保存账号登录信息到主进程（按真实 uid 持久化），用于跨 partition 恢复登录态
+  ipcMain.handle("profile:save-login-info", (_event, uid: string, loginInfo: {
+    appID?: string;
+    token?: string;
+    shortNo?: string;
+    name?: string;
+    sex?: number;
+    payPasswordChanged?: number;
+  }): void => {
+    profileManager.saveLoginInfo(uid, loginInfo);
+  });
+
+  // 读取已保存的登录信息
+  ipcMain.handle("profile:get-login-info", (_event, uid: string): {
+    appID?: string;
+    token?: string;
+    shortNo?: string;
+    name?: string;
+    sex?: number;
+    payPasswordChanged?: number;
+  } | null => {
+    return profileManager.getLoginInfo(uid);
+  });
+
   // 获取上次活动的账号
   ipcMain.handle("profile:get-last-active", (): string | undefined => {
     return profileManager.getLastActiveUid();
@@ -82,6 +111,10 @@ export function registerProfileHandlers() {
   // 注册/更新账号信息（登录成功后在渲染进程调用）
   ipcMain.handle("profile:on-login", (_event, profileInfo: ProfileInfo): void => {
     profileManager.addOrUpdateProfile(profileInfo);
+    // 如果有凭证则保存
+    if (profileInfo.uid && (profileInfo as any)._credentials) {
+      profileManager.saveCredentials(profileInfo.uid, (profileInfo as any)._credentials);
+    }
     refreshTrayMenuFn?.();
   });
 
@@ -173,8 +206,8 @@ export function registerProfileHandlers() {
     }
   });
 
-  // 补充：新建账号窗口
-  ipcMain.handle("profile:create-new-window", (): { success: boolean; error?: string; tempUid?: string } => {
+  // 补充：新建账号窗口（支持传入预填凭证）
+  ipcMain.handle("profile:create-new-window", (_event, credentials?: { username?: string; password?: string }): { success: boolean; error?: string; tempUid?: string } => {
     // 检查窗口数量限制
     if (getActiveWindowCount() >= MAX_WINDOW_COUNT) {
       console.warn(`[ProfileHandlers] Max window count (${MAX_WINDOW_COUNT}) reached, rejecting new window`);
@@ -182,8 +215,12 @@ export function registerProfileHandlers() {
     }
     const tempUid = `__new__${Date.now()}`;
     if (createProfileWindowFn) {
-      createProfileWindowFn(tempUid, "新账号");
-      console.log(`[ProfileHandlers] New account window created: ${tempUid}`);
+      // 将凭证编码为 URL 参数传递给新窗口
+      const extraQueryParams: Record<string, string> = {};
+      if (credentials?.username) extraQueryParams.username = credentials.username;
+      if (credentials?.password) extraQueryParams.password = credentials.password;
+      createProfileWindowFn(tempUid, "新账号", extraQueryParams);
+      console.log(`[ProfileHandlers] New account window created: ${tempUid}, credentials: ${!!credentials?.username}`);
     } else {
       console.error("[ProfileHandlers] createProfileWindowFn not registered yet!");
       return { success: false, error: "主进程未就绪" };

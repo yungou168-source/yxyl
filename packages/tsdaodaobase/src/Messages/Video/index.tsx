@@ -36,6 +36,7 @@ export class VideoContent extends MediaMessageContent {
 
 interface VideoCellState {
     playProgress: number // 播放进度
+    blobUrl?: string  // PC 端 blob URL
 }
 
 export class VideoCell extends MessageCell<any, VideoCellState> {
@@ -45,14 +46,32 @@ export class VideoCell extends MessageCell<any, VideoCellState> {
         this.state = {
             playProgress: 0,
         }
-
     }
+
     componentDidMount() {
-
-
+        // PC 端：通过 IPC 获取视频数据并转换为 blob URL
+        if (window.__POWERED_ELECTRON__ && (window as any).ipc?.fetchVideoBuffer) {
+            const content = this.props.message.content as VideoContent;
+            if (content.url) {
+                const videoSrc = WKApp.dataSource.commonDataSource.getFileURL(content.url);
+                (window as any).ipc.fetchVideoBuffer(videoSrc)
+                    .then((result: { data: number[]; contentType: string }) => {
+                        const blob = new Blob([new Uint8Array(result.data)], { type: result.contentType || "video/mp4" });
+                        const blobUrl = URL.createObjectURL(blob);
+                        this.setState({ blobUrl });
+                    })
+                    .catch((e: any) => {
+                        console.error("[VideoCell] fetchVideoBuffer failed:", e);
+                    });
+            }
+        }
     }
 
     componentWillUnmount() {
+        // 释放 blob URL
+        if (this.state.blobUrl) {
+            URL.revokeObjectURL(this.state.blobUrl);
+        }
     }
 
     secondFormat(second: number): string {
@@ -102,11 +121,12 @@ export class VideoCell extends MessageCell<any, VideoCellState> {
     }
     render() {
         const { message, context } = this.props
-        const { playProgress } = this.state
+        const { playProgress, blobUrl } = this.state
         const content = message.content as VideoContent
         const actSize = this.videoScale(content.width, content.height)
 
-        const videoSrc = content.url ? WKApp.dataSource.commonDataSource.getFileURL(content.url) : "";
+        // PC 端优先使用 blob URL，非 PC 端使用直链
+        const videoSrc = blobUrl || (content.url ? WKApp.dataSource.commonDataSource.getFileURL(content.url) : "");
         const coverSrc = content.cover ? WKApp.dataSource.commonDataSource.getImageURL(content.cover) : "";
 
         return <MessageBase hiddeBubble={true} message={message} context={context}>

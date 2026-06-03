@@ -2,7 +2,7 @@
 .wk-messageinput-box {
     background: #fff;
     width: 100%;
-    height: 100%;
+    height: 160px;
     position: relative;
 
     box-shadow: 0.3rem -0.2rem 0.8rem 0.05rem rgb(114 114 114 / 5%);
@@ -11,6 +11,7 @@
 
 body[theme-mode=dark] .wk-messageinput-box {
     background-color: var(--wk-color-secondary);
+    height: 160px;
 }
 
 /* .wk-messageinput-box:hover {

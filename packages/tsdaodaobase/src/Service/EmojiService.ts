@@ -211,7 +211,9 @@ export class DefaultEmojiService implements EmojiService {
         return this.getImageWithKey(name);
     }
     private getImageWithKey(key: string) {
-        return `./emoji/${key}.png`
+        // 使用 process.env.PUBLIC_URL 确保路径在所有环境（web/electron）下都正确
+        const base = process.env.PUBLIC_URL || "";
+        return `${base}${base.endsWith("/") ? "" : "/"}emoji/${key}.png`
     }
     getAllEmoji(): Emoji[] {
         const emojis = new Array<Emoji>();

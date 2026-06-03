@@ -34,6 +34,7 @@ export class ChatContentPage extends Component<
 > {
   channelInfoListener!: ChannelInfoListener;
   conversationContext!: ConversationContext;
+  escKeyHandler!: (e: KeyboardEvent) => void;
   constructor(props: any) {
     super(props);
     this.state = {
@@ -49,10 +50,21 @@ export class ChatContentPage extends Component<
       }
     };
     WKSDK.shared().channelManager.addListener(this.channelInfoListener);
+
+    // ESC 关闭当前聊天窗口
+    this.escKeyHandler = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        WKApp.routeRight.pop();
+      }
+    };
+    document.addEventListener("keydown", this.escKeyHandler);
   }
 
   componentWillUnmount() {
     WKSDK.shared().channelManager.removeListener(this.channelInfoListener);
+    if (this.escKeyHandler) {
+      document.removeEventListener("keydown", this.escKeyHandler);
+    }
   }
 
 
