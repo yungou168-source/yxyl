@@ -177,6 +177,20 @@ func (c *Context) Value(key string) any {
 	return v
 }
 
+// GetLoginUIDWithCtx 获取当前登录用户的uid，从Gin Context中获取
+// 如果是HTTP请求（从datasource接口调用），可以获取到当前登录用户
+// 如果是gRPC或其他非HTTP请求，返回空字符串
+func (c *Context) GetLoginUIDWithCtx() string {
+	v := c.Value("uid")
+	if v == nil {
+		return ""
+	}
+	if uid, ok := v.(string); ok {
+		return uid
+	}
+	return ""
+}
+
 // OnlineStatus 在线状态
 type OnlineStatus struct {
 	UID              string // 用户uid

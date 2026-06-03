@@ -46,6 +46,7 @@ func (m *Manager) Route(r *wkhttp.WKHttp) {
 		auth.GET("/group/disablelist", m.disablelist)                // 封禁群列表
 		auth.PUT("/group/liftban/:groupNo/:status", m.leftbangroup)  // 封禁或解禁某个群
 		auth.PUT("/groups/:group_no/forbidden/:on", m.forbidden)     // 群全员禁言
+		auth.PUT("/groups/:group_no/send_limit/:limit", m.updateSendLimit) // 群发言频率限制
 		auth.GET("/groups/:group_no/members", m.members)             // 群成员
 		auth.GET("/groups/:group_no/members/blacklist", m.blacklist) // 群黑名单成员
 		auth.DELETE("/groups/:group_no/members", m.removeMember)     // 移除群成员
@@ -145,14 +146,15 @@ func (m *Manager) getRespList(list []*managerGroupModel) ([]*managerGroupResp, e
 			}
 
 			result = append(result, &managerGroupResp{
-				Name:        group.Name,
-				Creator:     group.Creator,
-				GroupNo:     group.GroupNo,
-				CreateName:  createName,
-				CreateAt:    group.CreatedAt.String(),
-				Status:      group.Status,
-				Forbidden:   group.Forbidden,
-				MemberCount: count,
+				Name:               group.Name,
+				Creator:            group.Creator,
+				GroupNo:            group.GroupNo,
+				CreateName:         createName,
+				CreateAt:           group.CreatedAt.String(),
+				Status:             group.Status,
+				Forbidden:         group.Forbidden,
+				MemberCount:        count,
+				SendLimitPerMinute: group.SendLimitPerMinute,
 			})
 		}
 	}
@@ -390,6 +392,88 @@ func (m *Manager) forbidden(c *wkhttp.Context) {
 	c.ResponseOK()
 }
 
+// 更新群发言频率限制
+func (m *Manager) updateSendLimit(c *wkhttp.Context) {
+	err := c.CheckLoginRoleIsSuperAdmin()
+	if err != nil {
+		c.ResponseError(err)
+		return
+	}
+	groupNo := c.Param("group_no")
+	limitStr := c.Param("limit")
+	if groupNo == "" {
+		c.ResponseError(errors.New("群编号不能为空"))
+		return
+	}
+	groupModel, err := m.db.QueryWithGroupNo(groupNo)
+	if err != nil {
+		m.Error("查询群信息失败！", zap.Error(err))
+		c.ResponseError(errors.New("查询群信息失败！"))
+		return
+	}
+	if groupModel == nil {
+		c.ResponseError(errors.New("群不存在！"))
+		return
+	}
+	limit, err := strconv.Atoi(limitStr)
+	if err != nil || limit < 0 {
+		limit = 0
+	}
+	groupModel.SendLimitPerMinute = limit
+
+	tx, err := m.ctx.DB().Begin()
+	if err != nil {
+		m.Error("开启事务失败！", zap.Error(err))
+		c.ResponseError(errors.New("开启事务失败！"))
+		return
+	}
+	defer func() {
+		if err := recover(); err != nil {
+			tx.RollbackUnlessCommitted()
+			panic(err)
+		}
+	}()
+
+	err = m.db.UpdateTx(groupModel, tx)
+	if err != nil {
+		tx.Rollback()
+		m.Error("更新群信息失败！", zap.Error(err), zap.String("group_no", groupModel.GroupNo))
+		c.ResponseError(errors.New("更新群信息失败！"))
+		return
+	}
+	// 发布群信息更新事件
+	eventID, err := m.ctx.EventBegin(&wkevent.Data{
+		Event: event.GroupUpdate,
+		Type:  wkevent.Message,
+		Data: &config.MsgGroupUpdateReq{
+			GroupNo:      groupNo,
+			Operator:     c.GetLoginUID(),
+			OperatorName: c.GetLoginName(),
+			Attr:         "send_limit_per_minute",
+			Data: map[string]string{
+				"send_limit_per_minute": strconv.Itoa(limit),
+			},
+		},
+	}, tx)
+	if err != nil {
+		tx.Rollback()
+		m.Error("开启群更新事件失败！", zap.Error(err))
+		c.ResponseError(errors.New("开启群更新事件失败！"))
+		return
+	}
+
+	if err := tx.Commit(); err != nil {
+		tx.RollbackUnlessCommitted()
+		m.Error("提交事务失败！", zap.Error(err))
+		c.ResponseError(errors.New("提交事务失败！"))
+		return
+	}
+	m.ctx.EventCommit(eventID)
+	m.ctx.SendChannelUpdateToGroup(groupNo)
+
+	c.ResponseOK()
+}
+
 // 移除群成员
 func (m *Manager) removeMember(c *wkhttp.Context) {
 	err := c.CheckLoginRoleIsSuperAdmin()
@@ -532,14 +616,15 @@ func (m *Manager) from(list []*managerMemberModel) []*managerMemberResp {
 }
 
 type managerGroupResp struct {
-	Name        string `json:"name"`
-	GroupNo     string `json:"group_no"`
-	Creator     string `json:"creator"`
-	CreateName  string `json:"create_name"`
-	CreateAt    string `json:"create_at"`
-	Status      int    `json:"status"`
-	MemberCount int    `json:"member_count"`
-	Forbidden   int    `json:"forbidden"`
+	Name               string `json:"name"`
+	GroupNo            string `json:"group_no"`
+	Creator            string `json:"creator"`
+	CreateName         string `json:"create_name"`
+	CreateAt           string `json:"create_at"`
+	Status             int    `json:"status"`
+	MemberCount       int    `json:"member_count"`
+	Forbidden          int    `json:"forbidden"`
+	SendLimitPerMinute int    `json:"send_limit_per_minute"`
 }
 
 type managerMemberResp struct {

@@ -37,25 +37,36 @@ func init() {
 					}
 					return register.IMDatasourceTypeNone
 				},
-				ChannelInfo: func(channelID string, channelType uint8) (map[string]interface{}, error) {
-					groupInfo, err := api.groupService.GetGroupWithGroupNo(channelID)
+			ChannelInfo: func(channelID string, channelType uint8) (map[string]interface{}, error) {
+				groupInfo, err := api.groupService.GetGroupWithGroupNo(channelID)
+				if err != nil {
+					return nil, err
+				}
+				channelInfoMap := map[string]interface{}{}
+				if groupInfo != nil {
+					if groupInfo.Status == GroupStatusDisabled {
+						channelInfoMap["ban"] = 1
+					}
+					if groupInfo.GroupType == GroupTypeSuper {
+						channelInfoMap["large"] = 1
+					}
+					if groupInfo.Status == GroupStatusDisband {
+						channelInfoMap["disband"] = 1
+					}
+				}
+				// 从 group_setting 中获取当前登录用户对该群的 top 设置
+				loginUID := api.ctx.GetLoginUIDWithCtx()
+				if loginUID != "" {
+					setting, err := api.settingDB.QuerySetting(channelID, loginUID)
 					if err != nil {
 						return nil, err
 					}
-					channelInfoMap := map[string]interface{}{}
-					if groupInfo != nil {
-						if groupInfo.Status == GroupStatusDisabled {
-							channelInfoMap["ban"] = 1
-						}
-						if groupInfo.GroupType == GroupTypeSuper {
-							channelInfoMap["large"] = 1
-						}
-						if groupInfo.Status == GroupStatusDisband {
-							channelInfoMap["disband"] = 1
-						}
+					if setting != nil {
+						channelInfoMap["top"] = setting.Top
 					}
-					return channelInfoMap, nil
-				},
+				}
+				return channelInfoMap, nil
+			},
 				Subscribers: func(channelID string, channelType uint8) ([]string, error) {
 
 					mebmers, err := api.groupService.GetMembers(channelID)
@@ -191,6 +202,7 @@ func newChannelRespWithGroupResp(groupResp *GroupResp) *model.ChannelResp {
 	extraMap["group_type"] = groupResp.GroupType
 	extraMap["allow_member_pinned_message"] = groupResp.AllowMemberPinnedMessage
 	extraMap["notice_pinned"] = groupResp.NoticePinned
+	extraMap["send_limit_per_minute"] = groupResp.SendLimitPerMinute
 	if groupResp.MemberCount != 0 {
 		extraMap["member_count"] = groupResp.MemberCount
 	}

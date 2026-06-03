@@ -561,6 +561,7 @@ type GroupResp struct {
 	ForbiddenExpirTime       int64     `json:"forbidden_expir_time"`        // 我在此群的禁言过期时间
 	AllowMemberPinnedMessage int       `json:"allow_member_pinned_message"` //是否允许群成员置顶消息
 	NoticePinned            int       `json:"notice_pinned"`                //群公告是否置顶
+	SendLimitPerMinute      int       `json:"send_limit_per_minute"`       //每分钟发言次数限制（0表示不限制）
 	CreatedAt                string    `json:"created_at"`
 	UpdatedAt                string    `json:"updated_at"`
 	Version                  int64     `json:"version"` // 群数据版本
@@ -593,6 +594,7 @@ func (g *GroupResp) from(model *DetailModel) *GroupResp {
 		AllowViewHistoryMsg:      model.AllowViewHistoryMsg,
 		AllowMemberPinnedMessage: model.AllowMemberPinnedMessage,
 		NoticePinned:            model.NoticePinned,
+		SendLimitPerMinute:      model.SendLimitPerMinute,
 		CreatedAt:                model.CreatedAt.String(),
 		UpdatedAt:                model.UpdatedAt.String(),
 	}

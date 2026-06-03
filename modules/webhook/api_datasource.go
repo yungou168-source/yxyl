@@ -64,6 +64,10 @@ func (w *Webhook) getChannelInfo(data map[string]interface{}) (interface{}, erro
 			}
 			hasData := m.IMDatasource.HasData(channelReq.ChannelID, channelReq.ChannelType)
 			if m.IMDatasource.ChannelInfo != nil && hasData.Has(register.IMDatasourceTypeChannelInfo) {
+				// 将 from_uid 存入 Context，以便 ChannelInfo 实现可以通过 GetLoginUIDWithCtx() 获取
+				if channelReq.FromUID != "" {
+					w.ctx.SetValue(channelReq.FromUID, "uid")
+				}
 				channelInfoMap, err := m.IMDatasource.ChannelInfo(channelReq.ChannelID, channelReq.ChannelType)
 				if err != nil {
 					if errors.Is(err, register.ErrDatasourceNotProcess) {
@@ -193,4 +197,5 @@ func (w *Webhook) getSystemUIDs() ([]string, error) {
 type ChannelReq struct {
 	ChannelID   string `json:"channel_id"`
 	ChannelType uint8  `json:"channel_type"`
+	FromUID     string `json:"from_uid,omitempty"`
 }

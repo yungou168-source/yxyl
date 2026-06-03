@@ -109,15 +109,16 @@ func (m *managerDB) queryGroupMemberCountWithStatus(groupNo string, status int) 
 }
 
 type managerGroupModel struct {
-	GroupNo            string // 群编号
-	Name               string // 群名称
-	Notice             string // 群公告
-	Creator            string // 创建者uid
-	Status             int    // 群状态
-	Version            int64  // 版本号
-	Forbidden          int    // 是否全员禁言
-	Invite             int    // 是否开启邀请确认 0.否 1.是
-	ForbiddenAddFriend int    //群内禁止加好友
+	GroupNo             string // 群编号
+	Name                string // 群名称
+	Notice              string // 群公告
+	Creator             string // 创建者uid
+	Status              int    // 群状态
+	Version             int64  // 版本号
+	Forbidden           int    // 是否全员禁言
+	Invite              int    // 是否开启邀请确认 0.否 1.是
+	ForbiddenAddFriend  int    //群内禁止加好友
+	SendLimitPerMinute  int    // 每分钟发言次数限制（0表示不限制）
 	db.BaseModel
 }
 type managerGroupCountModel struct {

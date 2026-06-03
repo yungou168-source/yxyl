@@ -2958,28 +2958,30 @@ func (g *Group) getGroupInfo(groupNo string) (*Model, error) {
 // ---------- vo ----------
 
 type groupDetailResp struct {
-	GroupNo     string `json:"group_no"`  // 群编号
-	Name        string `json:"name"`      // 群名称
-	Notice      string `json:"notice"`    // 群公告
-	NoticePinned int   `json:"notice_pinned"` // 群公告是否置顶
-	Forbidden   int    `json:"forbidden"` // 是否全员禁言
-	CreatedAt   string `json:"created_at"`
-	UpdatedAt   string `json:"updated_at"`
-	MemberCount int64  `json:"member_count"` // 成员数量
-	Version     int64  `json:"version"`      // 群数据版本
+	GroupNo           string `json:"group_no"`      // 群编号
+	Name              string `json:"name"`           // 群名称
+	Notice            string `json:"notice"`         // 群公告
+	NoticePinned      int    `json:"notice_pinned"`  // 群公告是否置顶
+	Forbidden         int    `json:"forbidden"`      // 是否全员禁言
+	SendLimitPerMinute int    `json:"send_limit_per_minute"` // 每分钟发言次数限制（0表示不限制）
+	CreatedAt         string `json:"created_at"`
+	UpdatedAt         string `json:"updated_at"`
+	MemberCount       int64  `json:"member_count"` // 成员数量
+	Version           int64  `json:"version"`      // 群数据版本
 }
 
 func (g groupDetailResp) from(model *Model, memberCount int64) groupDetailResp {
 	return groupDetailResp{
-		GroupNo:       model.GroupNo,
-		Name:          model.Name,
-		Notice:        model.Notice,
-		NoticePinned:  model.NoticePinned,
-		Version:       model.Version,
-		Forbidden:     model.Forbidden,
-		MemberCount:   memberCount,
-		CreatedAt:     model.CreatedAt.String(),
-		UpdatedAt:     model.UpdatedAt.String(),
+		GroupNo:           model.GroupNo,
+		Name:              model.Name,
+		Notice:            model.Notice,
+		NoticePinned:      model.NoticePinned,
+		Version:           model.Version,
+		Forbidden:         model.Forbidden,
+		SendLimitPerMinute: model.SendLimitPerMinute,
+		MemberCount:       memberCount,
+		CreatedAt:         model.CreatedAt.String(),
+		UpdatedAt:         model.UpdatedAt.String(),
 	}
 }
 
