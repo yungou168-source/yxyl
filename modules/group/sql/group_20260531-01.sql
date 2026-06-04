@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS `group_notice` (
   `id`           bigint unsigned NOT NULL AUTO_INCREMENT PRIMARY KEY,
   `group_no`     varchar(100) NOT NULL DEFAULT '' COMMENT '群编号',
   `notice`       varchar(400) NOT NULL DEFAULT '' COMMENT '公告文本',
-  `message_id`   varchar(20) NOT NULL DEFAULT '' COMMENT '关联消息ID',
+  `message_id`   varchar(100) NOT NULL DEFAULT '' COMMENT '关联消息ID',
   `message_seq`  bigint unsigned NOT NULL DEFAULT 0 COMMENT '关联消息序列号',
   `pinned`       tinyint(1) NOT NULL DEFAULT 0 COMMENT '是否置顶：0-否，1-是',
   `operator_uid` varchar(40) NOT NULL DEFAULT '' COMMENT '操作者uid',

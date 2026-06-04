@@ -165,6 +165,13 @@ func (g *Group) setNoticePinned(c *wkhttp.Context) {
 		return
 	}
 
+	// 获取当前公告内容（用于随 IM 事件一起发送）
+	noticeContent := ""
+	noticeRecord, err := g.groupService.GetNotice(groupNo)
+	if err == nil && noticeRecord != nil {
+		noticeContent = noticeRecord.Notice
+	}
+
 	// 更新 group_notice 表的 pinned 字段
 	err = g.groupService.SetNoticePinned(groupNo, req.Pinned)
 	if err != nil {
@@ -173,8 +180,11 @@ func (g *Group) setNoticePinned(c *wkhttp.Context) {
 		return
 	}
 
-	// 同步更新 group 表的 notice_pinned 字段
+	// 同步更新 group 表的 notice_pinned 字段和 notice 字段（确保 ChannelGet 数据源回调返回最新公告）
 	groupModel.NoticePinned = req.Pinned
+	if noticeContent != "" {
+		groupModel.Notice = noticeContent
+	}
 	tx, err := g.ctx.DB().Begin()
 	if err != nil {
 		g.Error("开启事务失败！", zap.Error(err))
@@ -201,13 +211,16 @@ func (g *Group) setNoticePinned(c *wkhttp.Context) {
 		return
 	}
 
-	// 发送群公告置顶状态更新事件
+	// 发送群公告置顶状态更新事件（携带公告内容，以便客户端直接更新 UI）
 	g.ctx.SendGroupUpdate(&config.MsgGroupUpdateReq{
 		GroupNo:      groupNo,
 		Operator:     loginUID,
 		OperatorName: loginName,
 		Attr:         common.GroupAttrKeyNoticePinned,
-		Data:         map[string]string{common.GroupAttrKeyNoticePinned: strconv.Itoa(req.Pinned)},
+		Data: map[string]string{
+			common.GroupAttrKeyNoticePinned: strconv.Itoa(req.Pinned),
+			common.GroupAttrKeyNotice:      noticeContent,
+		},
 	})
 
 	c.ResponseOK()
