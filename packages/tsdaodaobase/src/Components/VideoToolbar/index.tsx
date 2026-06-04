@@ -119,6 +119,8 @@ export default class VideoToolbar extends Component<VideoToolbarProps, VideoTool
         content.width = width
         content.height = height
         content.size = file.size
+        // 设置文件扩展名，SDK 上传任务需要此字段来构造正确的上传路径
+        content.extension = ".mp4"
 
         const coverDataUrl = await this.generateCover()
         content.cover = coverDataUrl

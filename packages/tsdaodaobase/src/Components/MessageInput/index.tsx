@@ -3,7 +3,7 @@ import { MentionsInput, Mention, SuggestionDataItem } from 'react-mentions'
 import ConversationContext from "../Conversation/context";
 import clazz from 'classnames';
 import './mention.css'
-import { Channel, ChannelTypePerson, Subscriber } from "wukongimjssdk";
+import { Channel, ChannelTypePerson, Subscriber, ChannelInfoListener, WKSDK } from "wukongimjssdk";
 import hotkeys from 'hotkeys-js';
 import WKApp from "../../App";
 import "./index.css"
@@ -55,6 +55,7 @@ export default class MessageInput extends Component<MessageInputProps, MessageIn
     inputRef: any
     eventListener: any
     escKeyListener!: (e: KeyboardEvent) => void
+    private channelInfoListener!: ChannelInfoListener
     constructor(props: MessageInputProps) {
         super(props)
         this.toolbars = []
@@ -71,6 +72,20 @@ export default class MessageInput extends Component<MessageInputProps, MessageIn
             }
         };
         document.addEventListener("keydown", this.escKeyListener);
+
+        // 监听 channelInfo 变化，动态刷新发言频率限制配置
+        this.channelInfoListener = (channelInfo: any) => {
+            const ctx = this.props.context
+            if (!ctx) return
+            const channel = ctx.channel?.()
+            if (!channel) return
+            if (channelInfo.channel.isEqual(channel)) {
+                // channelInfo 更新了，发言频率限制会自动在下一次 send() 时通过 getSendLimitPerMinute() 读取最新值
+                // 无需额外操作，这里只记录日志便于调试
+                console.log(`[MessageInput] channelInfo updated for ${channel.getChannelKey()}, send_limit_per_minute=${channelInfo.orgData?.send_limit_per_minute}`)
+            }
+        }
+        WKSDK.shared().channelManager.addListener(this.channelInfoListener)
 
         if (props.onAddMention) {
             props.onAddMention(this.addMention.bind(this))
@@ -122,6 +137,10 @@ export default class MessageInput extends Component<MessageInputProps, MessageIn
 
         if (this.escKeyListener) {
             document.removeEventListener("keydown", this.escKeyListener)
+        }
+
+        if (this.channelInfoListener) {
+            WKSDK.shared().channelManager.removeListener(this.channelInfoListener)
         }
     }
 
@@ -179,7 +198,7 @@ export default class MessageInput extends Component<MessageInputProps, MessageIn
 
     /**
      * 读取当前频道的发言频率限制（次/分钟）
-     * 优先读 channelInfo.orgData.send_limit_per_minute，否则 fallback 到 0（不限制）
+     * 优先级：成员个人限制 > 频道默认限制 > 0（不限制）
      */
     getSendLimitPerMinute(): number {
         try {
@@ -188,6 +207,20 @@ export default class MessageInput extends Component<MessageInputProps, MessageIn
             const channel = ctx.channel?.()
             if (!channel) return 0
             const channelInfo = WKSDK.shared().channelManager.getChannelInfo(channel) as any
+            if (!channelInfo) return 0
+
+            // 优先检查成员个人限制（在群聊中，成员可被单独设置发言频率）
+            if (channel.channelType === 2) { // ChannelTypeGroup
+                const myUID = WKApp.loginInfo.uid
+                const subscriber = WKSDK.shared().channelManager.getSubscribe(channel, myUID)
+                const memberLimit = subscriber?.orgData?.send_limit_per_minute
+                if (typeof memberLimit === "number" && memberLimit > 0) {
+                    console.log(`[MessageInput] Using member-level rate limit: ${memberLimit} msg/min`)
+                    return memberLimit
+                }
+            }
+
+            // 退而检查频道级别限制
             const orgData = channelInfo?.orgData
             if (orgData && typeof orgData.send_limit_per_minute === "number") {
                 return Math.max(0, orgData.send_limit_per_minute)

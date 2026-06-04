@@ -94,7 +94,12 @@ export class UnknownCell extends MessageCell<any, UnknownVoiceState> {
 
     get isVideoType() {
         const content = this.props.message.content as UnknownContent
-        return content.realContentType === smallVideoContentType
+        if (content.realContentType === smallVideoContentType) {
+            return true
+        }
+        // 兜底：尝试从 contentObj 中解析视频数据
+        const obj = (content as any).contentObj || content
+        return !!(obj?.url || obj?.cover || obj?.size > 0 || obj?.width > 0 || obj?.height > 0 || obj?.second > 0)
     }
 
     get contentObj() {

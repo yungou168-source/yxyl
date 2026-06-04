@@ -92,6 +92,10 @@ contextBridge.exposeInMainWorld("profileAPI", {
   logout: (): Promise<{ closed: boolean; shouldQuit: boolean }> =>
     ipcRenderer.invoke("profile:logout"),
 
+  /** 退出登录（保留凭证+保留窗口，重新加载显示登录页） */
+  logoutKeepWindow: (): Promise<{ success: boolean; error?: string }> =>
+    ipcRenderer.invoke("profile:logout-keep-window"),
+
   /** 获取已保存的账号凭证（用户名和密码） */
   getCredentials: (uid: string): Promise<{ username?: string; password?: string } | null> =>
     ipcRenderer.invoke("profile:get-credentials", uid),
@@ -158,6 +162,7 @@ declare global {
       createNewWindow: (credentials?: { username: string; password: string }) => Promise<{ success: boolean; error?: string; tempUid?: string }>;
       switchAccount: (uid: string) => Promise<boolean>;
       logout: () => Promise<{ closed: boolean; shouldQuit: boolean }>;
+      logoutKeepWindow: () => Promise<{ success: boolean; error?: string }>;
       getCredentials: (uid: string) => Promise<{ username?: string; password?: string } | null>;
       saveLoginInfo: (uid: string, loginInfo: {
         appID?: string;

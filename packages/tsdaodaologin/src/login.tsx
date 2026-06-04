@@ -12,6 +12,7 @@ type LoginState = {
     confirmPasswordVisible: boolean;
     savedProfiles: SavedProfile[];
     loadingProfiles: boolean;
+    prefillPending: boolean;
 }
 
 type SavedProfile = {
@@ -42,16 +43,39 @@ class Login extends Component<LoginProps, LoginState> {
     }
 
     componentDidMount() {
-        this.loadSavedProfiles();
-        // 如果有预填凭证，自动填充到登录表单
+        // 如果有预填凭证（URL 参数传入），在 VM 就绪后自动登录
         const { prefillUsername, prefillPassword } = this.props;
         if (prefillUsername || prefillPassword) {
+            this.setState({ prefillPending: true });
+        }
+        this.loadSavedProfiles();
+    }
+
+    componentDidUpdate(prevProps: LoginProps, prevState: LoginState) {
+        // 当 _vm 就绪（首次渲染完成）且有待处理的预填凭证时，自动登录
+        if (this.state.prefillPending && !(prevState as any).vmReady && (this as any)._vm) {
             const vm = (this as any)._vm as LoginVM;
-            if (vm) {
-                if (prefillUsername) vm.username = prefillUsername;
-                if (prefillPassword) vm.password = prefillPassword;
-                // 手动触发一次渲染让 UI 显示填充的值
-                this.forceUpdate();
+            const { prefillUsername, prefillPassword } = this.props;
+            if (prefillUsername) vm.username = prefillUsername;
+            if (prefillPassword) vm.password = prefillPassword;
+            this.setState({ prefillPending: false });
+            // Electron 环境：自动触发登录
+            const isElectron = typeof window !== 'undefined' && !!(window as any).__POWERED_ELECTRON__;
+            if (isElectron) {
+                setTimeout(async () => {
+                    if (!vm.username || !vm.password) return;
+                    let fullPhone = vm.username;
+                    if (fullPhone.length === 11 && fullPhone.substring(0, 1) === "1") {
+                        fullPhone = `0086${fullPhone}`;
+                    } else if (!fullPhone.startsWith("+") && !fullPhone.startsWith("00")) {
+                        fullPhone = `00${fullPhone}`;
+                    }
+                    try {
+                        await vm.requestLoginWithUsernameAndPwd(fullPhone, vm.password);
+                    } catch (err: any) {
+                        console.error("[Login] Auto login failed:", err);
+                    }
+                }, 100);
             }
         }
     }
@@ -123,23 +147,13 @@ class Login extends Component<LoginProps, LoginState> {
         }
     };
 
-    /** 快速切换到已保存的账号 */
+    /** 快速切换到已保存的账号（自动填充并登录） */
     handleQuickLogin = async (profile: SavedProfile) => {
         if (!(window as any).__POWERED_ELECTRON__ || !(window as any).profileAPI) {
             Toast.error("非客户端环境，无法切换账号");
             return;
         }
         try {
-            const hasWindow = await (window as any).profileAPI.hasWindow(profile.uid).catch((err: any) => {
-                console.error("[Login] hasWindow failed:", err);
-                return false;
-            });
-            if (hasWindow) {
-                await (window as any).profileAPI.focusWindow(profile.uid).catch((err: any) => {
-                    console.error("[Login] focusWindow failed:", err);
-                });
-                return;
-            }
             // 获取已保存的凭证（用户名+密码）
             let credentials: { username?: string; password?: string } | null = null;
             try {
@@ -147,14 +161,44 @@ class Login extends Component<LoginProps, LoginState> {
             } catch (e) {
                 console.warn("[Login] getCredentials failed:", e);
             }
-            // 窗口不存在，创建新窗口并传入凭证
-            const result = await (window as any).profileAPI.createNewWindow(credentials).catch((err: any) => {
-                console.error("[Login] createNewWindow failed:", err);
-                return { success: false, error: "新建窗口失败" };
-            });
-            if (!result || !result.success) {
-                Toast.error((result as any)?.error || "新建窗口失败");
+
+            if (!credentials || !credentials.username || !credentials.password) {
+                // 没有记住密码，则创建新窗口让用户输入
+                const result = await (window as any).profileAPI.createNewWindow().catch((err: any) => {
+                    console.error("[Login] createNewWindow failed:", err);
+                    return { success: false, error: "新建窗口失败" };
+                });
+                if (!result || !result.success) {
+                    Toast.error((result as any)?.error || "新建窗口失败");
+                }
+                return;
             }
+
+            // 记住密码：自动填充凭证到 VM 并自动登录
+            const vm = (this as any)._vm as LoginVM;
+            if (!vm) {
+                Toast.error("登录组件未就绪");
+                return;
+            }
+
+            vm.username = credentials.username;
+            vm.password = credentials.password;
+            this.forceUpdate();
+
+            // 等待 UI 更新后自动触发登录
+            setTimeout(async () => {
+                try {
+                    let fullPhone = credentials!.username || "";
+                    if (fullPhone.length === 11 && fullPhone.substring(0, 1) === "1") {
+                        fullPhone = `0086${fullPhone}`;
+                    } else if (!fullPhone.startsWith("+") && !fullPhone.startsWith("00")) {
+                        fullPhone = `00${fullPhone}`;
+                    }
+                    await vm.requestLoginWithUsernameAndPwd(fullPhone, credentials!.password || "");
+                } catch (err: any) {
+                    Toast.error(err?.msg || err?.message || "登录失败");
+                }
+            }, 100);
         } catch (err) {
             console.error("[Login] handleQuickLogin failed:", err);
             Toast.error("切换账号失败");
@@ -302,8 +346,6 @@ class Login extends Component<LoginProps, LoginState> {
                                     </span>
                                     <input
                                         type="text"
-                                        inputMode="numeric"
-                                        pattern="[0-9]*"
                                         maxLength={11}
                                         placeholder="请输入手机号"
                                         className="wk-login-input-phone"
@@ -456,8 +498,6 @@ class Login extends Component<LoginProps, LoginState> {
                                     </span>
                                     <input
                                         type="text"
-                                        inputMode="numeric"
-                                        pattern="[0-9]*"
                                         maxLength={11}
                                         placeholder="请输入手机号"
                                         onChange={this.handleRegisterPhoneInput}

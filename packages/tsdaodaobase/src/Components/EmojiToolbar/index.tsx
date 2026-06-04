@@ -80,6 +80,9 @@ export default class EmojiToolbar extends Component<EmojiToolbarProps, EmojiTool
     }
 }
 
+const STICKER_CATEGORIES_CACHE_KEY = "emoji_sticker_categories";
+const STICKER_CATEGORIES_CACHE_TTL = 24 * 60 * 60 * 1000; // 24 hours
+
 interface EmojiPanelState {
     emojis: Emoji[]
     category: string
@@ -103,8 +106,36 @@ export class EmojiPanel extends Component<EmojiPanelProps, EmojiPanelState> {
             emojis: [],
             category: "emoji",
             stickers: [],
-            stickerCategories: [],
+            stickerCategories: this.loadStickerCategoriesFromCache(),
             stickerCategoriesLoading: false,
+        }
+    }
+
+    /** 从 localStorage 加载表情包分类缓存 */
+    private loadStickerCategoriesFromCache(): any[] {
+        try {
+            const cached = localStorage.getItem(STICKER_CATEGORIES_CACHE_KEY);
+            if (cached) {
+                const { data, timestamp } = JSON.parse(cached);
+                if (Date.now() - timestamp < STICKER_CATEGORIES_CACHE_TTL) {
+                    return data || [];
+                }
+            }
+        } catch (e) {
+            console.warn("[EmojiPanel] loadStickerCategoriesFromCache failed:", e);
+        }
+        return [];
+    }
+
+    /** 保存表情包分类到 localStorage */
+    private saveStickerCategoriesToCache(categories: any[]): void {
+        try {
+            localStorage.setItem(STICKER_CATEGORIES_CACHE_KEY, JSON.stringify({
+                data: categories,
+                timestamp: Date.now(),
+            }));
+        } catch (e) {
+            console.warn("[EmojiPanel] saveStickerCategoriesToCache failed:", e);
         }
     }
 
@@ -112,7 +143,9 @@ export class EmojiPanel extends Component<EmojiPanelProps, EmojiPanelState> {
         this.setState({
             emojis: this.emojiService.getAllEmoji()
         })
-        // 每次挂载都重新拉取一次表情包分类，避免出现"重新登录才显示"的问题
+        // 优先从本地缓存加载显示，后台异步刷新
+        this.requestStickerCategory(false)
+        // 强制重新请求最新数据（登录后或切换账号时需要更新）
         this.requestStickerCategory(true)
     }
 
@@ -125,7 +158,10 @@ export class EmojiPanel extends Component<EmojiPanelProps, EmojiPanelState> {
         if (!force && this.state.stickerCategories.length > 0) return
         this.setState({ stickerCategoriesLoading: true })
         WKApp.dataSource.commonDataSource.userStickerCategory().then((result) => {
-            this.setState({ stickerCategories: result || [], stickerCategoriesLoading: false })
+            const categories = result || [];
+            this.setState({ stickerCategories: categories, stickerCategoriesLoading: false })
+            // 保存到本地缓存
+            this.saveStickerCategoriesToCache(categories)
         }).catch((err) => {
             console.error("[EmojiPanel] userStickerCategory failed:", err)
             this.setState({ stickerCategoriesLoading: false })

@@ -1,26 +1,21 @@
 
 :root {
-    --wk-conversation-footer: 605px;
+    --wk-conversation-footer: auto;
     --wk-height-conversation-replyview: 50px;
 }
 
 .wk-conversation {
     width: 100%;
     height: 100%;
-    display: grid;
-    grid-template-rows: 1fr auto;
-}
-
-
-.wk-conversation-hasreply {
-
+    display: flex;
+    flex-direction: column;
 }
 
 
 .wk-conversation-content {
     width: 100%;
     min-height: 0;
-    height: 100%;
+    flex: 1;
     position: relative;
     overflow-y: auto;
     overflow-x: hidden;
@@ -31,7 +26,6 @@ body[theme-mode=dark] .wk-conversation-content {
 }
 
 .wk-conversation-hasreply .wk-conversation-content {
-    /* 已由 flex 布局自动处理高度，无需手动计算 */
 }
 
 .wk-conversation-messages {
@@ -64,11 +58,8 @@ body[theme-mode=dark] .wk-conversation-content {
     flex-direction: column;
 }
 
-
-
 .wk-conversation-footer-content {
     width: 100%;
-    height: 100%;
 }
 
 .wk-conversation-chattoolbars {
@@ -112,8 +103,9 @@ body[theme-mode=dark] .wk-conversation-content {
 
 .wk-replyview {
     width: 100%;
-    height: 100%;
+    height: var(--wk-height-conversation-replyview);
     display: flex;
+    flex-shrink: 0;
 }
 
 .wk-replyview-content {
@@ -123,6 +115,7 @@ body[theme-mode=dark] .wk-conversation-content {
     flex-direction: column;
     margin-left: 15px;
     color: var(--wk-color-font-tip);
+    overflow: hidden;
 }
 
 .wk-replyview-content-msg {
@@ -153,9 +146,10 @@ body[theme-mode=dark] .wk-conversation-content {
 }
 
 .wk-conversation-topview {
-    transform: translate3d(0, 100%, 0);
-    transition: transform var(--wk-layer-transition);
-    background-color: white;
+    flex-shrink: 0;
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.2s ease;
 }
 
 body[theme-mode=dark] .wk-conversation-topview {
@@ -163,10 +157,7 @@ body[theme-mode=dark] .wk-conversation-topview {
 }
 
 .wk-conversation-hasreply .wk-conversation-topview {
-    transform: translate3d(0,  0, 0);
-    height: var(--wk-height-conversation-replyview);
-    box-shadow: 0.3rem -0.2rem 0.8rem 0.05rem rgb(114 114 114 / 5%);
-    border-left: none;
+    max-height: var(--wk-height-conversation-replyview);
 }
 
 .wk-conversation-hasreply .wk-messageinput-box {
@@ -186,24 +177,20 @@ body[theme-mode=dark] .wk-conversation-topview {
 
 
 .wk-conversation-multiplepanel {
-    height: var(--wk-conversation-footer);
+    flex-shrink: 0;
     background-color: var(--wk-color-secondary);
     width: 100%;
     z-index: 999;
-    position: absolute;
-    bottom: 0px;
-    transform: translate3d(0, var(--wk-conversation-footer), 0);
-    transition: transform var(--wk-layer-transition);
+    position: relative;
 }
 
 .wk-conversation-multiplepanel-show {
-    transform: translate3d(0, 0, 0);
 
 }
 
 .wk-multiplepanel {
     width: 100%;
-    height: 100%;
+    height: 160px;
 }
 
 .wk-multiplepanel-content {

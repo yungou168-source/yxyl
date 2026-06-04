@@ -77,7 +77,6 @@ import { ChannelSettingManager } from "./Service/ChannelSetting";
 import { DefaultEmojiService } from "./Service/EmojiService";
 import IconClick from "./Components/IconClick";
 import EmojiToolbar from "./Components/EmojiToolbar";
-import VideoToolbar from "./Components/VideoToolbar";
 import MergeforwardContent, { MergeforwardCell } from "./Messages/Mergeforward";
 import { UserInfoRouteData } from "./Components/UserInfo/vm";
 import { IconAlertCircle } from "@douyinfe/semi-icons";
@@ -572,14 +571,7 @@ export default class BaseModule implements IModule {
         ></ImageToolbar>
       );
     });
-    WKApp.endpoints.registerChatToolbar("chattoolbar.video", (ctx) => {
-      return (
-        <VideoToolbar
-          icon={require("./assets/toolbars/func_upload_file.png")}
-          conversationContext={ctx}
-        ></VideoToolbar>
-      );
-    });
+    // Note: chattoolbar.video (file transfer) has been removed as per requirement
   }
 
   registerChatMenus() {

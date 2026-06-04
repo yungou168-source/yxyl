@@ -20,6 +20,28 @@ export class ConversationVM extends ProviderListener {
   refreshing: boolean = false;
   error: string = "";
 
+  /** 头像版本标签缓存，初始化时从 localStorage 恢复，避免切换标签时头像全部重新加载 */
+  private avatarTagMap: Map<string, string> = new Map();
+
+  constructor() {
+    super();
+    // 页面刷新时，从 localStorage 恢复所有已缓存的头像版本标签
+    this.restoreAvatarTags();
+  }
+
+  /** 从 localStorage 恢复头像版本标签 */
+  private restoreAvatarTags(): void {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith("channelAvatarTag:")) {
+        const value = localStorage.getItem(key);
+        if (value) {
+          this.avatarTagMap.set(key, value);
+        }
+      }
+    }
+  }
+
   didMount(): void {
     this.loadConversations();
     this.setupListeners();
@@ -33,14 +55,25 @@ export class ConversationVM extends ProviderListener {
   private cmdListener: ((cmd: string, param: any) => void) | null = null;
 
   private setupListeners(): void {
-    // 监听频道信息变更（头像更新）
+    // 监听频道信息变更（头像更新 + 置顶状态变更）
     this.channelListener = (channelInfo: any) => {
       const idx = this.conversations.findIndex(
         (c) => c.channelID === channelInfo.channelID && c.channelType === channelInfo.channelType
       );
       if (idx !== -1) {
+        let needsSort = false;
         if (channelInfo.logo) {
           this.conversations[idx].avatar = channelInfo.logo;
+        }
+        // 监听置顶状态变更，重新排序
+        if (typeof channelInfo.top === "boolean") {
+          if (this.conversations[idx].top !== channelInfo.top) {
+            this.conversations[idx].top = channelInfo.top;
+            needsSort = true;
+          }
+        }
+        if (needsSort) {
+          this.sortConversations();
         }
         this.notifyListener();
       }
@@ -110,6 +143,8 @@ export class ConversationVM extends ProviderListener {
         { "msg_count": 1 }
       );
       this.parseConversations(resp);
+      // refresh 后也需要排序（可能置顶状态在同步中被更新）
+      this.sortConversations();
     } catch (err: any) {
       console.error("[ConversationVM] refresh error:", err);
       Toast.error("刷新失败");
@@ -188,6 +223,20 @@ export class ConversationVM extends ProviderListener {
         mute: conv.mute === 1,
       } as ConversationItem;
     });
+
+    // 关键修复：置顶会话排序，确保置顶会话始终在最上方
+    this.sortConversations();
+  }
+
+  /** 按置顶状态 + 时间戳排序：置顶会话在上，时间越新越靠前 */
+  private sortConversations(): void {
+    this.conversations = this.conversations.sort((a, b) => {
+      // 置顶会话优先
+      if (a.top && !b.top) return -1;
+      if (!a.top && b.top) return 1;
+      // 同等优先级按时间倒序（时间越大越靠前）
+      return b.timestamp - a.timestamp;
+    });
   }
 
   async deleteConversation(item: ConversationItem): Promise<void> {
@@ -219,8 +268,6 @@ export class ConversationVM extends ProviderListener {
       console.error("[ConversationVM] clearUnread error:", err);
     }
   }
-
-  private avatarTagMap: Map<string, string> = new Map();
 
   getAvatarURL(item: ConversationItem): string {
     const baseURL = WKApp.apiClient.config.apiURL;

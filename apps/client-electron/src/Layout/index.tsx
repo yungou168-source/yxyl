@@ -101,9 +101,20 @@ export default function AppLayout() {
     setCurrentTab("home");
   }, []);
 
-  const handleLogout = useCallback(() => {
-    WKApp.loginInfo.logout();
-    WKApp.shared.logout();
+  const handleLogout = useCallback(async () => {
+    if ((window as any).__POWERED_ELECTRON__ && (window as any).profileAPI) {
+      try {
+        await (window as any).profileAPI.logoutKeepWindow();
+        window.location.reload();
+      } catch (err) {
+        console.error("[Layout] 退出登录失败:", err);
+        WKApp.loginInfo.logout();
+        WKApp.shared.logout();
+      }
+    } else {
+      WKApp.loginInfo.logout();
+      WKApp.shared.logout();
+    }
   }, []);
 
   const handleBackToProfile = useCallback(() => {

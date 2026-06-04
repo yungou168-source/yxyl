@@ -183,9 +183,20 @@ export class TabNormalScreen extends Component<TabNormalScreenProps> {
             添加账号
           </li>
           <li
-            onClick={() => {
+            onClick={async () => {
               vm.settingSelected = false;
-              WKApp.shared.logout();
+              if (!(window as any).__POWERED_ELECTRON__ || !(window as any).profileAPI) {
+                Toast.warning("仅桌面端支持此功能");
+                return;
+              }
+              try {
+                await (window as any).profileAPI.logoutKeepWindow();
+                // 主进程清除登录态后，reload 让登录页重新读取凭证
+                window.location.reload();
+              } catch (err) {
+                console.error("[TabNormalScreen] 退出登录失败:", err);
+                Toast.error("退出登录失败，请重试");
+              }
             }}
           >
             退出登录

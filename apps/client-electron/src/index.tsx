@@ -81,37 +81,7 @@ try {
   logErr("Failed to load login info:", e);
 }
 
-// 关键修复：当 localStorage 拿不到登录态时（例如新建账号窗口登录成功后切换到真实 uid 窗口，
-// 临时 partition 已被销毁），从主进程按真实 uid 拉取之前保存的登录信息。
-// 这样可以避免"重新登录才能发送消息"的问题。
-(async () => {
-  try {
-    if (!(window as any).__POWERED_ELECTRON__ || !(window as any).profileAPI) return;
-    if (WKApp.loginInfo.isLogined()) return; // 已经从 localStorage 恢复，无需再查主进程
-
-    const params = new URLSearchParams(window.location.search);
-    const currentUid = params.get("uid");
-    if (!currentUid || currentUid.startsWith("__new__")) return; // 临时窗口：等待用户登录
-
-    const saved = await (window as any).profileAPI.getLoginInfo(currentUid);
-    if (saved && saved.token) {
-      WKApp.loginInfo.appID = saved.appID || "";
-      WKApp.loginInfo.uid = saved.uid || currentUid;
-      WKApp.loginInfo.token = saved.token;
-      WKApp.loginInfo.shortNo = saved.shortNo || "";
-      WKApp.loginInfo.name = saved.name || "";
-      WKApp.loginInfo.sex = saved.sex ?? 0;
-      WKApp.loginInfo.payPasswordChanged = saved.payPasswordChanged || 0;
-      // 持久化到 localStorage（当前 partition 已经有 sid），方便后续启动也能命中
-      WKApp.loginInfo.save();
-      log(`[DEBUG] Login info restored from main process for uid=${currentUid}, token=${saved.token.slice(0, 8)}...`);
-    } else {
-      log(`[DEBUG] No saved login info found in main process for uid=${currentUid}`);
-    }
-  } catch (e) {
-    logErr("Failed to restore login info from main process:", e);
-  }
-})();
+// 新账号登录后，主进程会按 uid 创建独立窗口，后续打开时通过 URL 参数传递 uid，startup() 中会从主进程恢复登录态
 
 // LoginModule 需要立即初始化，因为它在登录页面也需要注册路由
 // 但 LoginModule 不依赖 baseContext，所以可以安全地提前初始化

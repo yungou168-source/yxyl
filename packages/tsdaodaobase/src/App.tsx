@@ -308,10 +308,55 @@ export default class WKApp extends ProviderListener {
       }
     };
 
+    // 从URL参数中获取当前窗口的uid
+    const getCurrentUidFromURL = (): string | undefined => {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        return params.get("uid") || undefined;
+      } catch {
+        return undefined;
+      }
+    };
+
+    // 尝试从主进程恢复登录态（解决多账号切换时localStorage为空的问题）
+    // 这个IIFE会在 isLogined() 检查之前同步执行，确保登录态在 startMain() 之前就准备好
+    (async () => {
+      try {
+        if (!(window as any).__POWERED_ELECTRON__ || !(window as any).profileAPI) return;
+        if (WKApp.loginInfo.isLogined()) return; // localStorage 已有登录态，无需处理
+
+        const currentUid = getCurrentUidFromURL();
+        if (!currentUid || currentUid.startsWith("__new__")) return; // 临时窗口：等待用户登录
+
+        const saved = await (window as any).profileAPI.getLoginInfo(currentUid);
+        if (saved && saved.token) {
+          WKApp.loginInfo.appID = saved.appID || "";
+          WKApp.loginInfo.uid = saved.uid || currentUid;
+          WKApp.loginInfo.token = saved.token;
+          WKApp.loginInfo.shortNo = saved.shortNo || "";
+          WKApp.loginInfo.name = saved.name || "";
+          WKApp.loginInfo.sex = saved.sex ?? 0;
+          WKApp.loginInfo.payPasswordChanged = saved.payPasswordChanged || 0;
+          // 持久化到 localStorage，方便后续刷新页面时能从本地读取
+          WKApp.loginInfo.save();
+          console.log(`[Shared] Login info restored from main process for uid=${currentUid}`);
+
+          // 登录态恢复后，立即启动主流程
+          this.startMain();
+        } else {
+          console.log(`[Shared] No saved login info found in main process for uid=${currentUid}`);
+        }
+      } catch (e) {
+        console.error("[Shared] Failed to restore login info from main process:", e);
+      }
+    })();
+
     WKApp.endpoints.addOnLogin(() => {
       this.startMain();
     });
 
+    // 只有当 loginInfo.load() 能读到登录态（本地或上面 async 恢复后）才启动
+    // 注意：async IIFE 内部已调用 this.startMain()，这里只在有本地登录态时调用
     if (WKApp.loginInfo.isLogined()) {
       this.startMain();
     }
