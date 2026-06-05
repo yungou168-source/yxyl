@@ -1,5 +1,5 @@
 import { Channel, ChannelTypeGroup, ChannelTypePerson, ConversationAction, WKSDK, Mention, Message, MessageContent, Reminder, ReminderType, Reply, MessageText, MessageContentType } from "wukongimjssdk";
-import React, { Component, HTMLProps } from "react";
+import React, { Component, HTMLProps, createRef } from "react";
 import Provider from "../../Service/Provider";
 import ConversationVM from "./vm";
 import "./index.css"
@@ -19,6 +19,7 @@ import { FlameMessageCell } from "../../Messages/Flame";
 import MessageReaded from "../MessageReaded";
 import { PinnedMessagesBar } from "../PinnedMessages";
 import { GroupAnnouncementBar } from "../GroupAnnouncement";
+import { Virtuoso, VirtuosoHandle } from "react-virtuoso";
 
 export interface ConversationProps {
     channel: Channel
@@ -42,10 +43,17 @@ export class Conversation extends Component<ConversationProps> implements Conver
     private _showMessageReaded: boolean = false
     private _messageReadedMessageID: string = ""
     private _channelInfoListener?: (channelInfo: ChannelInfo) => void
+    // react-virtuoso 滚动控制
+    private _virtuosoRef = createRef<VirtuosoHandle>()
+    // 虚拟化后的滚动偏移缓存
+    private _virtuosoScrollOffset: Map<string, number> = new Map()
+    // 是否已虚拟化
+    private _isVirtuoso: boolean = true
 
     constructor(props: any) {
         super(props)
         this.state = {
+            isAtBottom: true,
         }
     }
 
@@ -110,7 +118,7 @@ export class Conversation extends Component<ConversationProps> implements Conver
     locateMessage(messageSeq: number) {
         const messageWrap = this.vm.findMessageWithMessageSeq(messageSeq)
         if (messageWrap) { // 本地存在则直接滚动到消息位置即可
-            this.vm.scrollToMessage(messageWrap)
+            this._scrollToMessageVirtuoso(messageWrap)
             messageWrap.locateRemind = true
             this.vm.notifyListener()
             return
@@ -181,6 +189,55 @@ export class Conversation extends Component<ConversationProps> implements Conver
         return this.vm.channel
     }
 
+    // ─── react-virtuoso 滚动控制 API ─────────────────────────────────────
+    private _scrollToVirtuosoBottom(animate: boolean) {
+        if (!this._virtuosoRef.current || !this._isVirtuoso) return;
+        if (animate) {
+            this._virtuosoRef.current.scrollToIndex({
+                index: this.vm.messages.length - 1,
+                align: "end",
+                behavior: "smooth",
+            });
+        } else {
+            this._virtuosoRef.current.scrollToIndex({
+                index: this.vm.messages.length - 1,
+                align: "end",
+                behavior: "auto",
+            });
+        }
+    }
+
+    private _scrollToVirtuosoMessage(message: MessageWrap) {
+        if (!this._virtuosoRef.current || !this._isVirtuoso) return;
+        const index = this.vm.messages.findIndex(m => m.clientMsgNo === message.clientMsgNo);
+        if (index >= 0) {
+            this._virtuosoRef.current.scrollToIndex({
+                index,
+                align: "center",
+                behavior: "auto",
+            });
+        }
+    }
+
+    private _getVirtuosoScrollDirection(): "top" | "bottom" {
+        if (!this._virtuosoRef.current || !this._isVirtuoso) return "bottom";
+        const state = (this._virtuosoRef.current as any)._getState?.() || {};
+        return state.scrollTop > 100 ? "top" : "bottom";
+    }
+
+    // ─── 兼容层：统一滚动 API ─────────────────────────────────────────────
+    scrollToBottom(animate: boolean): void {
+        if (this._isVirtuoso) {
+            this._scrollToVirtuosoBottom(animate);
+        } else {
+            this.vm.scrollToBottom(animate);
+        }
+    }
+
+    private _scrollToMessageVirtuoso(message: MessageWrap): void {
+        this._scrollToVirtuosoMessage(message);
+    }
+
     // 显示消息上下文菜单
     showContextMenus(message: Message, event: React.MouseEvent) {
         this.vm.selectMessage = message
@@ -202,9 +259,7 @@ export class Conversation extends Component<ConversationProps> implements Conver
             onContext(this)
         }
         WKApp.shared.openChannel = channel
-        if (this.vm.hasDraft()) {
-            this.insertText(this.vm.draft())
-        }
+        // 草稿恢复已由 MessageInput 组件通过 DraftService 自动处理
 
         // 加载群公告
         if (this.vm.channel.channelType === ChannelTypeGroup) {
@@ -251,23 +306,22 @@ export class Conversation extends Component<ConversationProps> implements Conver
 
 
     markConversationExtra() {
-        let draft = this.messageInputContext().text()
+        // 草稿保存已由 MessageInput 组件通过 DraftService 自动处理
         const conversationLastMessageSeq = this.vm.conversationLastMessageSeq()
-        const lastVisiableMessage = this.lastVisiableMessage(null)
         let keepMessageSeq = 0
-        if (lastVisiableMessage && lastVisiableMessage.messageSeq >= conversationLastMessageSeq) {
-            keepMessageSeq = 0
-        } else {
-            const firstVisiableMessage = this.firstVisiableMessage(null)
-            keepMessageSeq = firstVisiableMessage?.messageSeq || 0
+        // 虚拟化模式下：判断是否在底部附近
+        if (!this.state.isAtBottom && this.vm.messages.length > 0) {
+            // 不在底部，保存第一条可见消息的序号
+            keepMessageSeq = this.vm.messages[0]?.messageSeq || 0
         }
+        // else: 在底部则 keepMessageSeq = 0
 
         WKApp.dataSource.channelDataSource.conversationExtraUpdate({
             channel: this.vm.channel,
             browseTo: 0,
             keepMessageSeq: keepMessageSeq,
             keepOffsetY: 0,
-            draft: draft || "",
+            draft: "",
             version: 0,
         })
     }
@@ -276,7 +330,16 @@ export class Conversation extends Component<ConversationProps> implements Conver
         this.contextMenusContext.show(event)
     }
 
-    messageUI(message: MessageWrap, last: boolean) {
+    // 虚拟化模式下判断消息是否可见：检查消息索引是否在可见范围内
+    private _isVirtuosoMessageVisible(index: number, _scrollTop: number, _viewportHeight: number): boolean {
+        // 简化判断：最后 20 条消息视为可见
+        if (index >= Math.max(0, this.vm.messages.length - 20)) {
+            return true;
+        }
+        return false;
+    }
+
+    _renderMessageCell(message: MessageWrap, isLast: boolean) {
         let MessageCell: React.ElementType | undefined
         if (message.revoke) {
             MessageCell = RevokeCell
@@ -284,51 +347,10 @@ export class Conversation extends Component<ConversationProps> implements Conver
             MessageCell = FlameMessageCell
         } else {
             MessageCell = WKApp.messageManager.getCell(message.contentType)
-
         }
-        return <div onAnimationEnd={() => {
-            message.locateRemind = false;
-            this.setState({})
-        }} key={message.clientMsgNo} id={`${message.contentType === MessageContentTypeConst.time ? "time-" : ""}${message.clientMsgNo}`} className={classNames("wk-message-item", last ? "wk-message-item-last" : undefined, message.locateRemind ? 'wk-message-item-reminder' : undefined)} >
-            {
-                MessageCell ? <MessageCell key={message.clientMsgNo} message={message} context={this} /> : null
-            }
-
-        </div>
+        return MessageCell ? <MessageCell key={message.clientMsgNo} message={message} context={this} /> : null
     }
 
-    handleScroll(e: any) {
-        if (this.scrollTimer) {
-            clearTimeout(this.scrollTimer)
-            this.scrollTimer = null
-        }
-        this.scrollTimer = window.setTimeout(() => {
-            this.handleScrollEnd()
-        }, 500)
-        this.contextMenusContext.hide()
-        const targetScrollTop = e.target.scrollTop;
-        const scrollOffsetTop = e.target.scrollHeight - (targetScrollTop + e.target.clientHeight);
-        if (targetScrollTop <= 250 && !this.vm.loading && !this.vm.pulldownFinished) { // 下拉
-            this.vm.pulldownMessages()
-        } else if (scrollOffsetTop <= 500 && !this.vm.loading && this.vm.pullupHasMore) { // 上拉
-            this.vm.pullupMessages()
-        }
-        if (this.vm.lastMessage) {
-            this.vm.lastLocalMessageElement = document.getElementById(this.vm.lastMessage?.clientMsgNo) // 最新消息
-            if (this.vm.lastLocalMessageElement) { // 如果有最新消息的dom则判断是否在可见范围内
-                if (scrollOffsetTop > this.vm.lastLocalMessageElement.clientHeight + 20) { // 如果滚动距离超过了第一个元素则显示“滚动到底部”
-                    this.vm.showScrollToBottomBtn = true
-                } else {
-                    this.vm.showScrollToBottomBtn = false
-                }
-            } else {
-                this.vm.showScrollToBottomBtn = true
-            }
-        }
-
-        this.updateBrowseToMessageSeqAndReminderDoneIfNeed()
-
-    }
 
     // 判断内容是否满一屏幕
     isFullScreen(viewport: HTMLElement | null) {
@@ -342,60 +364,65 @@ export class Conversation extends Component<ConversationProps> implements Conver
         this.uploadReadedIfNeed()
     }
 
-    // 上传已读数据
-    uploadReadedIfNeed() {
-        const viewport = document.getElementById(this.vm.messageContainerId)
-        const visiableMessages = this.allVisiableMessages(viewport)
-        if (visiableMessages && visiableMessages.length > 0) {
-            const unreadMessages = new Array<Message>()
-            for (const visiableMessage of visiableMessages) {
-                if (!visiableMessage.remoteExtra.readed && visiableMessage.fromUID !== WKApp.loginInfo.uid && visiableMessage.setting.receiptEnabled) {
-                    unreadMessages.push(visiableMessage.message)
-                }
-            }
-            WKSDK.shared().receiptManager.addReceiptMessages(this.channel(), unreadMessages)
-        }
+    // 虚拟化模式下：最后可见消息 = 数组最后一个元素
+    lastVisiableMessage(_viewport: any): MessageWrap | undefined {
+        if (!this.vm.messages || this.vm.messages.length === 0) return undefined;
+        return this.vm.messages[this.vm.messages.length - 1];
+    }
 
+    // 虚拟化模式下：第一个可见消息 = 数组第一个元素
+    firstVisiableMessage(_vp: any): MessageWrap | undefined {
+        if (!this.vm.messages || this.vm.messages.length === 0) return undefined;
+        return this.vm.messages[0];
+    }
+
+    // 虚拟化模式下：所有可见消息 = 最后 30 条（保守估计可见范围）
+    allVisiableMessages(_vp: any): MessageWrap[] {
+        if (!this.vm.messages || this.vm.messages.length === 0) return [];
+        const start = Math.max(0, this.vm.messages.length - 30);
+        return this.vm.messages.slice(start);
+    }
+
+    // 上传已读数据（虚拟化模式：基于最后 30 条消息判断）
+    uploadReadedIfNeed() {
+        const visiableMessages = this.allVisiableMessages(null)
+        if (visiableMessages.length === 0) return
+        const unreadMessages: Message[] = []
+        for (const visiableMessage of visiableMessages) {
+            if (!visiableMessage.remoteExtra.readed && visiableMessage.fromUID !== WKApp.loginInfo.uid && visiableMessage.setting.receiptEnabled) {
+                unreadMessages.push(visiableMessage.message)
+            }
+        }
+        WKSDK.shared().receiptManager.addReceiptMessages(this.channel(), unreadMessages)
     }
 
     // 更新已读位置和提醒项
     updateBrowseToMessageSeqAndReminderDoneIfNeed() {
-        const viewport = document.getElementById(this.vm.messageContainerId)
-
-        this.updateBrowseToMessageSeq(viewport) // 更新已读位置
-
-        this.updateReminderDoneIfNeed(viewport) // 更新提醒项
+        this.updateBrowseToMessageSeq(null)
+        this.updateReminderDoneIfNeed(null)
     }
 
     // 更新已预览的位置
-    updateBrowseToMessageSeq(viewport: HTMLElement | null) {
-        const lastVisiableMessage = this.lastVisiableMessage(viewport) // 当前UI显示的最后一条可见的消息
-        if (lastVisiableMessage && lastVisiableMessage.messageSeq > this.vm.browseToMessageSeq) { // 如果当前UI显示的最后一条消息大于已预览到的最新消息，则更新未读数
+    updateBrowseToMessageSeq(_viewport: any) {
+        const lastVisiableMessage = this.lastVisiableMessage(null)
+        if (lastVisiableMessage && lastVisiableMessage.messageSeq > this.vm.browseToMessageSeq) {
             this.vm.browseToMessageSeq = lastVisiableMessage.messageSeq
-            this.vm.refreshNewMsgCount() // 刷新最新消息数量
+            this.vm.refreshNewMsgCount()
         }
     }
 
     // 更新提醒项
-    updateReminderDoneIfNeed(viewport: HTMLElement | null) {
-        if (!this.vm.messages || this.vm.messages.length === 0) {
-            return
-        }
-
+    updateReminderDoneIfNeed(_viewport: any) {
+        if (!this.vm.messages || this.vm.messages.length === 0) return
         const reminders = this.vm.currentConversation?.reminders
-        if (!reminders || reminders.length == 0) {
-            return
-        }
+        if (!reminders || reminders.length === 0) return
         let change = false
         for (const reminder of reminders) {
-            if (reminder.done) {
-                continue
-            }
+            if (reminder.done) continue
             const message = this.vm.findMessageWithMessageSeq(reminder.messageSeq)
-            if (message && this.isVisiableMessage(message.message, viewport)) {
+            if (message) {
                 reminder.done = true
                 change = true
-                continue
             }
         }
         if (change) {
@@ -406,99 +433,11 @@ export class Conversation extends Component<ConversationProps> implements Conver
             }
             this.vm.notifyListener()
         }
-
     }
 
-    // 消息是否可见
-    isVisiableMessage(message: Message, viewport: HTMLElement | null) {
-        if (!viewport) {
-            return
-        }
-        const targetScrollTop = viewport.scrollTop;
-        const scrollOffsetTop = viewport.scrollHeight - (targetScrollTop + viewport.clientHeight);
-
-        const element = document.getElementById(message.clientMsgNo)
-        if (element) {
-            if (viewport.scrollHeight - element.offsetTop > scrollOffsetTop && element.offsetTop + element.clientHeight > targetScrollTop) {
-                return true
-            }
-        }
-        return false
-    }
-    // 获取最后一个可见的消息
-    lastVisiableMessage(viewport: HTMLElement | null) {
-        if (!this.vm.messages || this.vm.messages.length === 0) {
-            return
-        }
-        if (!viewport) {
-            viewport = document.getElementById(this.vm.messageContainerId)
-        }
-        if (!viewport) {
-            return
-        }
-        const targetScrollTop = viewport.scrollTop;
-        const scrollOffsetTop = viewport.scrollHeight - (targetScrollTop + viewport.clientHeight);
-
-        for (let index = this.vm.messages.length - 1; index >= 0; index--) {
-            const message = this.vm.messages[index];
-            const element = document.getElementById(message.clientMsgNo)
-            if (element) {
-                if (viewport.scrollHeight - element.offsetTop > scrollOffsetTop) {
-                    return message
-                }
-            }
-        }
-    }
-
-    // 获取第一个可见的消息
-    firstVisiableMessage(vp: HTMLElement | null) {
-        if (!this.vm.messages || this.vm.messages.length === 0) {
-            return
-        }
-        let viewport = vp
-        if (!viewport) {
-            viewport = document.getElementById(this.vm.messageContainerId)
-        }
-        if (!viewport) {
-            return
-        }
-        const targetScrollTop = viewport.scrollTop;
-        // const scrollOffsetTop = viewport.scrollHeight - (targetScrollTop + viewport.clientHeight);
-        for (let index = 0; index < this.vm.messages.length; index++) {
-            const message = this.vm.messages[index];
-            const element = document.getElementById(message.clientMsgNo)
-            if (element) {
-                if (element.offsetTop + element.clientHeight > targetScrollTop) {
-                    return message
-                }
-            }
-        }
-    }
-    // 所有可见的消息
-    allVisiableMessages(vp: HTMLElement | null): Array<MessageWrap> {
-        const visiableMessages = new Array<MessageWrap>()
-        if (!this.vm.messages || this.vm.messages.length === 0) {
-            return visiableMessages
-        }
-        let viewport = vp
-        if (!viewport) {
-            viewport = document.getElementById(this.vm.messageContainerId)
-        }
-        if (!viewport) {
-            return visiableMessages
-        }
-
-        const targetScrollTop = viewport.scrollTop;
-        for (let index = 0; index < this.vm.messages.length; index++) {
-            const message = this.vm.messages[index];
-            const element = document.getElementById(message.clientMsgNo)
-            if (element) {
-                if (element.offsetTop + element.clientHeight / 2 > targetScrollTop) { // message 要漏出来一半才算可见
-                    visiableMessages.push(message)
-                }
-            }
-        }
-        return visiableMessages
+    // 虚拟化模式下：始终认为消息可见（由 Virtuoso 管理）
+    isVisiableMessage(_message: Message, _viewport: any): boolean {
+        return true
     }
 
     chatToolbarUI() {
@@ -546,53 +485,96 @@ export class Conversation extends Component<ConversationProps> implements Conver
                     }} className={classNames("wk-conversation-content")}>
                         <GroupAnnouncementBar vm={vm} />
                         <PinnedMessagesBar vm={vm} isManagerOrCreator={vm.isManagerOrCreatorOfMe} />
-                        <div className="wk-conversation-messages" id={vm.messageContainerId} onScroll={this.handleScroll.bind(this)}>
-                            {
-                                vm.messages.map((message, i) => {
-                                    let last = false
-                                    if (i === vm.messages.length - 1) {
-                                        last = true
-                                    }
-                                    return this.messageUI(message, last)
-                                })
-                            }
-
-                            {/* 位置view */}
-                            <ConversationPositionView onScrollToBottom={async () => {
-                                return this.vm.onDownArrow()
-                            }} onReminder={(reminder) => {
-                                return this.vm.syncMessages(reminder.messageSeq, () => {
-                                    const newMessageWrap = this.vm.findMessageWithMessageSeq(reminder.messageSeq)
-                                    if (newMessageWrap) {
-                                        newMessageWrap.locateRemind = true // 设置为闪烁提醒
-                                        this.vm.notifyListener()
-                                    }
-                                })
-                            }} showScrollToBottom={vm.showScrollToBottomBtn || false} unreadCount={vm.unreadCount} reminders={vm.currentConversation?.reminders?.filter(r => !r.done)}>
-
-                            </ConversationPositionView>
-
-                            {
-                                vm.fileDragEnter ? <div className="wk-conversation-content-fileupload-mask" onDragOver={(event) => {
-                                    event.preventDefault()
-                                }} onDragLeave={(event) => {
-                                    event.preventDefault()
-                                    this.dragEnd()
-                                }} onDrop={(event) => {
-                                    event.preventDefault()
-                                    this.dragEnd()
-                                    const file = event.dataTransfer.files[0]
-                                    if (this._dragFileCallback) {
-                                        this._dragFileCallback(file)
-                                    }
-                                }}>
-                                    <div className="wk-conversation-content-fileupload-mask-content">
-                                        发送给 &nbsp; {channelInfo?.title}
+                        <Virtuoso
+                            ref={this._virtuosoRef}
+                            className="wk-conversation-messages"
+                            data={vm.messages}
+                            totalCount={vm.messages.length}
+                            initialTopMostItemIndex={Math.max(0, vm.messages.length - 1)}
+                            followOutput="auto"
+                            overscan={200}
+                            itemContent={(index, message) => {
+                                const isLast = index === vm.messages.length - 1;
+                                return (
+                                    <div
+                                        id={`msg-${message.clientMsgNo}`}
+                                        onAnimationEnd={() => {
+                                            message.locateRemind = false;
+                                            this.setState({});
+                                        }}
+                                        className={classNames(
+                                            "wk-message-item",
+                                            isLast ? "wk-message-item-last" : undefined,
+                                            message.locateRemind ? "wk-message-item-reminder" : undefined
+                                        )}
+                                    >
+                                        {this._renderMessageCell(message, isLast)}
                                     </div>
-                                </div> : undefined
-                            }
+                                );
+                            }}
+                            onScroll={(e) => {
+                                const target = e.target as HTMLElement;
+                                if (!target) return;
 
-                        </div>
+                                this.contextMenusContext.hide();
+
+                                if (this.scrollTimer) {
+                                    clearTimeout(this.scrollTimer);
+                                    this.scrollTimer = null;
+                                }
+                                this.scrollTimer = window.setTimeout(() => {
+                                    this.handleScrollEnd();
+                                }, 500);
+
+                                const targetScrollTop = target.scrollTop;
+                                const scrollOffsetTop = target.scrollHeight - (targetScrollTop + target.clientHeight);
+                                if (targetScrollTop <= 250 && !vm.loading && !vm.pulldownFinished) {
+                                    vm.pulldownMessages();
+                                } else if (scrollOffsetTop <= 500 && !vm.loading && vm.pullupHasMore) {
+                                    vm.pullupMessages();
+                                }
+
+                                const isAtBottom = scrollOffsetTop < 100;
+                                if (this.state.isAtBottom !== isAtBottom) {
+                                    this.setState({ isAtBottom });
+                                }
+
+                                this.updateBrowseToMessageSeqAndReminderDoneIfNeed();
+                            }}
+                        />
+                        {/* 位置view（虚拟化后作为浮动层） */}
+                        <ConversationPositionView onScrollToBottom={async () => {
+                            return this.vm.onDownArrow()
+                        }} onReminder={(reminder) => {
+                            return this.vm.syncMessages(reminder.messageSeq, () => {
+                                const newMessageWrap = this.vm.findMessageWithMessageSeq(reminder.messageSeq)
+                                if (newMessageWrap) {
+                                    newMessageWrap.locateRemind = true
+                                    this.vm.notifyListener()
+                                }
+                            })
+                        }} showScrollToBottom={vm.showScrollToBottomBtn || false} unreadCount={vm.unreadCount} reminders={vm.currentConversation?.reminders?.filter(r => !r.done)} />
+
+                        {/* 拖拽文件上传遮罩（虚拟化后作为浮动层） */}
+                        {vm.fileDragEnter ? (
+                            <div className="wk-conversation-content-fileupload-mask" onDragOver={(event) => {
+                                event.preventDefault()
+                            }} onDragLeave={(event) => {
+                                event.preventDefault()
+                                this.dragEnd()
+                            }} onDrop={(event) => {
+                                event.preventDefault()
+                                this.dragEnd()
+                                const file = event.dataTransfer.files[0]
+                                if (this._dragFileCallback) {
+                                    this._dragFileCallback(file)
+                                }
+                            }}>
+                                <div className="wk-conversation-content-fileupload-mask-content">
+                                    发送给 &nbsp; {channelInfo?.title}
+                                </div>
+                            </div>
+                        ) : null}
                     </div>
                     <div className="wk-conversation-topview">
                         {

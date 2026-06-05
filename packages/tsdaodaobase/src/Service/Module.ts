@@ -85,9 +85,24 @@ export class EndpointManager {
         return results;
     }
 
-    setMethod(sid: string, handler: (param: any) => any, config?: { category?: string, sort?: number }) {
+    setMethod(sid: string, handler: (param: any) => any, config?: { category?: string, sort?: number, lazy?: boolean }) {
         EndpointManager.shared.register(
             new Endpoint(sid, handler, { category: config?.category, sort: config?.sort || 0 }));
+    }
+
+    /**
+     * 注册支持代码分割的懒加载端点
+     * @param sid 端点 ID
+     * @param lazyLoader 返回 Promise 的动态 import 函数，如 () => import('./BigComponent')
+     * @param config 配置选项
+     */
+    setLazyMethod(sid: string, lazyLoader: () => Promise<{ default: (param: any) => any }>, config?: { category?: string, sort?: number }) {
+        EndpointManager.shared.register(
+            new Endpoint(sid, (param: any) => {
+                // 返回一个 Promise，调用方通过 .then() 处理异步加载的组件
+                return lazyLoader().then(m => m.default(param));
+            }, { category: config?.category, sort: config?.sort || 0 })
+        );
     }
 
     removeMethod(sid: string) {

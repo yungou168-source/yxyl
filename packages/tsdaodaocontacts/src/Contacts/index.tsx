@@ -6,7 +6,7 @@ import { toSimplized } from "@tsdaodao/base";
 import { getPinyin } from "@tsdaodao/base";
 import classnames from "classnames";
 import { Toast } from "@douyinfe/semi-ui";
-import { Channel, ChannelTypePerson, WKSDK,ChannelInfoListener,ChannelInfo } from "wukongimjssdk";
+import { Channel, ChannelTypePerson, WKSDK, ChannelInfoListener, ChannelInfo, ConnectStatus } from "wukongimjssdk";
 import { ContactsListManager } from "../Service/ContactsListManager";
 import { Card } from "@tsdaodao/base";
 import { WKAvatar } from "@tsdaodao/base";
@@ -82,6 +82,18 @@ export default class ContactsList extends Component<any, ContactsState> {
         }
         WKApp.mittBus.on("contacts-list-changed", this.contactsListChangedHandler)
 
+        // 连接状态变更时自动同步联系人
+        this.connectListener = (status: number) => {
+            if (status === ConnectStatus.Connected) {
+                WKApp.dataSource.contactsSync().then(() => {
+                    this.rebuildIndex()
+                }).catch((err) => {
+                    console.warn("[Contacts] connectListener contactsSync error:", err)
+                })
+            }
+        }
+        WKSDK.shared().connectManager.addConnectStatusListener(this.connectListener)
+
         // 保险：组件挂载时主动同步一次最新联系人（处理"添加好友后没刷新就切到联系人页"的场景）
         try {
             WKApp.dataSource.contactsSync()
@@ -92,6 +104,7 @@ export default class ContactsList extends Component<any, ContactsState> {
 
     friendAcceptedHandler!: () => void
     contactsListChangedHandler!: () => void
+    connectListener!: (status: number) => void
 
     componentWillUnmount() {
         ContactsListManager.shared.setRefreshList = undefined
@@ -103,8 +116,11 @@ export default class ContactsList extends Component<any, ContactsState> {
         if (this.contactsListChangedHandler) {
             WKApp.mittBus.off("contacts-list-changed", this.contactsListChangedHandler)
         }
+        if (this.connectListener) {
+            WKSDK.shared().connectManager.removeConnectStatusListener(this.connectListener)
+            this.connectListener = undefined as any
+        }
     }
-
 
     rebuildIndex() {
         console.log("rebuildIndex---->")

@@ -1,4 +1,4 @@
-import React, { Component } from "react";
+import React, { PureComponent } from "react";
 import ConversationContext from "../Components/Conversation/context";
 import { MessageWrap } from "../Service/Model";
 
@@ -13,7 +13,7 @@ class MessageBaseCellPropsImp implements MessageBaseCellProps {
     context!: ConversationContext
 
 }
-export class MessageBaseCell<P extends MessageBaseCellProps = MessageBaseCellPropsImp, S = {}> extends Component<P, S> {
+export class MessageBaseCell<P extends MessageBaseCellProps = MessageBaseCellPropsImp, S = {}> extends PureComponent<P, S> {
 
 
 }

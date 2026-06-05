@@ -31,10 +31,15 @@ export class ConversationPage extends Component<
               <div className="wk-conversation-header">
                 <div className="wk-conversation-title">会话列表</div>
                 <div className="wk-conversation-actions">
+                  {vm.syncing && (
+                    <div className="wk-conversation-sync-indicator" title="同步中...">
+                      <div className="wk-conversation-sync-spinner"></div>
+                    </div>
+                  )}
                   <button
                     className="wk-conversation-refresh-btn"
                     onClick={() => vm.refresh()}
-                    title="刷新"
+                    title="强制刷新"
                   >
                     <svg
                       viewBox="0 0 24 24"
@@ -73,7 +78,7 @@ export class ConversationPage extends Component<
                     <span>{vm.error}</span>
                     <button
                       className="wk-conversation-retry-btn"
-                      onClick={() => vm.loadConversations()}
+                      onClick={() => vm.loadFromCacheThenSync()}
                     >
                       重试
                     </button>

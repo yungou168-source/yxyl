@@ -23,6 +23,7 @@ interface ImageToolbarState {
 
 export default class ImageToolbar extends Component<ImageToolbarProps, ImageToolbarState>{
     pasteListen!:(event:any)=>void
+    pasteImageHandler!: (e: CustomEvent) => void
     constructor(props:any) {
         super(props)
         this.state = {
@@ -43,6 +44,14 @@ export default class ImageToolbar extends Component<ImageToolbarProps, ImageTool
         }
         document.addEventListener('paste',this.pasteListen )
 
+        // 监听 MessageInput 粘贴图片事件
+        this.pasteImageHandler = function (e: CustomEvent) {
+            if (e.detail && e.detail.file) {
+                self.showFile(e.detail.file);
+            }
+        };
+        document.addEventListener('messageinput-paste-image', this.pasteImageHandler as EventListener);
+
         conversationContext.setDragFileCallback((file)=>{
             self.showFile(file);
         })
@@ -50,6 +59,9 @@ export default class ImageToolbar extends Component<ImageToolbarProps, ImageTool
 
     componentWillUnmount() {
         document.removeEventListener("paste",this.pasteListen)
+        if (this.pasteImageHandler) {
+            document.removeEventListener("messageinput-paste-image", this.pasteImageHandler as EventListener);
+        }
     }
 
     $fileInput: any

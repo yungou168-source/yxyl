@@ -1,19 +1,41 @@
-import WKSDK from "wukongimjssdk";
-import { ChannelInfoListener } from "wukongimjssdk";
-import { Channel, ChannelInfo, ChannelTypePerson, MessageStatus } from "wukongimjssdk";
-import { Component, CSSProperties, HTMLProps } from "react";
+import React, { PureComponent, CSSProperties, HTMLProps } from "react";
 import './index.css'
 import { BubblePosition, MessageWrap } from "../../Service/Model";
 import ConversationContext from "../../Components/Conversation/context";
-import React from "react";
+import WKSDK from "wukongimjssdk";
+import { ChannelInfoListener } from "wukongimjssdk";
+import { Channel, ChannelInfo, MessageStatus } from "wukongimjssdk";
 import { MessageContentTypeConst, MessageReasonCode } from "../../Service/Const";
 import { IConversationProvider } from "../../Service/DataSource/DataProvider";
 import WKApp from "../../App";
 import { css } from "@emotion/react";
-// import ClockLoader from "react-spinners/ClockLoader";
 import Checkbox from "../../Components/Checkbox";
 import classNames from "classnames";
 import { Popconfirm, Toast } from "@douyinfe/semi-ui";
+
+/** 消息反应项（从 message.reactions 解析） */
+interface ReactionItem { emoji: string; count: number; uids: string[]; }
+
+function renderReactions(reactions: ReactionItem[], currentUid: string): React.ReactNode {
+    if (!reactions || reactions.length === 0) return null;
+    return (
+        <div className="wk-message-reactions">
+            {reactions.map((r) => {
+                const isMy = r.uids.includes(currentUid);
+                return (
+                    <div
+                        key={r.emoji}
+                        className={`wk-message-reaction-badge ${isMy ? "wk-message-reaction-badge-mine" : ""}`}
+                        title={`${r.emoji} ${r.count}人`}
+                    >
+                        <span>{r.emoji}</span>
+                        {r.count > 1 && <span style={{ marginLeft: 2, fontSize: 11 }}>{r.count}</span>}
+                    </div>
+                );
+            })}
+        </div>
+    );
+}
 
 interface MessageBaseProps extends HTMLProps<any>{
     message: MessageWrap
@@ -24,7 +46,7 @@ interface MessageBaseProps extends HTMLProps<any>{
     onBubble?: () => void
 }
 
-export default class MessageBase extends Component<MessageBaseProps, any> {
+export default class MessageBase extends PureComponent<MessageBaseProps, any> {
     channelInfoListener!: ChannelInfoListener
     conversationProvider: IConversationProvider
 
@@ -243,6 +265,8 @@ export default class MessageBase extends Component<MessageBaseProps, any> {
                             }
 
                         </div>
+                        {/* 表情回应显示 */}
+                        {renderReactions(message.reactions || [], WKApp.loginInfo.uid || "")}
                     </div>
 
 

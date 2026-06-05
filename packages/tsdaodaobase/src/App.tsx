@@ -253,6 +253,7 @@ export default class WKApp extends ProviderListener {
   baseContext!: WKBaseContext; // 颐享养老基础上下文
 
   private _notificationIsClose: boolean = false; // 通知是否关闭
+  private _notificationSound: boolean = true; // 通知音效是否开启
 
   private wsaddrs = new Array<string>(); // ws的连接地址
   private addrUsed = false; // 地址是否被使用
@@ -269,6 +270,15 @@ export default class WKApp extends ProviderListener {
 
   get notificationIsClose() {
     return this._notificationIsClose;
+  }
+
+  set notificationSound(v: boolean) {
+    this._notificationSound = v;
+    StorageService.shared.setItem("NotificationSound", v ? "1" : "0");
+  }
+
+  get notificationSound() {
+    return this._notificationSound;
   }
 
   // app启动
@@ -400,6 +410,10 @@ export default class WKApp extends ProviderListener {
     } else {
       this._notificationIsClose = false;
     }
+
+    // 通知音效设置
+    const notificationSound = StorageService.shared.getItem("NotificationSound");
+    this._notificationSound = notificationSound !== "0"; // 默认开启
 
     WKApp.remoteConfig.startRequestConfig();
 

@@ -253,7 +253,7 @@ function registerProfileHandlers() {
             return { success: false, error: String(err) };
         }
     });
-    // 补充：退出当前账号
+    // 补充：退出当前账号（清除登录态但保留凭证，重新加载显示登录页）
     electron_1.ipcMain.handle("profile:logout", async (event) => {
         try {
             const currentWin = electron_1.BrowserWindow.fromWebContents(event.sender);
@@ -267,14 +267,14 @@ function registerProfileHandlers() {
                     break;
                 }
             }
-            // 从 profiles 中移除
+            // 清除登录态但保留凭证
             if (currentUid && !currentUid.startsWith("__new__")) {
-                profileManager_1.profileManager.removeProfile(currentUid);
+                profileManager_1.profileManager.logoutProfile(currentUid);
             }
             refreshTrayMenuFn === null || refreshTrayMenuFn === void 0 ? void 0 : refreshTrayMenuFn();
             // 计算关闭后是否应该退出应用（窗口数量<=1时退出）
-            // 当前 profileWindows.size 包含当前窗口，关闭后为 size-1
             const shouldQuit = exports.profileWindows.size <= 1;
+            // 关闭窗口（下次打开时可从主进程恢复登录态）
             if (!currentWin.isDestroyed()) {
                 currentWin.close();
             }
@@ -283,6 +283,30 @@ function registerProfileHandlers() {
         catch (err) {
             console.error("[ProfileHandlers] profile:logout failed:", err);
             return { closed: false, shouldQuit: false, error: String(err) };
+        }
+    });
+    // 退出登录（保留凭证+保留窗口，重新加载显示登录页，不退出应用）
+    electron_1.ipcMain.handle("profile:logout-keep-window", async (event) => {
+        try {
+            const currentWin = electron_1.BrowserWindow.fromWebContents(event.sender);
+            if (!currentWin)
+                return { success: false, error: "当前窗口无效" };
+            let currentUid;
+            for (const [uid, w] of exports.profileWindows) {
+                if (w === currentWin) {
+                    currentUid = uid;
+                    break;
+                }
+            }
+            if (currentUid && !currentUid.startsWith("__new__")) {
+                profileManager_1.profileManager.logoutProfile(currentUid);
+            }
+            refreshTrayMenuFn === null || refreshTrayMenuFn === void 0 ? void 0 : refreshTrayMenuFn();
+            return { success: true };
+        }
+        catch (err) {
+            console.error("[ProfileHandlers] profile:logout-keep-window failed:", err);
+            return { success: false, error: String(err) };
         }
     });
 }

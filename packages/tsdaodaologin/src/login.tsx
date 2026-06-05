@@ -53,8 +53,11 @@ class Login extends Component<LoginProps, LoginState> {
 
     componentDidUpdate(prevProps: LoginProps, prevState: LoginState) {
         // 当 _vm 就绪（首次渲染完成）且有待处理的预填凭证时，自动登录
-        if (this.state.prefillPending && !(prevState as any).vmReady && (this as any)._vm) {
-            const vm = (this as any)._vm as LoginVM;
+        // 关键修复：使用 vm 实例稳定性检测替代 vmReady 状态
+        const prevVm = (prevState as any)._vm;
+        const currentVm = (this as any)._vm;
+        if (this.state.prefillPending && !prevVm && currentVm) {
+            const vm = currentVm as LoginVM;
             const { prefillUsername, prefillPassword } = this.props;
             if (prefillUsername) vm.username = prefillUsername;
             if (prefillPassword) vm.password = prefillPassword;
@@ -106,9 +109,10 @@ class Login extends Component<LoginProps, LoginState> {
         if (value.length > 11) {
             value = value.slice(0, 11);
         }
-        input.value = value;
-        const event = { ...e, target: input };
-        this.onPhoneChange(event as unknown as React.ChangeEvent<HTMLInputElement>);
+        const vm = (this as any)._vm as LoginVM;
+        if (vm) {
+            vm.username = value;
+        }
     };
 
     onPhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -183,7 +187,7 @@ class Login extends Component<LoginProps, LoginState> {
 
             vm.username = credentials.username;
             vm.password = credentials.password;
-            this.forceUpdate();
+            this.setState({});
 
             // 等待 UI 更新后自动触发登录
             setTimeout(async () => {

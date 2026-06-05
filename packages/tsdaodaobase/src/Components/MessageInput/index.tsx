@@ -10,6 +10,7 @@ import "./index.css"
 import InputStyle from "./defaultStyle";
 import {IconSend} from '@douyinfe/semi-icons';
 import { Notification, Button } from '@douyinfe/semi-ui';
+import { draftService } from "../../Service/DraftService";
 
 export type OnInsertFnc = (text: string) => void
 export type OnAddMentionFnc = (uid: string, name: string) => void
@@ -55,6 +56,8 @@ export default class MessageInput extends Component<MessageInputProps, MessageIn
     inputRef: any
     eventListener: any
     escKeyListener!: (e: KeyboardEvent) => void
+    beforeUnloadHandler!: (e: BeforeUnloadEvent) => void
+    pasteHandler!: (e: ClipboardEvent) => void
     private channelInfoListener!: ChannelInfoListener
     constructor(props: MessageInputProps) {
         super(props)
@@ -111,6 +114,15 @@ export default class MessageInput extends Component<MessageInputProps, MessageIn
         });
         hotkeys.setScope(scope);
 
+        // ─── 从草稿存储恢复草稿 ─────────────────────────
+        const channel = this.props.context?.channel?.();
+        if (channel) {
+            const savedDraft = draftService.getDraft(channel.getChannelKey());
+            if (savedDraft) {
+                this.setState({ value: savedDraft });
+            }
+        }
+
         const { onInsertText } = this.props
         if (onInsertText) {
             onInsertText(this.insertText.bind(this))
@@ -120,7 +132,49 @@ export default class MessageInput extends Component<MessageInputProps, MessageIn
         if (onContext) {
             onContext(this)
         }
-        // this.inputRef.focus(); // 自动聚焦在iOS手机端体验不好
+
+        // ─── 草稿丢失警告 ───────────────────────────────
+        this.beforeUnloadHandler = (e: BeforeUnloadEvent) => {
+          const { value } = this.state;
+          if (value && value.trim().length > 0) {
+            e.preventDefault();
+            e.returnValue = "";
+          }
+        };
+        window.addEventListener("beforeunload", this.beforeUnloadHandler);
+
+        // ─── 剪切板粘贴图片 ──────────────────────────────
+        this.pasteHandler = (e: ClipboardEvent) => {
+          const items = e.clipboardData?.items;
+          if (!items) return;
+          for (const item of items) {
+            if (item.type.startsWith("image/")) {
+              e.preventDefault();
+              const file = item.getAsFile();
+              if (file) {
+                // 通知 ImageToolbar 显示预览
+                const event = new CustomEvent("messageinput-paste-image", { detail: { file }, bubbles: true });
+                document.dispatchEvent(event);
+              }
+              return;
+            }
+          }
+        };
+        document.addEventListener("paste", this.pasteHandler);
+    }
+
+    // 当频道切换时，重新从存储恢复草稿
+    componentDidUpdate(prevProps: MessageInputProps) {
+        const prevChannel = prevProps.context?.channel?.();
+        const currChannel = this.props.context?.channel?.();
+        if (currChannel && (!prevChannel || prevChannel.getChannelKey() !== currChannel.getChannelKey())) {
+            const savedDraft = draftService.getDraft(currChannel.getChannelKey());
+            if (savedDraft) {
+                this.setState({ value: savedDraft });
+            } else {
+                this.setState({ value: '' });
+            }
+        }
     }
 
     // quickReplyPanelIsShow() { // 快捷回复面板是否显示
@@ -128,6 +182,13 @@ export default class MessageInput extends Component<MessageInputProps, MessageIn
     //     return quickReplyModels && quickReplyModels.length > 0
     // }
     componentWillUnmount() {
+        // ─── 保存草稿 ────────────────────────────────────
+        const { value } = this.state;
+        const channel = this.props.context?.channel?.();
+        if (channel && value && value.trim().length > 0) {
+            draftService.saveDraft(channel.getChannelKey(), value);
+        }
+
         const scope = "messageInput"
         hotkeys.unbind('ctrl+enter', scope);
 
@@ -137,6 +198,14 @@ export default class MessageInput extends Component<MessageInputProps, MessageIn
 
         if (this.escKeyListener) {
             document.removeEventListener("keydown", this.escKeyListener)
+        }
+
+        if (this.beforeUnloadHandler) {
+            window.removeEventListener("beforeunload", this.beforeUnloadHandler);
+        }
+
+        if (this.pasteHandler) {
+            document.removeEventListener("paste", this.pasteHandler);
         }
 
         if (this.channelInfoListener) {
@@ -188,6 +257,12 @@ export default class MessageInput extends Component<MessageInputProps, MessageIn
             let formatValue = this.formatMentionText(value);
             let mention = this.parseMention(formatValue)
             this.props.onSend(formatValue, mention);
+
+            // ─── 发送成功后清除草稿 ──────────────────────
+            const channel = this.props.context?.channel?.();
+            if (channel) {
+                draftService.clearDraft(channel.getChannelKey());
+            }
         }
         this.setState({
             value: '',

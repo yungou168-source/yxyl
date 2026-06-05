@@ -1,5 +1,5 @@
 var path = require('path');
-const { override, babelInclude, addWebpackPlugin, overrideDevServer } = require('customize-cra')
+const { override, babelInclude, addWebpackPlugin, addWebpackModuleRule, overrideDevServer } = require('customize-cra')
 const { BundleAnalyzerPlugin } = require('webpack-bundle-analyzer');
 const TerserPlugin = require("terser-webpack-plugin");
 
@@ -32,7 +32,14 @@ module.exports = {
           /* transpile (converting to es5) code in src/ and shared component library */
           path.resolve('src'),
           path.resolve(__dirname, '..', '..', 'packages'),
-        ])
+        ]),
+        // 修复 react-virtuoso 的 ESM 兼容性问题（webpack 4 不支持 fully specified ESM）
+        addWebpackModuleRule({
+          test: /\.m?js$/,
+          resolve: {
+            fullySpecified: false,
+          },
+        })
       )(config, env)
     )
   },

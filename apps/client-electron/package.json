@@ -24,6 +24,7 @@
     "electron:build:linux": "tsc -p tsconfig.json && tsc -p tsconfig.preload.json && electron-builder -c electron-builder.js --linux",
     "electron:build:all": "tsc -p tsconfig.json && tsc -p tsconfig.preload.json && electron-builder -c electron-builder.js -mw",
     "clean": "rimraf node_modules build out out-election electron/main/out electron/preload/out dist .turbo",
+    "analyze": "cross-env ANALYZER=1 npm run build",
     "tauri": "tauri"
   },
   "dependencies": {

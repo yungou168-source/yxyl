@@ -54,6 +54,30 @@
   height: 18px;
 }
 
+/* 后台同步状态指示器 */
+.wk-conversation-sync-indicator {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wk-conversation-sync-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid #e0e0e0;
+  border-top-color: #E46342;
+  border-radius: 50%;
+  animation: wk-conversation-sync-spin 0.8s linear infinite;
+}
+
+@keyframes wk-conversation-sync-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .wk-conversation-list {
   flex: 1;
   overflow-y: auto;

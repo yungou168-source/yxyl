@@ -26,6 +26,26 @@ contextBridge.exposeInMainWorld("ipc", {
     ipcRenderer.invoke("copy-image-to-clipboard", data, contentType),
   fetchVideoBuffer: (url: string): Promise<{ data: number[], contentType: string }> =>
     ipcRenderer.invoke("fetch-video-buffer", url),
+  // 窗口置顶
+  setAlwaysOnTop: (flag: boolean): Promise<boolean> =>
+    ipcRenderer.invoke("window-set-always-on-top", flag),
+  getAlwaysOnTop: (): Promise<boolean> =>
+    ipcRenderer.invoke("window-get-always-on-top"),
+  // 开机自启
+  setAutoLaunch: (enable: boolean): Promise<boolean> =>
+    ipcRenderer.invoke("app-set-auto-launch", enable),
+  getAutoLaunch: (): Promise<boolean> =>
+    ipcRenderer.invoke("app-get-auto-launch"),
+  // 最小化到托盘
+  setMinimizeToTray: (enable: boolean): Promise<boolean> =>
+    ipcRenderer.invoke("app-set-minimize-to-tray", enable),
+  getMinimizeToTray: (): Promise<boolean> =>
+    ipcRenderer.invoke("app-get-minimize-to-tray"),
+  // 通话防休眠
+  preventSleep: (): Promise<boolean> =>
+    ipcRenderer.invoke("app-prevent-sleep"),
+  allowSleep: (): Promise<boolean> =>
+    ipcRenderer.invoke("app-allow-sleep"),
 });
 
 // ─────────────────────────────────────────────────────────────
@@ -145,6 +165,24 @@ declare global {
       fetchImageBuffer: (url: string) => Promise<{ data: number[]; contentType: string }>;
       copyImageToClipboard: (data: number[], contentType: string) => Promise<{ success: boolean }>;
       fetchVideoBuffer: (url: string) => Promise<{ data: number[]; contentType: string }>;
+      // 窗口置顶
+      setAlwaysOnTop: (flag: boolean) => Promise<boolean>;
+      getAlwaysOnTop: () => Promise<boolean>;
+      // 开机自启
+      setAutoLaunch: (enable: boolean) => Promise<boolean>;
+      getAutoLaunch: () => Promise<boolean>;
+      // 最小化到托盘
+      setMinimizeToTray: (enable: boolean) => Promise<boolean>;
+      getMinimizeToTray: () => Promise<boolean>;
+      // 通话防休眠
+      preventSleep: () => Promise<boolean>;
+      allowSleep: () => Promise<boolean>;
+    };
+    // 系统电源/休眠事件
+    systemEvents?: {
+      onSuspend: (cb: () => void) => void;
+      onResume: (cb: () => void) => void;
+      onPowerStateChange: (cb: (state: 'ac' | 'battery') => void) => void;
     };
     profileAPI: {
       list: () => Promise<ProfileInfo[]>;
@@ -212,6 +250,14 @@ contextBridge.exposeInMainWorld("electronLog", {
   info: (...args: any[]) => ipcRenderer.send('renderer-log', { level: 'info', msg: args.map(String).join(' ') }),
   error: (...args: any[]) => ipcRenderer.send('renderer-log', { level: 'error', msg: args.map(String).join(' ') }),
   warn: (...args: any[]) => ipcRenderer.send('renderer-log', { level: 'warn', msg: args.map(String).join(' ') }),
+});
+
+// 系统电源/休眠事件（由主进程 powerMonitor 转发）
+contextBridge.exposeInMainWorld("systemEvents", {
+  onSuspend: (cb: () => void) => ipcRenderer.on('system-suspend', () => cb()),
+  onResume: (cb: () => void) => ipcRenderer.on('system-resume', () => cb()),
+  onPowerStateChange: (cb: (state: 'ac' | 'battery') => void) =>
+    ipcRenderer.on('power-state-change', (_e, state) => cb(state)),
 });
 
 // Catch all uncaught errors in renderer process

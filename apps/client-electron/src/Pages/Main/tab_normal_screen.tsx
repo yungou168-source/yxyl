@@ -135,6 +135,52 @@ export class TabNormalScreen extends Component<TabNormalScreenProps> {
           >{`${WKApp.config.themeMode === ThemeMode.dark ? "关闭" : "打开"
             }黑暗模式`}</li>
           <li
+            onClick={async () => {
+              vm.settingSelected = false;
+              if (!(window as any).__POWERED_ELECTRON__ || !(window as any).ipc) {
+                Toast.warning("仅桌面端支持此功能");
+                return;
+              }
+              const current = await (window as any).ipc.getAlwaysOnTop();
+              await (window as any).ipc.setAlwaysOnTop(!current);
+              Toast.success(!current ? "已开启窗口置顶" : "已关闭窗口置顶");
+            }}
+          >
+            窗口置顶
+          </li>
+          <li
+            onClick={async () => {
+              vm.settingSelected = false;
+              if (!(window as any).__POWERED_ELECTRON__ || !(window as any).ipc) {
+                Toast.warning("仅桌面端支持此功能");
+                return;
+              }
+              const current = await (window as any).ipc.getMinimizeToTray();
+              await (window as any).ipc.setMinimizeToTray(!current);
+              Toast.success(!current ? "已开启关闭时最小化到托盘" : "已关闭关闭时最小化到托盘");
+            }}
+          >
+            关闭时最小化到托盘
+          </li>
+          <li
+            onClick={async () => {
+              vm.settingSelected = false;
+              if (!(window as any).__POWERED_ELECTRON__ || !(window as any).ipc) {
+                Toast.warning("仅桌面端支持此功能");
+                return;
+              }
+              try {
+                const current = await (window as any).ipc.getAutoLaunch();
+                await (window as any).ipc.setAutoLaunch(!current);
+                Toast.success(!current ? "已开启开机自启" : "已关闭开机自启");
+              } catch (e) {
+                Toast.error("设置失败");
+              }
+            }}
+          >
+            开机自启
+          </li>
+          <li
             onClick={() => {
               vm.settingSelected = false;
               if ((window as any).__POWERED_ELECTRON__) {
@@ -159,6 +205,15 @@ export class TabNormalScreen extends Component<TabNormalScreenProps> {
             }}
           >
             {WKApp.shared.notificationIsClose ? "打开" : "关闭"}桌面通知
+          </li>
+          <li
+            onClick={() => {
+              vm.settingSelected = false;
+              WKApp.shared.notificationSound =
+                !WKApp.shared.notificationSound;
+            }}
+          >
+            {WKApp.shared.notificationSound ? "关闭" : "打开"}消息音效
           </li>
           <li
             onClick={async () => {

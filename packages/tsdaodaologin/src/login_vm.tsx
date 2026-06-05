@@ -34,8 +34,19 @@ export class LoginVM extends ProviderListener {
      registerLoading: boolean = false // 注册中
 
     // ---------- 手机登录方式 ----------
-    username?:string
-    password?:string
+    private _username?: string
+    get username(): string | undefined { return this._username }
+    set username(v: string | undefined) {
+        this._username = v
+        this.notifyListener()
+    }
+
+    private _password?: string
+    get password(): string | undefined { return this._password }
+    set password(v: string | undefined) {
+        this._password = v
+        this.notifyListener()
+    }
 
     // ---------- 注册方式 ----------
     registerName?: string

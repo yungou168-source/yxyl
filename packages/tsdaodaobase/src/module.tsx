@@ -492,6 +492,10 @@ export default class BaseModule implements IModule {
   }
 
   tipsAudio() {
+    // 检查音效开关
+    if (!WKApp.shared.notificationSound) {
+      return;
+    }
     Howler.autoUnlock = false;
     if (!this.messageTone) {
       this.messageTone = new Howl({
@@ -526,11 +530,11 @@ export default class BaseModule implements IModule {
 
   registerChatToolbars() {
     WKApp.endpoints.registerChatToolbar("chattoolbar.emoji", (ctx) => {
+      const LazyEmojiToolbar = React.lazy(() => import("./Components/EmojiToolbar").then(m => ({ default: () => <m.default icon={require("./assets/toolbars/func_face_normal.png")} conversationContext={ctx} /> })));
       return (
-        <EmojiToolbar
-          icon={require("./assets/toolbars/func_face_normal.png")}
-          conversationContext={ctx}
-        ></EmojiToolbar>
+        <React.Suspense fallback={null}>
+          <LazyEmojiToolbar />
+        </React.Suspense>
       );
     });
 

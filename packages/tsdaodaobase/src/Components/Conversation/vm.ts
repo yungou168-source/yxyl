@@ -3,6 +3,7 @@ import WKApp from "../../App";
 import { SyncMessageOptions } from "../../Service/DataSource/DataProvider";
 import { MessageWrap } from "../../Service/Model";
 import { ProviderListener } from "../../Service/Provider";
+import { messageCacheService } from "../../Service/MessageCacheService";
 import { animateScroll, scroller } from 'react-scroll';
 import { EndpointID, MessageContentTypeConst, OrderFactor } from "../../Service/Const";
 import moment from 'moment'
@@ -35,6 +36,74 @@ export default class ConversationVM extends ProviderListener {
     pulldownFinished: boolean = false // 下拉完成
     messageContainerId = "viewport" // 消息容器的ID
     static sendQueue: Map<string, Array<MessageWrap>> = new Map() // 发送队列
+
+    // ─── 消息自动重试队列 ──────────────────────────────────
+    private static readonly MAX_RETRY_COUNT = 3;
+    private static readonly RETRY_DELAYS = [1000, 2000, 4000]; // 指数退避：1s / 2s / 4s
+    private static _retryQueue: any[] = []; // 重试队列（用 any 避免 SWC 解析）
+
+    private static enqueueRetry(content: MessageContent, channel: Channel) {
+      const existing = this._retryQueue.find(
+        (r: any) => r.channel.channelID === channel.channelID && r.channel.channelType === channel.channelType
+      );
+      if (existing) return;
+      const item = { content, channel, retryCount: 0, timer: null as any };
+      this._retryQueue.push(item);
+      this.scheduleNextRetry(item);
+    }
+
+    private static scheduleNextRetry(item: any) {
+      if (item.retryCount >= this.MAX_RETRY_COUNT) {
+        this._retryQueue = this._retryQueue.filter((r: any) => r !== item);
+        return;
+      }
+      const delay = this.RETRY_DELAYS[item.retryCount] || this.RETRY_DELAYS[this.RETRY_DELAYS.length - 1];
+      item.timer = setTimeout(() => {
+        this.attemptRetry(item);
+      }, delay);
+    }
+
+    private static attemptRetry(item: any) {
+      const vm = ConversationVM.instances.get(`${item.channel.channelID}:${item.channel.channelType}`);
+      if (vm) {
+        console.log(`[MessageRetry] Auto-retry attempt ${item.retryCount + 1} for channel ${item.channel.channelID}`);
+        vm.sendMessage(item.content, item.channel).then(() => {
+          this._retryQueue = this._retryQueue.filter((r: any) => r !== item);
+          console.log(`[MessageRetry] Auto-retry success`);
+        }).catch(() => {
+          item.retryCount++;
+          this.scheduleNextRetry(item);
+        });
+      }
+    }
+
+    private static removeFromRetryQueue(channelID: string, channelType: number) {
+      const item = this._retryQueue.find(
+        (r: any) => r.channel.channelID === channelID && r.channel.channelType === channelType
+      );
+      if (item) {
+        if (item.timer) clearTimeout(item.timer);
+        this._retryQueue = this._retryQueue.filter((r: any) => r !== item);
+      }
+    }
+
+    /** 所有 VM 实例（用于重试时找到对应的 VM） */
+    private static instances = new Map<string, ConversationVM>();
+    private _instanceKey: string = "";
+
+    constructor(channel: Channel, initLocateMessageSeq?: number) {
+        super()
+        this.channel = channel
+        // 注册实例到静态 Map（用于消息重试）
+        this._instanceKey = `${channel.channelID}:${channel.channelType}`;
+        ConversationVM.instances.set(this._instanceKey, this);
+        if (initLocateMessageSeq == 0) {
+            this.initLocateMessageSeq = undefined
+        } else {
+            this.initLocateMessageSeq = initLocateMessageSeq
+        }
+    }
+
     private _needSetUnread: boolean = false // 是否需要设置未读数量
 
     typingListener!: TypingListener // 输入中监听
@@ -69,16 +138,6 @@ export default class ConversationVM extends ProviderListener {
     private _currentReplyMessage?: Message // 当前回复的消息
     private _currentHandlerType: number = 0 // 当前处理类型
     onFirstMessagesLoaded?: Function // 第一屏消息已加载完成
-
-    constructor(channel: Channel, initLocateMessageSeq?: number) {
-        super()
-        this.channel = channel
-        if (initLocateMessageSeq == 0) {
-            this.initLocateMessageSeq = undefined
-        } else {
-            this.initLocateMessageSeq = initLocateMessageSeq
-        }
-    }
     get currentHandlerType(): number {
         return this._currentHandlerType
     }
@@ -593,6 +652,8 @@ export default class ConversationVM extends ProviderListener {
                 this.updateLastMessageIfNeed(message)
                 message.status = MessageStatus.Normal
                 this.removeSendingMessageIfNeed(ackPacket.clientSeq, this.channel)
+                // 发送成功，从重试队列移除
+                ConversationVM.removeFromRetryQueue(message.channel.channelID, message.channel.channelType)
             } else {
                 message.status = MessageStatus.Fail
                 const sendingMessage = this.getSendingMessageWithClientMsgNo(message.clientMsgNo)
@@ -600,7 +661,8 @@ export default class ConversationVM extends ProviderListener {
                     sendingMessage.reasonCode = ackPacket.reasonCode
                     this.fillOrder(sendingMessage)
                 }
-
+                // 发送失败，加入自动重试队列
+                ConversationVM.enqueueRetry(sendingMessage?.content || message.content, message.channel)
             }
             message.reasonCode = ackPacket.reasonCode
         }
@@ -849,71 +911,132 @@ export default class ConversationVM extends ProviderListener {
         return 0
     }
 
-    // 同步消息
+    // 同步消息（缓存优先 + 后台增量同步）
     async syncMessages(initMessageSeq?: number, stateCallback?: () => void) {
-        this.loading = true
-        this.notifyListener()
+        const isFirstLoad = this.messages.length === 0;
 
-        const opts = new SyncMessageOptions()
-        opts.limit = WKApp.config.pageSizeOfMessage
-        const lastRemoteMessageSeq = this.conversationLastMessageSeq() // 服务器最新的一条消息的序号
-        if (initMessageSeq && initMessageSeq > 0) {
-            if (lastRemoteMessageSeq <= 0 && initMessageSeq > opts.limit) {
-                opts.startMessageSeq = initMessageSeq - 5
-                if (opts.startMessageSeq < 0) {
-                    opts.startMessageSeq = 0
+        // 首次加载：缓存优先
+        if (isFirstLoad) {
+            this.loading = true;
+            this.notifyListener();
+
+            try {
+                const cached = await messageCacheService.getMessages(this.channel, 50);
+                if (cached && cached.length > 0) {
+                    // 有缓存：立即展示缓存
+                    const cachedMsgWraps = this.toMessageWraps(
+                        cached.map((c) => {
+                            try {
+                                return { ...c, content: c.content || JSON.parse(c.payload) };
+                            } catch {
+                                return c;
+                            }
+                        })
+                    );
+                    const sendingMessages = this.getSendingMessages(this.channel);
+                    let allMessages = [...cachedMsgWraps, ...sendingMessages];
+                    allMessages = this.sortMessages(allMessages);
+                    const newMsgs = allMessages.filter(
+                        (m) => !m.isDeleted
+                    );
+                    this.messagesOfOrigin = allMessages;
+                    this.refreshMessages(newMsgs, () => {
+                        this.loading = false;
+                    });
+                    // 后台同步增量
+                    this.syncMessagesFromServer(initMessageSeq, false).then((remoteMessages) => {
+                        if (remoteMessages && remoteMessages.length > 0) {
+                            messageCacheService.saveMessages(remoteMessages, this.channel);
+                        }
+                    });
+                    if (stateCallback) stateCallback();
+                    return;
                 }
-                opts.pullMode = PullMode.Up
-            } else if (lastRemoteMessageSeq > 0 && lastRemoteMessageSeq - initMessageSeq > opts.limit) {
-                opts.startMessageSeq = initMessageSeq - 5
-                if (opts.startMessageSeq < 0) {
-                    opts.startMessageSeq = 0
-                }
-                opts.pullMode = PullMode.Up
+            } catch (e) {
+                console.warn("[ConversationVM] Cache load failed, fetching from server:", e);
             }
         }
-        const remoteMessages = await WKApp.conversationProvider.syncMessages(this.channel, opts)
 
-        const newMessages = new Array<Message>()
+        // 无缓存 或 非首次：直接从服务器获取
+        return this.syncMessagesFromServer(initMessageSeq, true, stateCallback);
+    }
+
+    // 从服务器同步消息（核心逻辑）
+    async syncMessagesFromServer(initMessageSeq?: number, updateUI = true, stateCallback?: () => void): Promise<Message[]> {
+        if (updateUI) {
+            this.loading = true;
+            this.notifyListener();
+        }
+
+        const opts = new SyncMessageOptions();
+        opts.limit = WKApp.config.pageSizeOfMessage;
+        const lastRemoteMessageSeq = this.conversationLastMessageSeq();
+
+        if (initMessageSeq && initMessageSeq > 0) {
+            if (lastRemoteMessageSeq <= 0 && initMessageSeq > opts.limit) {
+                opts.startMessageSeq = initMessageSeq - 5;
+                if (opts.startMessageSeq < 0) opts.startMessageSeq = 0;
+                opts.pullMode = PullMode.Up;
+            } else if (lastRemoteMessageSeq > 0 && lastRemoteMessageSeq - initMessageSeq > opts.limit) {
+                opts.startMessageSeq = initMessageSeq - 5;
+                if (opts.startMessageSeq < 0) opts.startMessageSeq = 0;
+                opts.pullMode = PullMode.Up;
+            }
+        }
+
+        const remoteMessages = await WKApp.conversationProvider.syncMessages(this.channel, opts);
+
+        // 保存到 IndexedDB 缓存
         if (remoteMessages && remoteMessages.length > 0) {
-            remoteMessages.forEach(msg => {
+            messageCacheService.saveMessages(remoteMessages, this.channel);
+        }
+
+        if (!updateUI) {
+            return remoteMessages;
+        }
+
+        const newMessages = new Array<Message>();
+        if (remoteMessages && remoteMessages.length > 0) {
+            remoteMessages.forEach((msg) => {
                 if (!msg.isDeleted) {
-                    newMessages.push(msg)
+                    newMessages.push(msg);
                 }
             });
         }
-        const sendingMessages = this.getSendingMessages(this.channel)
-        let allMessages = [...this.toMessageWraps(newMessages), ...sendingMessages]
-        allMessages = this.sortMessages(allMessages)
+
+        const sendingMessages = this.getSendingMessages(this.channel);
+        let allMessages = [...this.toMessageWraps(newMessages), ...sendingMessages];
+        allMessages = this.sortMessages(allMessages);
 
         if (remoteMessages && remoteMessages.length > 0) {
             if (lastRemoteMessageSeq <= 0 && remoteMessages.length >= opts.limit) {
-                this.pullupHasMore = true
+                this.pullupHasMore = true;
             } else if (lastRemoteMessageSeq > remoteMessages[remoteMessages.length - 1].messageSeq) {
-                this.pullupHasMore = true
+                this.pullupHasMore = true;
             } else {
-                this.pullupHasMore = false
+                this.pullupHasMore = false;
             }
         } else {
             this.pullupHasMore = false;
         }
-        let initMessage: MessageWrap | undefined
+
+        let initMessage: MessageWrap | undefined;
         if (initMessageSeq && initMessageSeq > 0) {
             for (const message of allMessages) {
                 if (message.messageSeq === initMessageSeq) {
-                    initMessage = message
-                    break
+                    initMessage = message;
+                    break;
                 }
             }
         }
 
-        this.messagesOfOrigin = allMessages
+        this.messagesOfOrigin = allMessages;
         this.refreshAndLocateMessages(allMessages, initMessage, true, () => {
-            this.loading = false
-            if (stateCallback) {
-                stateCallback()
-            }
-        })
+            this.loading = false;
+            if (stateCallback) stateCallback();
+        });
+
+        return remoteMessages;
     }
     sortMessages(messages: MessageWrap[]) {
         return messages.sort((a, b) => {
@@ -976,6 +1099,9 @@ export default class ConversationVM extends ProviderListener {
         opts.startMessageSeq = minMessage.messageSeq - 1
 
         let remoteMessages = await WKApp.conversationProvider.syncMessages(this.channel, opts)
+        if (remoteMessages && remoteMessages.length > 0) {
+            messageCacheService.saveMessages(remoteMessages, this.channel)
+        }
         const newMessages = new Array<Message>()
         if (remoteMessages && remoteMessages.length > 0) {
             remoteMessages.forEach(msg => {
@@ -1010,6 +1136,9 @@ export default class ConversationVM extends ProviderListener {
         opts.startMessageSeq = maxMessage.messageSeq
 
         let remoteMessages = await WKApp.conversationProvider.syncMessages(this.channel, opts)
+        if (remoteMessages && remoteMessages.length > 0) {
+            messageCacheService.saveMessages(remoteMessages, this.channel)
+        }
         const newMessages = new Array<Message>()
         if (remoteMessages && remoteMessages.length > 0) {
             remoteMessages.forEach(msg => {

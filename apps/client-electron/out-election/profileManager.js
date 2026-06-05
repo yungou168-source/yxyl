@@ -158,16 +158,43 @@ class ProfileManager {
         reg.lastActiveUid = info.uid;
         this.saveRegistry();
     }
-    /** 删除账号（仅从索引删除，profile 目录保留以便数据恢复） */
+    /** 删除账号（从 registry 中完全移除，profile 目录保留） */
     removeProfile(uid) {
         var _a;
         const reg = this.loadRegistry();
         reg.profiles = reg.profiles.filter((p) => p.uid !== uid);
         if (reg.lastActiveUid === uid) {
-            // 安全获取第一个元素
             reg.lastActiveUid = reg.profiles.length > 0 ? (_a = reg.profiles[0]) === null || _a === void 0 ? void 0 : _a.uid : undefined;
         }
         this.saveRegistry();
+    }
+    /**
+     * 退出登录（清除登录态但保留凭证）。
+     * 与 removeProfile 的区别：不会从 registry 中移除账号，下次登录时可自动填充凭证。
+     * - 清除 login_info.json（token/登录态）
+     * - 保留 credentials.json（用户名+密码）
+     * - 保留 profiles.json 中的账号条目
+     */
+    logoutProfile(uid) {
+        if (!uid)
+            return;
+        // 清除登录信息文件（token 等）
+        try {
+            const loginInfoPath = this.getLoginInfoFilePath(uid);
+            if (fs_1.default.existsSync(loginInfoPath)) {
+                fs_1.default.unlinkSync(loginInfoPath);
+            }
+        }
+        catch (e) {
+            console.error("[ProfileManager] Failed to delete login info:", e);
+        }
+        // 更新 registry：清除 lastActiveUid
+        const reg = this.loadRegistry();
+        if (reg.lastActiveUid === uid) {
+            reg.lastActiveUid = undefined;
+        }
+        this.saveRegistry();
+        console.log(`[ProfileManager] Logged out profile: ${uid} (credentials preserved)`);
     }
     /** 获取上次活动的账号 uid */
     getLastActiveUid() {

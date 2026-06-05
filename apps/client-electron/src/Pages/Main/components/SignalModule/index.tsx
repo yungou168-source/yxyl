@@ -3,7 +3,7 @@ import { WKApp } from '@tsdaodao/base';
 import { WKSDK, ConnectStatus } from "wukongimjssdk";
 import "./index.css";
 
-export type SignalStatus = "normal" | "delay" | "abnormal";
+export type SignalStatus = "normal" | "delay" | "abnormal" | "offline";
 
 export interface SignalModuleProps {
   /** Electron window API (optional, for window controls) */
@@ -16,31 +16,29 @@ interface SignalModuleState {
   delayMs: number;
   pingTime: number;
   lastPingTime: number;
+  isSystemOnline: boolean;
 }
 
 const STATUS_TEXT: Record<SignalStatus, string> = {
   normal: "正常",
   delay: "延迟",
   abnormal: "异常",
+  offline: "离线",
 };
 
 const STATUS_COLOR: Record<SignalStatus, string> = {
   normal: "#52c41a",
   delay: "#faad14",
   abnormal: "#f5222d",
+  offline: "#8c8c8c",
 };
 
 const REASON_MAP: Record<number, string> = {
   // ConnectStatus codes (from wukongimjssdk)
-  // Disconnect = 0
   0: "连接已断开",
-  // Connected = 1
   1: "",
-  // Connecting = 2
   2: "正在连接...",
-  // ConnectFail = 3
   3: "连接失败",
-  // ConnectKick = 4
   4: "账号被踢出",
 };
 
@@ -49,6 +47,8 @@ export default class SignalModule extends Component<SignalModuleProps, SignalMod
   private pingStartTime: number = 0;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private currentStatus: SignalStatus = "normal";
+  private onlineHandler: () => void = () => this.handleOnline();
+  private offlineHandler: () => void = () => this.handleOffline();
 
   constructor(props: SignalModuleProps) {
     super(props);
@@ -58,11 +58,29 @@ export default class SignalModule extends Component<SignalModuleProps, SignalMod
       delayMs: 0,
       pingTime: 0,
       lastPingTime: 0,
+      isSystemOnline: navigator.onLine,
     };
   }
 
   componentDidMount() {
     this.startPing();
+
+    // Web 网络状态
+    window.addEventListener('online', this.onlineHandler);
+    window.addEventListener('offline', this.offlineHandler);
+
+    // Electron 系统事件
+    if ((window as any).systemEvents) {
+      (window as any).systemEvents.onSuspend?.(() => {
+        this.setStatus("abnormal", "系统休眠");
+      });
+      (window as any).systemEvents.onResume?.(() => {
+        this.setStatus("normal", "");
+      });
+      (window as any).systemEvents.onPowerStateChange?.((state: string) => {
+        console.log("[SignalModule] Power state:", state);
+      });
+    }
 
     WKApp.mittBus.on("im-connect-status", (data: { status: number; reasonCode?: number }) => {
       this.handleConnectStatusChange(data.status, data.reasonCode);
@@ -82,11 +100,28 @@ export default class SignalModule extends Component<SignalModuleProps, SignalMod
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
     }
+    window.removeEventListener('online', this.onlineHandler);
+    window.removeEventListener('offline', this.offlineHandler);
     WKApp.mittBus.off("im-connect-status");
     WKApp.mittBus.off("im-connect-delay");
   }
 
+  private handleOnline() {
+    this.setState({ isSystemOnline: true });
+    this.setStatus("normal", "");
+  }
+
+  private handleOffline() {
+    this.setState({ isSystemOnline: false });
+    this.setStatus("offline", "网络已断开");
+  }
+
   private handleConnectStatusChange(status: number, reasonCode?: number) {
+    // 浏览器离线状态下不覆盖离线状态
+    if (!navigator.onLine) {
+      return;
+    }
+
     switch (status) {
       case ConnectStatus.Connected:
         this.setStatus("normal", "");

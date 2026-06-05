@@ -10,6 +10,7 @@ import {
   Tray,
   clipboard,
   nativeImage,
+  powerMonitor,
 } from "electron";
 import fs from "fs";
 import tmp from 'tmp';
@@ -19,6 +20,8 @@ import TSDD_CONFIG from "./config";
 import checkUpdate from './update';
 import { electronNotificationManager } from './notification';
 import { profileManager, registerProfileHandlers, profileWindows, cleanupProfileWindow, registerCreateProfileWindowFn, registerRefreshTrayMenuFn } from "./profileHandlers";
+
+// ─── 类型补全（兼容 Electron 26+ 新增 API）────────────────────────────
 
 // Before any app.getPath calls, set up raw file logging
 const getLogPath = () => {
@@ -117,6 +120,7 @@ try {
   logger.error("Failed to load electron-screenshots module:", e);
 }
 
+// 顶层变量声明
 let forceQuit = false;
 let mainWindow: any;
 let isMainWindowFocusedWhenStartScreenshot = false;
@@ -126,6 +130,7 @@ let trayIcon: any;
 let settings: any = {};
 let screenShotWindowId = 0;
 let isFullScreen = false;
+let isAlwaysOnTop = false;
 
 let isOsx = process.platform === "darwin";
 let isWin = !isOsx;
@@ -382,6 +387,29 @@ function regShortcut() {
   globalShortcut.register("ctrl+shift+i", () => {
     BrowserWindow.getAllWindows().forEach((win: any) => win.openDevTools());
   });
+  // 显示/隐藏应用主窗口
+  globalShortcut.register("CommandOrControl+shift+w", () => {
+    const target = BrowserWindow.getFocusedWindow() || mainWindow;
+    if (target && !target.isDestroyed()) {
+      if (target.isVisible()) {
+        target.hide();
+      } else {
+        target.show();
+        target.focus();
+      }
+    }
+    logger.info("[Shortcut] Toggle window visibility");
+  });
+  // 切换窗口置顶
+  globalShortcut.register("CommandOrControl+shift+t", () => {
+    const target = BrowserWindow.getFocusedWindow() || mainWindow;
+    if (target && !target.isDestroyed()) {
+      const current = target.isAlwaysOnTop();
+      target.setAlwaysOnTop(!current);
+      isAlwaysOnTop = !current;
+      logger.info(`[Shortcut] Toggle always on top: ${!current}`);
+    }
+  });
 }
 
 /**
@@ -478,6 +506,16 @@ function createProfileWindow(
 
   // 注册到 profile 窗口管理器
   profileWindows.set(profileUid, win);
+
+  // 最小化到托盘：窗口关闭时隐藏而非退出
+  win.on("close", (event) => {
+    if (!forceQuit && settings.minimizeToTray) {
+      event.preventDefault();
+      win.hide();
+      logger.info(`[ProfileWindow] Hidden to tray for uid=${profileUid}`);
+      return;
+    }
+  });
 
   // 窗口关闭时从管理器移除
   win.on("closed", () => {
@@ -701,8 +739,72 @@ app.on("ready", () => {
 
   ipcMain.on("window-close", () => {
     try {
-      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.close();
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        if (settings.minimizeToTray) {
+          mainWindow.hide();
+        } else {
+          mainWindow.close();
+        }
+      }
     } catch (e) { logger.error("window-close error:", e); }
+  });
+
+  // ─── 窗口置顶 ────────────────────────────────────────────
+  ipcMain.handle("window-set-always-on-top", (_event, flag: boolean) => {
+    try {
+      const targetWin = BrowserWindow.getFocusedWindow() || mainWindow;
+      if (targetWin && !targetWin.isDestroyed()) {
+        targetWin.setAlwaysOnTop(flag);
+        isAlwaysOnTop = flag;
+        logger.info(`Always on top: ${flag}`);
+      }
+    } catch (e) { logger.error("window-set-always-on-top error:", e); }
+    return true;
+  });
+  ipcMain.handle("window-get-always-on-top", () => isAlwaysOnTop);
+
+  // ─── 开机自启 ────────────────────────────────────────────
+  ipcMain.handle("app-set-auto-launch", (_event, enable: boolean) => {
+    try {
+      (app as any).setLoginItem({
+        openAtLogin: enable,
+        openAsHidden: isOsx,
+        path: process.execPath,
+        args: ['--hidden'],
+      });
+      settings.autoLaunch = enable;
+      logger.info(`Auto-launch set to: ${enable}`);
+    } catch (e) { logger.error("app-set-auto-launch error:", e); }
+    return true;
+  });
+  ipcMain.handle("app-get-auto-launch", () => {
+    return settings.autoLaunch || false;
+  });
+
+  // ─── 最小化到托盘设置 ─────────────────────────────────────
+  ipcMain.handle("app-set-minimize-to-tray", (_event, enable: boolean) => {
+    settings.minimizeToTray = enable;
+    logger.info(`Minimize to tray set to: ${enable}`);
+    return true;
+  });
+  ipcMain.handle("app-get-minimize-to-tray", () => {
+    return settings.minimizeToTray !== false; // 默认为 true
+  });
+
+  // ─── 通话防休眠 ───────────────────────────────────────────
+  ipcMain.handle("app-prevent-sleep", () => {
+    try {
+      (powerMonitor as any).preventDisplaySleep();
+      logger.info("Display sleep prevented (call active)");
+    } catch (e) { logger.error("preventDisplaySleep error:", e); }
+    return true;
+  });
+  ipcMain.handle("app-allow-sleep", () => {
+    try {
+      (powerMonitor as any).resumeDefaultDisplaySleepMode();
+      logger.info("Display sleep resumed (call ended)");
+    } catch (e) { logger.error("resumeDefaultDisplaySleepMode error:", e); }
+    return true;
   });
 
   ipcMain.handle("set-window-title", (_event, title: string) => {
@@ -876,6 +978,32 @@ app.on("ready", () => {
   }
 
   logger.info("========== App Ready ==========");
+
+  // ─── 电源监控 ────────────────────────────────────────────────
+  powerMonitor.on('suspend', () => {
+    logger.info("[PowerMonitor] System suspended");
+    BrowserWindow.getAllWindows().forEach((win) => {
+      if (!win.isDestroyed()) win.webContents.send('system-suspend');
+    });
+  });
+  powerMonitor.on('resume', () => {
+    logger.info("[PowerMonitor] System resumed");
+    BrowserWindow.getAllWindows().forEach((win) => {
+      if (!win.isDestroyed()) win.webContents.send('system-resume');
+    });
+  });
+  powerMonitor.on('on-ac', () => {
+    logger.info("[PowerMonitor] Plugged in to AC");
+    BrowserWindow.getAllWindows().forEach((win) => {
+      if (!win.isDestroyed()) win.webContents.send('power-state-change', 'ac');
+    });
+  });
+  powerMonitor.on('on-battery', () => {
+    logger.info("[PowerMonitor] On battery");
+    BrowserWindow.getAllWindows().forEach((win) => {
+      if (!win.isDestroyed()) win.webContents.send('power-state-change', 'battery');
+    });
+  });
 });
 
 // ─── 生命周期事件 ───────────────────────────────────────────

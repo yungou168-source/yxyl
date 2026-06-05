@@ -1,22 +1,25 @@
 
 import React, { Component } from 'react';
 import clsName from 'classnames';
+import WKApp from '../../App';
 export default class PopupMenus extends Component<any> {
 
 
     render() {
-        const { hiddenMulti, hiddenRevoke, onMultiple,hiddenFavorites,onFavorites, onForward, onMessageRevoke, onMessageDelete, hiddenComment, onCommentClick } = this.props;
+        const { hiddenMulti, hiddenRevoke, onMultiple,hiddenFavorites,onFavorites, onForward, onMessageRevoke, onMessageDelete, hiddenComment, onCommentClick, onReactionClick, hiddenReaction } = this.props;
 
         return (
             <div className="wk-popupmenus">
-                {/* 评论 */}
+                {/* 回复 */}
                 {
                     !hiddenComment ? (<div title="回复" className={clsName("wk-popupmenus-item", "wk-popupmenus-comment")} onClick={onCommentClick}>
                     </div>) : null
                 }
-                {/* 点赞 */}
-                {/* <div className={clsName(style.menusItem, style.like)} onClick={onReactionClick} onMouseOver={onReactionOver} onMouseOut={onReactionOut}>
-                </div> */}
+                {/* 表情回应 */}
+                {
+                    !hiddenReaction ? (<div title="表情回应" className={clsName("wk-popupmenus-item", "wk-popupmenus-like")} onClick={onReactionClick}>
+                    </div>) : null
+                }
                 {/* 转发 */}
                 <div title="转发" className={clsName("wk-popupmenus-item", "wk-popupmenus-forward")} onClick={onForward}>
                 </div>
@@ -28,7 +31,7 @@ export default class PopupMenus extends Component<any> {
                     !hiddenFavorites?( <div title="收藏" className={clsName("wk-popupmenus-item", "wk-popupmenus-favorites")} onClick={onFavorites}>
                     </div>):null
                 }
-               
+
                 {/* 删除消息 */}
                 <div title="删除" className={clsName("wk-popupmenus-item", "wk-popupmenus-delete")} onClick={onMessageDelete}>
                 </div>

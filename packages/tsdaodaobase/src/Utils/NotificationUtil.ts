@@ -236,20 +236,38 @@ export class NotificationUtil {
     if (message.header.noPersist) {
       return;
     }
-    // Try to use Electron native notifications first if available and registered
-    // if (this.isElectronNativeNotificationAvailable() && this.electronHandlerRegistered) {
-    //   try {
-    //     await window.electronNotification!.showMessageNotification(message, description);
-    //     return; // Successfully handled by Electron native notifications
-    //   } catch (error) {
-    //     console.warn('Failed to show Electron native notification, falling back to web API:', error);
-    //   }
-    // }
 
+    // ─── Electron 原生桌面通知 ─────────────────────────────
+    if (this.isElectronNativeNotificationAvailable()) {
+      try {
+        const electronOptions = {
+          title: channelInfo ? channelInfo.orgData.displayName : "通知",
+          body: description,
+          icon: this.getNotificationIcon(message.channel),
+          tag: `msg-${message.channel.channelID}:${message.channel.channelType}`,
+          channel: message.channel,
+          fromUid: message.fromUID,
+          silent: false,
+          urgency: 'normal' as const,
+          timeoutType: 'default' as const,
+        };
+        const success = await window.electronNotification!.show(electronOptions);
+        if (success) {
+          // 通知点击 → 跳转到会话
+          window.electronNotification!.onClicked?.((data: any) => {
+            window.focus();
+            WKApp.endpoints.showConversation(message.channel);
+          });
+          return;
+        }
+      } catch (error) {
+        console.warn('[NotificationUtil] Electron native notification failed, falling back to web API:', error);
+      }
+    }
+
+    // ─── Web Notification API ─────────────────────────────────
     // Close any existing notification
     this.closeExistingMessageNotification();
-
-    // Create new notification using web API
     this.messageNotification = await this.createNotification({
       title: channelInfo ? channelInfo.orgData.displayName : "通知",
       body: description,

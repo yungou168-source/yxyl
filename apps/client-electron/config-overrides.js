@@ -1,5 +1,5 @@
 var path = require('path');
-const { override, babelInclude, addWebpackPlugin } = require('customize-cra')
+const { override, babelInclude, addWebpackPlugin, addWebpackModuleRule } = require('customize-cra')
 const { BundleAnalyzerPlugin } = require('webpack-bundle-analyzer');
 const CopyWebpackPlugin = require('copy-webpack-plugin');
 
@@ -13,7 +13,14 @@ module.exports = {
         process.env.ANALYZER && addWebpackPlugin(new BundleAnalyzerPlugin()),
         // 包含 src/ 和 packages/ 让 babel 转译渲染进程代码
         // src/ 包含渲染进程入口和组件，packages/ 包含共享业务代码包
-        babelInclude([path.resolve('src'), packagesPath])
+        babelInclude([path.resolve('src'), packagesPath]),
+        // 修复 react-virtuoso 的 ESM 兼容性问题（webpack 4 不支持 fully specified ESM）
+        addWebpackModuleRule({
+          test: /\.m?js$/,
+          resolve: {
+            fullySpecified: false,
+          },
+        })
       )(config, env),
       addWebpackPlugin(
         new CopyWebpackPlugin({
