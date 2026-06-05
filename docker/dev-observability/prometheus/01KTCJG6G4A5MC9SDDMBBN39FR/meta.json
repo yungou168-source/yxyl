@@ -1,17 +1,17 @@
 {
-	"ulid": "01KT9JC1033JFC3HFJCVXA4EHW",
-	"minTime": 1780574402629,
-	"maxTime": 1780581600000,
+	"ulid": "01KTCJG6G4A5MC9SDDMBBN39FR",
+	"minTime": 1780675202628,
+	"maxTime": 1780682400000,
 	"stats": {
 		"numSamples": 525120,
 		"numFloatSamples": 525120,
 		"numSeries": 1094,
-		"numChunks": 4379
+		"numChunks": 4378
 	},
 	"compaction": {
 		"level": 1,
 		"sources": [
-			"01KT9JC1033JFC3HFJCVXA4EHW"
+			"01KTCJG6G4A5MC9SDDMBBN39FR"
 		]
 	},
 	"version": 1

@@ -1,7 +1,7 @@
 {
-	"ulid": "01KT9S7R847KPPP509PS4883AA",
-	"minTime": 1780581602628,
-	"maxTime": 1780588800000,
+	"ulid": "01KTC4RQYAA9S022H4QM71GG87",
+	"minTime": 1780660802626,
+	"maxTime": 1780668000000,
 	"stats": {
 		"numSamples": 525120,
 		"numFloatSamples": 525120,
@@ -11,7 +11,7 @@
 	"compaction": {
 		"level": 1,
 		"sources": [
-			"01KT9S7R847KPPP509PS4883AA"
+			"01KTC4RQYAA9S022H4QM71GG87"
 		]
 	},
 	"version": 1
