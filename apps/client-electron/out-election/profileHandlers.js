@@ -51,8 +51,8 @@ exports.profileWindows = new Map();
 function getActiveWindowCount() {
     let count = 0;
     for (const uid of exports.profileWindows.keys()) {
-        // 排除正在替换中的临时窗口（它们会被cleanupProfileWindow删除）
-        if (!uid.startsWith("__new__") || !exports.tempToRealUidMap.has(uid)) {
+        // 排除所有 __new__ 临时 uid（无论是否在映射中）
+        if (!uid.startsWith("__new__")) {
             count++;
         }
     }
@@ -306,6 +306,34 @@ function registerProfileHandlers() {
         }
         catch (err) {
             console.error("[ProfileHandlers] profile:logout-keep-window failed:", err);
+            return { success: false, error: String(err) };
+        }
+    });
+    // 退出登录并重新加载当前窗口（清除登录态后刷新页面回到登录页）
+    electron_1.ipcMain.handle("profile:logout-reload", async (event) => {
+        try {
+            const currentWin = electron_1.BrowserWindow.fromWebContents(event.sender);
+            if (!currentWin)
+                return { success: false, error: "当前窗口无效" };
+            let currentUid;
+            for (const [uid, w] of exports.profileWindows) {
+                if (w === currentWin) {
+                    currentUid = uid;
+                    break;
+                }
+            }
+            if (currentUid && !currentUid.startsWith("__new__")) {
+                profileManager_1.profileManager.logoutProfile(currentUid);
+            }
+            refreshTrayMenuFn === null || refreshTrayMenuFn === void 0 ? void 0 : refreshTrayMenuFn();
+            // 重新加载当前窗口
+            if (!currentWin.isDestroyed()) {
+                currentWin.webContents.reload();
+            }
+            return { success: true };
+        }
+        catch (err) {
+            console.error("[ProfileHandlers] profile:logout-reload failed:", err);
             return { success: false, error: String(err) };
         }
     });

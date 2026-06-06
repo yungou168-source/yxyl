@@ -76,7 +76,6 @@ try {
 try {
   WKApp.loginInfo.load();
   log("Login info loaded");
-  log(`[DEBUG] LoginInfo - uid: "${WKApp.loginInfo.uid}", token: "${WKApp.loginInfo.token ? WKApp.loginInfo.token.slice(0, 8) + "..." : "EMPTY"}", isLogined: ${WKApp.loginInfo.isLogined()}, sid: "${WKApp.loginInfo.getSID()}"`);
 } catch (e) {
   logErr("Failed to load login info:", e);
 }

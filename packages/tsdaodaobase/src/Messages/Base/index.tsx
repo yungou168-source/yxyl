@@ -4,7 +4,7 @@ import { BubblePosition, MessageWrap } from "../../Service/Model";
 import ConversationContext from "../../Components/Conversation/context";
 import WKSDK from "wukongimjssdk";
 import { ChannelInfoListener } from "wukongimjssdk";
-import { Channel, ChannelInfo, MessageStatus } from "wukongimjssdk";
+import { Channel, ChannelInfo, MessageStatus, ChannelTypePerson } from "wukongimjssdk";
 import { MessageContentTypeConst, MessageReasonCode } from "../../Service/Const";
 import { IConversationProvider } from "../../Service/DataSource/DataProvider";
 import WKApp from "../../App";

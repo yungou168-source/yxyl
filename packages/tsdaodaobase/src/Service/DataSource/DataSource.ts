@@ -12,7 +12,55 @@ export class DataSource {
     contactsList: Contacts[] = []
     private contactsChangeListeners: ContactsChangeListener[] = []
 
-    async contactsSync() {
+    // ---------- 联系人 IndexedDB 缓存 ----------
+    private contactsCache = new ContactsCacheService();
+
+    /**
+     * 缓存优先 + 后台增量同步（联系人）
+     * 1. 立即从 IndexedDB 读取缓存 → 展示（无白屏）
+     * 2. 后台执行增量同步 → 更新缓存和 UI
+     */
+    async loadContactsFromCacheThenSync(): Promise<void> {
+        const cached = await this.contactsCache.getContacts();
+        if (cached.length > 0) {
+            this.contactsList = cached;
+            this.notifyContactsChange();
+        }
+        this.backgroundSyncContacts();
+    }
+
+    /**
+     * 后台增量同步联系人（不阻塞 UI）
+     */
+    private async backgroundSyncContacts(): Promise<void> {
+        try {
+            const results = await this.commonDataSource.contactsSync(this.contactsMaxSyncVersion());
+            if (results && results.length > 0) {
+                const newContactsList = new Array();
+                for (let index = 0; index < this.contactsList.length; index++) {
+                    const oldContacts = this.contactsList[index];
+                    let exist = false;
+                    for (const newContacts of results) {
+                        if (oldContacts.uid === newContacts.uid) {
+                            exist = true;
+                            break;
+                        }
+                    }
+                    if (!exist) {
+                        newContactsList.push(oldContacts);
+                    }
+                }
+                newContactsList.push(...results);
+                this.contactsList = newContactsList;
+                this.notifyContactsChange();
+            }
+            await this.contactsCache.saveContacts(this.contactsList);
+        } catch (err) {
+            console.warn("[DataSource] backgroundSyncContacts error:", err);
+        }
+    }
+
+    async contactsSync(): Promise<void> {
         const maxVersion = this.contactsMaxSyncVersion()
         const results = await this.commonDataSource.contactsSync(maxVersion)
         if (results && results.length > 0) {
@@ -34,6 +82,11 @@ export class DataSource {
 
             this.contactsList = newContactsList
             this.notifyContactsChange()
+        }
+        try {
+            await this.contactsCache.saveContacts(this.contactsList);
+        } catch (err) {
+            console.warn("[DataSource] saveContacts error:", err);
         }
     }
 
@@ -432,4 +485,87 @@ export class ChannelQrcodeResp implements APIResp {
     }
     qrcode!: string
     expire!: string
+}
+
+// ─── 联系人 IndexedDB 缓存服务 ────────────────────────────────
+
+class ContactsCacheService {
+    private static readonly DB_NAME = "contacts_cache";
+    private static readonly DB_VERSION = 1;
+    private static readonly STORE_CONTACTS = "contacts";
+
+    private db: IDBDatabase | null = null;
+    private dbInitPromise: Promise<void> | null = null;
+
+    private initDB(): Promise<void> {
+        if (this.db) return Promise.resolve();
+        if (this.dbInitPromise) return this.dbInitPromise;
+
+        this.dbInitPromise = new Promise((resolve, reject) => {
+            const request = indexedDB.open(
+                ContactsCacheService.DB_NAME,
+                ContactsCacheService.DB_VERSION
+            );
+
+            request.onerror = () => {
+                console.error("[ContactsCache] IndexedDB open error:", request.error);
+                this.dbInitPromise = null;
+                reject(request.error);
+            };
+
+            request.onsuccess = () => {
+                this.db = request.result;
+                this.dbInitPromise = null;
+                resolve();
+            };
+
+            request.onupgradeneeded = (event) => {
+                const db = (event.target as IDBOpenDBRequest).result;
+                if (!db.objectStoreNames.contains(ContactsCacheService.STORE_CONTACTS)) {
+                    db.createObjectStore(ContactsCacheService.STORE_CONTACTS, {
+                        keyPath: "uid",
+                    });
+                }
+            };
+        });
+
+        return this.dbInitPromise;
+    }
+
+    private toArray<T>(request: IDBRequest<T>): Promise<T> {
+        return new Promise((resolve, reject) => {
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+    }
+
+    private async getStore(
+        storeName: string,
+        mode: IDBTransactionMode = "readonly"
+    ): Promise<IDBObjectStore> {
+        await this.initDB();
+        const tx = this.db!.transaction(storeName, mode);
+        return tx.objectStore(storeName);
+    }
+
+    async saveContacts(contacts: Contacts[]): Promise<void> {
+        const store = await this.getStore(
+            ContactsCacheService.STORE_CONTACTS,
+            "readwrite"
+        );
+        await this.toArray(store.clear());
+        for (const contact of contacts) {
+            await this.toArray(store.put(contact));
+        }
+    }
+
+    async getContacts(): Promise<Contacts[]> {
+        try {
+            const store = await this.getStore(ContactsCacheService.STORE_CONTACTS);
+            return await this.toArray(store.getAll());
+        } catch (err) {
+            console.warn("[ContactsCache] getContacts error:", err);
+            return [];
+        }
+    }
 }

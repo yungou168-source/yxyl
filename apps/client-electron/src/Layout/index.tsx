@@ -104,12 +104,14 @@ export default function AppLayout() {
   const handleLogout = useCallback(async () => {
     if ((window as any).__POWERED_ELECTRON__ && (window as any).profileAPI) {
       try {
-        await (window as any).profileAPI.logoutKeepWindow();
-        window.location.reload();
+        WKApp.loginInfo.logout();
+        WKApp.shared.logout();
+        await (window as any).profileAPI.logoutReload();
       } catch (err) {
         console.error("[Layout] 退出登录失败:", err);
         WKApp.loginInfo.logout();
         WKApp.shared.logout();
+        window.location.reload();
       }
     } else {
       WKApp.loginInfo.logout();

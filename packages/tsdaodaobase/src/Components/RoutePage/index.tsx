@@ -23,6 +23,7 @@ export interface RoutePageProps{
 export default class RoutePage extends Component<RoutePageProps, RoutePageState> implements RouteContext<any>, FinishButtonContext {
     private _routeData: any
     viewQueueContext!: WKViewQueueContext
+    private _unmounted: boolean = false
     constructor(props: any) {
         super(props)
         this.state = {
@@ -33,17 +34,20 @@ export default class RoutePage extends Component<RoutePageProps, RoutePageState>
         }
     }
     loading(loading: boolean): void {
+        if (this._unmounted) return
         this.setState({
             finishButtonLoading: loading,
         })
     }
     disable(disable: boolean): void {
+        if (this._unmounted) return
         this.setState({
             finishButtonDisable: disable,
         })
     }
 
     push(view: JSX.Element, config?: RouteContextConfig): void {
+        if (this._unmounted) return
         if (config && config.onFinishContext) {
             config.onFinishContext(this)
         }
@@ -54,17 +58,9 @@ export default class RoutePage extends Component<RoutePageProps, RoutePageState>
             pushViewCount: this.state.pushViewCount + 1
         })
         this.viewQueueContext.push(view)
-        // if(config && config.onFinishContext) {
-        //     config.onFinishContext(this)
-        // }
-        // console.log("config----->",config)
-        // this.setState({
-        //     pushed: true,
-        //     routePage: view,
-        //     routeConfig: config,
-        // })
     }
     popToRoot(): void {
+        if (this._unmounted) return
         this.setState({
             routeConfigs: [],
             pushViewCount: 0,
@@ -72,6 +68,7 @@ export default class RoutePage extends Component<RoutePageProps, RoutePageState>
         this.viewQueueContext.popToRoot()
     }
     pop(): void {
+        if (this._unmounted) return
         const { pushViewCount, routeConfigs } = this.state
         routeConfigs.splice(routeConfigs.length - 1, 1)
         this.setState({
@@ -89,9 +86,7 @@ export default class RoutePage extends Component<RoutePageProps, RoutePageState>
     }
 
     componentWillUnmount() {
-        this.setState = (state,callback) => {
-            return
-        }
+        this._unmounted = true
     }
 
     render() {

@@ -38,6 +38,7 @@ export default class UserHeaderInfo extends Component<UserHeaderInfoProps, UserH
   channelInfoListener!: ChannelInfoListener;
   private refreshTimer: ReturnType<typeof setInterval> | null = null;
   private readonly REFRESH_INTERVAL = 60 * 1000; // 1分钟
+  private _unmounted: boolean = false;
 
   constructor(props: UserHeaderInfoProps) {
     super(props);
@@ -51,6 +52,7 @@ export default class UserHeaderInfo extends Component<UserHeaderInfoProps, UserH
   }
 
   componentDidMount(): void {
+    this._unmounted = false;
     this.loadUserInfo();
     this.loadBalance();
     this.subscribeToChannelInfo();
@@ -68,8 +70,10 @@ export default class UserHeaderInfo extends Component<UserHeaderInfoProps, UserH
   }
 
   componentWillUnmount(): void {
+    this._unmounted = true;
     if (this.channelInfoListener) {
       WKSDK.shared().channelManager.removeListener(this.channelInfoListener);
+      this.channelInfoListener = undefined as any;
     }
     this.stopRefreshTimer();
   }
@@ -90,6 +94,7 @@ export default class UserHeaderInfo extends Component<UserHeaderInfoProps, UserH
 
   subscribeToChannelInfo(): void {
     this.channelInfoListener = (channelInfo: ChannelInfo) => {
+      if (this._unmounted) return;
       if (channelInfo.channel.isEqual(this.props.channel)) {
         this.setState({
           online: channelInfo.online,
@@ -117,6 +122,7 @@ export default class UserHeaderInfo extends Component<UserHeaderInfoProps, UserH
       };
 
       const channelInfo = WKSDK.shared().channelManager.getChannelInfo(this.props.channel);
+      if (this._unmounted) return;
       this.setState({
         loading: false,
         userInfo,
@@ -124,7 +130,8 @@ export default class UserHeaderInfo extends Component<UserHeaderInfoProps, UserH
         lastOffline: channelInfo?.lastOffline || 0,
       });
     } catch (e) {
-      console.error("Failed to load user info:", e);
+      if (this._unmounted) return;
+      console.warn("[UserHeaderInfo] loadUserInfo failed:", e);
       this.setState({ loading: false });
     }
   }
@@ -134,7 +141,7 @@ export default class UserHeaderInfo extends Component<UserHeaderInfoProps, UserH
       const res: any = await WKApp.apiClient.get("/user/balance", {
         param: { uid: this.props.uid },
       });
-      if (res) {
+      if (res && !this._unmounted) {
         this.setState({
           balance: {
             balance: res.balance || "0.00",
@@ -143,7 +150,8 @@ export default class UserHeaderInfo extends Component<UserHeaderInfoProps, UserH
         });
       }
     } catch (e) {
-      console.error("Failed to load balance:", e);
+      if (this._unmounted) return;
+      console.warn("[UserHeaderInfo] loadBalance failed:", e);
     }
   }
 

@@ -27,6 +27,7 @@ interface MessageReadedState {
 }
 
 export default class MessageReaded extends Component<MessageReadedProps, MessageReadedState> {
+  private _unmounted: boolean = false
   constructor(props: MessageReadedProps) {
     super(props);
     this.state = {
@@ -45,13 +46,19 @@ export default class MessageReaded extends Component<MessageReadedProps, Message
     }
   }
 
+  componentWillUnmount() {
+    this._unmounted = true
+  }
+
   async loadReadedData() {
     const { messageID, channel } = this.props;
+    if (this._unmounted) return
     this.setState({ loading: true });
 
     try {
       // Get readed list from API
       const readedResp = await WKApp.apiClient.get(`/messages/${messageID}/receipt?readed=1`);
+      if (this._unmounted) return
       const readedList: ReadedMember[] = ((readedResp as any)?.list || []).map((item: any) => ({
         uid: item.uid,
         name: item.name || "未知用户",
@@ -60,6 +67,7 @@ export default class MessageReaded extends Component<MessageReadedProps, Message
 
       // Get unread list from API
       const unreadResp = await WKApp.apiClient.get(`/messages/${messageID}/receipt?readed=0`);
+      if (this._unmounted) return
       const unreadList: ReadedMember[] = ((unreadResp as any)?.list || []).map((item: any) => ({
         uid: item.uid,
         name: item.name || "未知用户",
@@ -74,6 +82,7 @@ export default class MessageReaded extends Component<MessageReadedProps, Message
         unreadTotal,
       });
     } catch (error) {
+      if (this._unmounted) return
       console.error("Failed to load readed data:", error);
       this.setState({ loading: false });
     }

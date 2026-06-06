@@ -333,10 +333,14 @@ export default class WKApp extends ProviderListener {
     (async () => {
       try {
         if (!(window as any).__POWERED_ELECTRON__ || !(window as any).profileAPI) return;
-        if (WKApp.loginInfo.isLogined()) return; // localStorage 已有登录态，无需处理
+        if (WKApp.loginInfo.isLogined()) {
+          return; // localStorage 已有登录态，无需处理
+        }
 
         const currentUid = getCurrentUidFromURL();
-        if (!currentUid || currentUid.startsWith("__new__")) return; // 临时窗口：等待用户登录
+        if (!currentUid || currentUid.startsWith("__new__")) {
+          return; // 临时窗口：等待用户登录
+        }
 
         const saved = await (window as any).profileAPI.getLoginInfo(currentUid);
         if (saved && saved.token) {
@@ -350,11 +354,9 @@ export default class WKApp extends ProviderListener {
           // 持久化到 localStorage，方便后续刷新页面时能从本地读取
           WKApp.loginInfo.save();
           console.log(`[Shared] Login info restored from main process for uid=${currentUid}`);
-
           // 登录态恢复后，立即启动主流程
           this.startMain();
         } else {
-          console.log(`[Shared] No saved login info found in main process for uid=${currentUid}`);
         }
       } catch (e) {
         console.error("[Shared] Failed to restore login info from main process:", e);
@@ -369,6 +371,7 @@ export default class WKApp extends ProviderListener {
     // 注意：async IIFE 内部已调用 this.startMain()，这里只在有本地登录态时调用
     if (WKApp.loginInfo.isLogined()) {
       this.startMain();
+    } else {
     }
 
     WKSDK.shared().connectManager.addConnectStatusListener(
@@ -501,7 +504,7 @@ export default class WKApp extends ProviderListener {
     const connectOnce = (status: ConnectStatus) => {
       if (status === ConnectStatus.Connected) {
         WKSDK.shared().connectManager.removeConnectStatusListener(connectOnce);
-        WKApp.dataSource.contactsSync(); // 同步通讯录（必须在 IM 连接后调用）
+        WKApp.dataSource.loadContactsFromCacheThenSync(); // 缓存优先 + 后台增量同步通讯录
         ProhibitwordsService.shared.sync(); // 同步敏感词
       }
     };

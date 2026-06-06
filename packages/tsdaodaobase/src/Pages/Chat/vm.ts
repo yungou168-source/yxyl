@@ -24,6 +24,7 @@ export class ChatVM extends ProviderListener {
     private messageDeleteListener!: MessageDeleteListener
     private conversationListID = "wk-conversationlist"
     private _showGlobalSearch = false // 是否显示全局搜索
+    private _unmounted: boolean = false
 
 
     set showAddPopover(v: boolean) {
@@ -72,6 +73,7 @@ export class ChatVM extends ProviderListener {
     }
 
     didMount(): void {
+        this._unmounted = false
         // 根据连接状态设置标题
         this.setConnectTitleWithConnectStatus(WKSDK.shared().connectManager.status)
 
@@ -82,7 +84,7 @@ export class ChatVM extends ProviderListener {
         // 监听im连接状态
         this.connectStatusListener = (status: ConnectStatus, reasonCode?: number) => {
             this.setConnectTitleWithConnectStatus(WKSDK.shared().connectManager.status)
-            if (status === ConnectStatus.Connected) {
+            if (status === ConnectStatus.Connected && !this._unmounted) {
                 // 请求最近会话列表
                 this.reloadRequestConversationList()
             }
@@ -91,6 +93,7 @@ export class ChatVM extends ProviderListener {
 
         // ---------- 最近会话 ----------
         this.conversationListener = (conversation: Conversation, action: ConversationAction) => {
+            if (this._unmounted) return
 
             const channelInfo = WKSDK.shared().channelManager.getChannelInfo(conversation.channel)
             if (!channelInfo) {
@@ -137,6 +140,7 @@ export class ChatVM extends ProviderListener {
         WKSDK.shared().conversationManager.addConversationListener(this.conversationListener)
 
         this.channelListener = (channelInfo: ChannelInfo) => {
+            if (this._unmounted) return
             const conversation = this.findConversation(channelInfo.channel)
             if (conversation) {
                 conversation.extra.top = channelInfo.top ? 1 : 0
@@ -147,6 +151,7 @@ export class ChatVM extends ProviderListener {
         WKSDK.shared().channelManager.addListener(this.channelListener)
 
         this.messageDeleteListener = (message: Message, preMessage?: Message) => {
+            if (this._unmounted) return
             const conversation = WKSDK.shared().conversationManager.findConversation(message.channel)
             if (conversation) {
                 if (conversation.lastMessage && conversation.lastMessage.clientMsgNo === message.clientMsgNo) {
@@ -160,6 +165,7 @@ export class ChatVM extends ProviderListener {
 
     }
     didUnMount(): void {
+        this._unmounted = true
         WKSDK.shared().connectManager.removeConnectStatusListener(this.connectStatusListener)
         WKSDK.shared().conversationManager.removeConversationListener(this.conversationListener)
         WKSDK.shared().channelManager.removeListener(this.channelListener)

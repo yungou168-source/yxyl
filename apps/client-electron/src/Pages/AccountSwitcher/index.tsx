@@ -6,7 +6,8 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { Modal, Button, Avatar, Spin } from '@douyinfe/semi-ui';
+import { Modal, Button, Avatar, Spin, Toast } from '@douyinfe/semi-ui';
+import { WKApp } from "@tsdaodao/base";
 
 interface ProfileInfo {
   uid: string;
@@ -78,9 +79,13 @@ export const AccountSwitcher: React.FC<AccountSwitcherProps> = ({ visible, onClo
       setSwitching(true);
       console.log(`[AccountSwitcher] Switching to account: ${uid}`);
       const result = await (window as any).profileAPI.switchAccount(uid);
-      if (!result.success) {
-        console.error("[AccountSwitcher] Switch account failed:", result.error);
-        Toast.error(result.error || "切换账号失败");
+      // switchAccount 在 main process handler 返回 { success, error }，但 preload 签名返回 Promise<boolean>
+      // 兼容两种类型
+      const success = typeof result === 'boolean' ? result : (result as any)?.success;
+      const error = (result as any)?.error;
+      if (!success) {
+        console.error("[AccountSwitcher] Switch account failed:", error);
+        Toast.error(error || "切换账号失败");
         setSwitching(false);
       }
     } catch (err) {
@@ -98,10 +103,22 @@ export const AccountSwitcher: React.FC<AccountSwitcherProps> = ({ visible, onClo
     }
     try {
       setSwitching(true);
-      console.log("[AccountSwitcher] Logging out current account");
-      await (window as any).profileAPI.logout();
+      // 先清除渲染进程本地登录态
+      WKApp.loginInfo.logout();
+      WKApp.shared.logout();
+      // logoutReload：清除主进程的 login_info.json，然后重新加载当前窗口
+      const result = await (window as any).profileAPI.logoutReload().catch((err: any) => {
+        console.error("[AccountSwitcher] logoutReload failed:", err);
+        return { success: false, error: "退出失败" };
+      });
+      if (!result || !result.success) {
+        console.error("[AccountSwitcher] logoutReload failed:", result?.error);
+        Toast.error(result?.error || "退出失败");
+        setSwitching(false);
+      }
     } catch (err) {
       console.error("[AccountSwitcher] logout error:", err);
+      Toast.error("退出失败");
       setSwitching(false);
     }
   };

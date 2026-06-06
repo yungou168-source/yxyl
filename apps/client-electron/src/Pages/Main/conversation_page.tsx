@@ -222,7 +222,6 @@ class ConversationListItem extends Component<ConversationListItemProps> {
                 <Badge
                   count={item.unread > 99 ? "99+" : item.unread}
                   type="danger"
-                  maxCount={99}
                 />
               </div>
             )}

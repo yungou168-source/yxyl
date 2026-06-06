@@ -131,7 +131,7 @@ export default class FileToolbar extends Component<FileToolbarProps, FileToolbar
                         >
                             <div className="wk-filetoolbar-menu-item-icon">
                                 <svg viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" fill="#546E7A">
-                                    <path d="M853.333 512a341.333 341.333 0 1 1-682.666 0 341.333 341.333 0 0 1 682.666 0z" fill="none" stroke="#546E7A" stroke-width="42.667"/>
+                                    <path d="M853.333 512a341.333 341.333 0 1 1-682.666 0 341.333 341.333 0 0 1 682.666 0z" fill="none" stroke="#546E7A" strokeWidth="42.667"/>
                                     <path d="M469.333 392.96L640 512l-170.667 119.04V392.96z" fill="#546E7A"/>
                                 </svg>
                             </div>

@@ -6,7 +6,7 @@ import { ProviderListener } from "../../Service/Provider";
 export default class GlobalSearchVM extends ProviderListener {
     // 选中的tab组件
     private _selectedTabKey = "all";
-
+    private _unmounted: boolean = false
     public page = 1 // 当前页码
     public limit = 20 // 每页条数
     public keyword = "" // 搜索关键字
@@ -73,6 +73,7 @@ export default class GlobalSearchVM extends ProviderListener {
     }
 
     didMount(): void {
+        this._unmounted = false
         this.requestSearch()
 
         this.channelInfoListener = (channelInfo: ChannelInfo) => {
@@ -93,6 +94,7 @@ export default class GlobalSearchVM extends ProviderListener {
     }
 
     didUnMount(): void {
+        this._unmounted = true
         WKSDK.shared().channelManager.removeListener(this.channelInfoListener)
     }
 
@@ -184,6 +186,7 @@ export default class GlobalSearchVM extends ProviderListener {
                
             })
         }).finally(() => {
+            if (this._unmounted) return
             this.loadMoreing = false
             this.notifyListener()
         })

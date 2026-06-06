@@ -58,11 +58,16 @@ export default class WKAvatar extends Component<WKAvatarProps, WKAvatarState> {
         if (!imgSrc || imgSrc.trim() === "") {
             return getFallbackSVG(this.getFallbackName())
         }
-        // 移除已存在的 v= 参数，防止 ?v=&_v=... 双重参数
-        imgSrc = imgSrc.replace(/([?&])v=[^&]*/g, "");
-        const hasExistingParam = imgSrc.includes("?");
-        const version = new Date().getTime();
-        imgSrc = hasExistingParam ? `${imgSrc}&_v=${version}` : `${imgSrc}?_v=${version}`;
+
+        // 获取 channelAvatarTag 作为稳定版本号
+        // 有 tag → URL 带 _v=tag，头像更新时 tag 变化，URL 变化，触发刷新
+        // 无 tag → 不加 _v，浏览器正常缓存，避免每次渲染都重新下载
+        const tagKey = `channelAvatarTag:${channel?.channelType ?? ""}${channel?.channelID ?? ""}`;
+        const tag = WKApp.loginInfo.getStorageItem(tagKey);
+        if (tag) {
+            imgSrc = imgSrc.replace(/([?&])v=[^&]*/g, "");
+            imgSrc = imgSrc.includes("?") ? `${imgSrc}&_v=${tag}` : `${imgSrc}?_v=${tag}`;
+        }
         if (random && random !== "") {
             imgSrc = `${imgSrc}#${random}`
         }

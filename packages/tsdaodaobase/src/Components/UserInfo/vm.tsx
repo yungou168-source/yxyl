@@ -31,6 +31,7 @@ export class UserInfoVM extends ProviderListener {
   channelInfo?: ChannelInfo;
   vercode?: string;
   subscriberChangeListener?: SubscriberChangeListener;
+  private _unmounted: boolean = false;
 
   constructor(uid: string, fromChannel?: Channel, vercode?: string) {
     super();
@@ -40,6 +41,7 @@ export class UserInfoVM extends ProviderListener {
   }
 
   didMount(): void {
+    this._unmounted = false
     this.reloadSubscribers();
 
     WKApp.shared.changeChannelAvatarTag(
@@ -51,6 +53,7 @@ export class UserInfoVM extends ProviderListener {
       this.fromChannel.channelType !== ChannelTypePerson
     ) {
       this.subscriberChangeListener = () => {
+        if (this._unmounted) return
         this.reloadSubscribers();
       };
       WKSDK.shared().channelManager.addSubscriberChangeListener(
@@ -66,6 +69,7 @@ export class UserInfoVM extends ProviderListener {
   }
 
   didUnMount(): void {
+    this._unmounted = true
     if (this.subscriberChangeListener) {
       WKSDK.shared().channelManager.removeSubscriberChangeListener(
         this.subscriberChangeListener

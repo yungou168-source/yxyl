@@ -98,6 +98,8 @@ interface EmojiPanelProps {
 
 export class EmojiPanel extends Component<EmojiPanelProps, EmojiPanelState> {
     emojiService: EmojiService
+    private _unmounted: boolean = false
+    private _stickerCategoryInFlight: boolean = false
 
     constructor(props: any) {
         super(props)
@@ -109,6 +111,10 @@ export class EmojiPanel extends Component<EmojiPanelProps, EmojiPanelState> {
             stickerCategories: this.loadStickerCategoriesFromCache(),
             stickerCategoriesLoading: false,
         }
+    }
+
+    componentWillUnmount() {
+        this._unmounted = true
     }
 
     /** 从 localStorage 加载表情包分类缓存 */
@@ -140,11 +146,10 @@ export class EmojiPanel extends Component<EmojiPanelProps, EmojiPanelState> {
     }
 
     componentDidMount() {
+        this._unmounted = false
         this.setState({
             emojis: this.emojiService.getAllEmoji()
         })
-        // 优先从本地缓存加载显示，后台异步刷新
-        this.requestStickerCategory(false)
         // 强制重新请求最新数据（登录后或切换账号时需要更新）
         this.requestStickerCategory(true)
     }
@@ -154,17 +159,21 @@ export class EmojiPanel extends Component<EmojiPanelProps, EmojiPanelState> {
      * @param force 是否强制重新请求（即使已存在）
      */
     requestStickerCategory(force: boolean = false) {
-        if (this.state.stickerCategoriesLoading) return
+        if (this._unmounted || this._stickerCategoryInFlight) return
         if (!force && this.state.stickerCategories.length > 0) return
+        this._stickerCategoryInFlight = true
         this.setState({ stickerCategoriesLoading: true })
         WKApp.dataSource.commonDataSource.userStickerCategory().then((result) => {
+            if (this._unmounted) return
             const categories = result || [];
             this.setState({ stickerCategories: categories, stickerCategoriesLoading: false })
-            // 保存到本地缓存
             this.saveStickerCategoriesToCache(categories)
         }).catch((err) => {
-            console.error("[EmojiPanel] userStickerCategory failed:", err)
+            if (this._unmounted) return
+            console.warn("[EmojiPanel] userStickerCategory failed:", err)
             this.setState({ stickerCategoriesLoading: false })
+        }).finally(() => {
+            this._stickerCategoryInFlight = false
         })
     }
     requestStickers(category: string) {

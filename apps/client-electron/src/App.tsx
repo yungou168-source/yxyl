@@ -126,7 +126,6 @@ export default function App() {
   useEffect(() => {
     const checkLogin = () => {
       const loggedIn = WKApp.loginInfo.isLogined();
-      console.log("[DEBUG] App checkLogin - isLogined:", loggedIn, "uid:", WKApp.loginInfo.uid);
       setIsLoggedIn(loggedIn);
       setIsLoaded(true);
     };
@@ -162,7 +161,6 @@ export default function App() {
 
   const handleLoginSuccess = (credentials?: { username?: string; password?: string }) => {
     setIsLoggedIn(true);
-    // 注册账号信息到主进程，用于多账号管理
     registerProfileOnLogin(credentials);
   };
 
@@ -273,8 +271,8 @@ export default function App() {
                 borderRadius: 16,
                 padding: '40px 32px',
                 boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
-                width: 360,
-                maxWidth: '90vw',
+                width: 520,
+                maxWidth: '95vw',
               }}>
                 <Login onLoginSuccess={handleLoginSuccess} prefillUsername={prefillCredentials?.username} prefillPassword={prefillCredentials?.password} />
               </div>

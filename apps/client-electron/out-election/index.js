@@ -1025,8 +1025,14 @@ electron_1.app.on("ready", () => {
 });
 // ─── 生命周期事件 ───────────────────────────────────────────
 // 所有窗口关闭时退出（非 macOS）。macOS 由 activate 处理器接管。
+// 修改：非 macOS 且非强制退出时，重建主窗口（而非退出）
 electron_1.app.on("window-all-closed", () => {
-    if (process.platform !== "darwin") {
+    if (process.platform !== "darwin" && !forceQuit) {
+        // 重建主窗口，而不是退出
+        logger.info("[App] All windows closed, recreating main window...");
+        createMainWindow();
+    }
+    else if (process.platform !== "darwin") {
         electron_1.app.quit();
     }
 });

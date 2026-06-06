@@ -65,23 +65,23 @@ export class ConversationVM extends ProviderListener {
   }
 
   getAvatarURL(item: ConversationItem): string {
-    const baseURL = WKApp.apiClient.config.apiURL;
     const tagKey = `channelAvatarTag:${item.channelType}${item.channelID}`;
-    let v = this.avatarTagMap.get(tagKey) || "";
+    const v = this.avatarTagMap.get(tagKey);
 
     let avatarPath = item.avatar || "";
     let url: string;
     if (avatarPath.startsWith("http")) {
       url = avatarPath;
     } else {
-      url = `${baseURL}${avatarPath}`;
+      // avatarPath 通常以 / 开头，拼 baseURL 不会产生双斜杠
+      url = `${WKApp.apiClient.config.apiURL}${avatarPath}`;
     }
 
     url = url.replace(/([?&])v=[^&]*/g, "");
-    if (!v) {
-      v = String(new Date().getTime());
+    url = url.replace(/([?&])_v=[^&]*/g, "");
+    if (v) {
+      url += (url.includes("?") ? "&" : "?") + "_v=" + v;
     }
-    url += (url.includes("?") ? "&" : "?") + "v=" + v;
     return url;
   }
 
@@ -344,6 +344,7 @@ export class ConversationVM extends ProviderListener {
   private setupListeners(): void {
     // 1. 频道信息变更（头像更新 + 置顶状态变更）
     this.channelListener = (channelInfo: any) => {
+      if (!channelInfo) return;
       const idx = this.conversations.findIndex(
         (c) => c.channelID === channelInfo.channelID && c.channelType === channelInfo.channelType
       );
@@ -374,6 +375,7 @@ export class ConversationVM extends ProviderListener {
 
     // 2. 头像更新命令
     this.cmdListener = (cmd: string, param: any) => {
+      if (!cmd) return;
       if (cmd === "groupAvatarUpdate") {
         const groupNo = param.group_no;
         this.changeChannelAvatarTag(groupNo, ChannelTypeGroup);
@@ -433,6 +435,7 @@ export class ConversationVM extends ProviderListener {
   // ─── 事件处理 ─────────────────────────────────────────────
 
   private onNewMessage(channel: Channel, message: Message): void {
+    if (!message) return;
     const idx = this.conversations.findIndex(
       (c) => c.channelID === channel.channelID && c.channelType === channel.channelType
     );
@@ -449,6 +452,7 @@ export class ConversationVM extends ProviderListener {
   }
 
   private async onConversationAction(conversation: Conversation, action: ConversationAction): Promise<void> {
+    if (!conversation || !conversation.channel) return;
     const channelID = conversation.channel.channelID;
 
     switch (action) {

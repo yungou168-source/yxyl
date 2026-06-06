@@ -33,6 +33,7 @@ export default class ConversationList extends Component<ConversationListProps, C
     channelListener!: ChannelInfoListener
     contextMenusContext!: ContextMenusContext
     typingListener!: TypingListener
+    private _unmounted: boolean = false
     constructor(props: ConversationListProps) {
         super(props)
 
@@ -41,12 +42,15 @@ export default class ConversationList extends Component<ConversationListProps, C
     }
 
     componentDidMount() {
+        this._unmounted = false
         this.channelListener = (channelInfo: ChannelInfo) => {
+            if (this._unmounted) return
             this.setState({})
         }
         WKSDK.shared().channelManager.addListener(this.channelListener)
 
         this.typingListener = (channel: Channel, add: boolean) => {
+            if (this._unmounted) return
             this.setState({})
         }
         TypingManager.shared.addTypingListener(this.typingListener)
@@ -54,6 +58,7 @@ export default class ConversationList extends Component<ConversationListProps, C
     }
 
     componentWillUnmount() {
+        this._unmounted = true
         WKSDK.shared().channelManager.removeListener(this.channelListener)
         TypingManager.shared.removeTypingListener(this.typingListener)
     }

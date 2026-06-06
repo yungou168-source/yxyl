@@ -184,7 +184,17 @@ export class LoginVM extends ProviderListener {
     async requestLoginWithUsernameAndPwd(username: string, password: string) {
         this.loginLoading = true
         // 记录本次登录的用户名和密码（仅在本次尝试成功后使用）
-        this.lastLoginUsername = username
+        // username 可能是原始手机号（如 "13800138000"）或已加前缀（如 "008613800138000"）
+        // 为确保记住密码功能正确，尝试解析出原始手机号存入 credential
+        let rawUsername = username;
+        if (username.startsWith("0086") && username.length === 15) {
+            rawUsername = username.substring(4); // "0086" + 11位手机号
+        } else if (username.startsWith("00") && !username.startsWith("0086") && username.length > 2) {
+            rawUsername = username.substring(2); // 去掉 "00" 前缀
+        } else if (username.startsWith("+") && username.length > 2) {
+            rawUsername = username.substring(1); // 去掉 "+" 前缀
+        }
+        this.lastLoginUsername = rawUsername
         this.lastLoginPassword = password
         this.notifyListener()
         const device = this.getDevice()

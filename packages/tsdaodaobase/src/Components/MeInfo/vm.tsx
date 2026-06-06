@@ -16,9 +16,12 @@ import { ChannelInfo, ChannelTypePerson } from "wukongimjssdk";
 export class MeInfoVM extends ProviderListener {
 
     channelInfoListener!:ChannelInfoListener
+    private _unmounted: boolean = false
 
     didMount(): void {
+        this._unmounted = false
         this.channelInfoListener = (channelInfo:ChannelInfo)=>{
+            if (this._unmounted) return
             if(channelInfo.channel.channelType !== ChannelTypePerson) {
                 return
             }
@@ -35,6 +38,7 @@ export class MeInfoVM extends ProviderListener {
     }
 
     didUnMount(): void {
+        this._unmounted = true
         WKSDK.shared().channelManager.removeListener(this.channelInfoListener)
     }
 

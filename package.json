@@ -8,7 +8,7 @@
   ],
   "scripts": {
     "dev": "turbo run dev --parallel",
-    "dev-ele": "turbo run dev-ele --parallel",
+    "dev-ele": "yarn workspace @tsdaodao/client-electron dev",
     "build": "turbo run build",
     "build-ele": "turbo run build && turbo run build-ele",
     "build-ele:mac": "turbo run build && turbo run build-ele:mac",

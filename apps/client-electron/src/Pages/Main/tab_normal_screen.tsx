@@ -245,12 +245,14 @@ export class TabNormalScreen extends Component<TabNormalScreenProps> {
                 return;
               }
               try {
-                await (window as any).profileAPI.logoutKeepWindow();
-                // 主进程清除登录态后，reload 让登录页重新读取凭证
-                window.location.reload();
+                WKApp.loginInfo.logout();
+                WKApp.shared.logout();
+                await (window as any).profileAPI.logoutReload();
               } catch (err) {
                 console.error("[TabNormalScreen] 退出登录失败:", err);
-                Toast.error("退出登录失败，请重试");
+                WKApp.loginInfo.logout();
+                WKApp.shared.logout();
+                window.location.reload();
               }
             }}
           >

@@ -48,8 +48,8 @@ export const profileWindows: Map<string, BrowserWindow> = new Map();
 function getActiveWindowCount(): number {
   let count = 0;
   for (const uid of profileWindows.keys()) {
-    // 排除正在替换中的临时窗口（它们会被cleanupProfileWindow删除）
-    if (!uid.startsWith("__new__") || !tempToRealUidMap.has(uid)) {
+    // 排除所有 __new__ 临时 uid（无论是否在映射中）
+    if (!uid.startsWith("__new__")) {
       count++;
     }
   }
@@ -331,6 +331,35 @@ export function registerProfileHandlers() {
       return { success: true };
     } catch (err) {
       console.error("[ProfileHandlers] profile:logout-keep-window failed:", err);
+      return { success: false, error: String(err) };
+    }
+  });
+
+  // 退出登录并重新加载当前窗口（清除登录态后刷新页面回到登录页）
+  ipcMain.handle("profile:logout-reload", async (event): Promise<{ success: boolean; error?: string }> => {
+    try {
+      const currentWin = BrowserWindow.fromWebContents(event.sender);
+      if (!currentWin) return { success: false, error: "当前窗口无效" };
+
+      let currentUid: string | undefined;
+      for (const [uid, w] of profileWindows) {
+        if (w === currentWin) { currentUid = uid; break; }
+      }
+
+      if (currentUid && !currentUid.startsWith("__new__")) {
+        profileManager.logoutProfile(currentUid);
+      }
+
+      refreshTrayMenuFn?.();
+
+      // 重新加载当前窗口
+      if (!currentWin.isDestroyed()) {
+        currentWin.webContents.reload();
+      }
+
+      return { success: true };
+    } catch (err) {
+      console.error("[ProfileHandlers] profile:logout-reload failed:", err);
       return { success: false, error: String(err) };
     }
   });

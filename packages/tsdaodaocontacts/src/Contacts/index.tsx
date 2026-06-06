@@ -26,6 +26,10 @@ export default class ContactsList extends Component<any, ContactsState> {
     channelInfoListener!: ChannelInfoListener
     contextMenusContext!: ContextMenusContext
     baseContext!: WKBaseContext
+    friendAcceptedHandler!: () => void
+    contactsListChangedHandler!: () => void
+    connectListener!: (status: number) => void
+    private _unmounted: boolean = false
     constructor(props: any) {
         super(props)
 
@@ -35,12 +39,15 @@ export default class ContactsList extends Component<any, ContactsState> {
         }
     }
     componentDidMount() {
+        this._unmounted = false
 
         this.contactsChangeListener = () => {
+            if (this._unmounted) return
             this.rebuildIndex()
         }
 
         this.channelInfoListener = (channelInfo:ChannelInfo)=>{
+            if (this._unmounted) return
             if(channelInfo.channel.channelType !== ChannelTypePerson) {
                 return
             }
@@ -66,17 +73,20 @@ export default class ContactsList extends Component<any, ContactsState> {
         WKSDK.shared().channelManager.addListener(this.channelInfoListener)
 
         ContactsListManager.shared.setRefreshList = () => {
-            this.setState({})
+            if (this._unmounted) return
+            this.rebuildIndex()
         }
 
         // 监听好友被接受事件，刷新联系人列表
         this.friendAcceptedHandler = () => {
+            if (this._unmounted) return
             this.rebuildIndex()
         }
         WKApp.mittBus.on("friend-accepted", this.friendAcceptedHandler)
 
         // 监听联系人列表变化（即使当前没挂载时也有事件，下次进入时主动拉取最新数据）
         this.contactsListChangedHandler = () => {
+            if (this._unmounted) return
             // contactsSync 已在外部触发，这里只需重建索引
             this.rebuildIndex()
         }
@@ -84,9 +94,10 @@ export default class ContactsList extends Component<any, ContactsState> {
 
         // 连接状态变更时自动同步联系人
         this.connectListener = (status: number) => {
+            if (this._unmounted) return
             if (status === ConnectStatus.Connected) {
                 WKApp.dataSource.contactsSync().then(() => {
-                    this.rebuildIndex()
+                    if (!this._unmounted) this.rebuildIndex()
                 }).catch((err) => {
                     console.warn("[Contacts] connectListener contactsSync error:", err)
                 })
@@ -94,19 +105,18 @@ export default class ContactsList extends Component<any, ContactsState> {
         }
         WKSDK.shared().connectManager.addConnectStatusListener(this.connectListener)
 
-        // 保险：组件挂载时主动同步一次最新联系人（处理"添加好友后没刷新就切到联系人页"的场景）
+        // 保险：组件挂载时缓存优先 + 后台同步（展示本地缓存后异步更新）
         try {
-            WKApp.dataSource.contactsSync()
+            if (!this._unmounted) {
+                WKApp.dataSource.loadContactsFromCacheThenSync()
+            }
         } catch (e) {
-            console.warn("[Contacts] contactsSync on mount failed:", e)
+            console.warn("[Contacts] loadContactsFromCacheThenSync on mount failed:", e)
         }
     }
 
-    friendAcceptedHandler!: () => void
-    contactsListChangedHandler!: () => void
-    connectListener!: (status: number) => void
-
     componentWillUnmount() {
+        this._unmounted = true
         ContactsListManager.shared.setRefreshList = undefined
         WKApp.dataSource.removeContactsChangeListener(this.contactsChangeListener)
         WKSDK.shared().channelManager.removeListener(this.channelInfoListener)
@@ -152,6 +162,7 @@ export default class ContactsList extends Component<any, ContactsState> {
 
 
     buildIndex(contacts: Contacts[]) {
+        if (this._unmounted) return
         const indexItemMap = new Map<string, Contacts[]>()
         let indexList = []
         for (const item of contacts) {

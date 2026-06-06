@@ -24,26 +24,33 @@ export class WKLayout extends Component<WKLayoutProps>{
     gResize!: (this: Window, ev: UIEvent) => any
     rightContext!: WKViewQueueContext
     routeLister!:VoidFunction
+    private _unmounted: boolean = false
     constructor(props: any) {
         super(props)
         this.gResize = this.resize.bind(this)
     }
 
     componentDidMount() {
+        this._unmounted = false
         window.addEventListener("resize", this.gResize)
 
         this.routeLister = ()=>{
+            if (this._unmounted) return
             this.setState({})
         }
         this.rightContext.addRouteListener(this.routeLister)
     }
 
     componentWillUnmount() {
+        this._unmounted = true
         window.removeEventListener("resize", this.gResize)
-        this.rightContext.removeRouteListener(this.routeLister)
+        if (this.routeLister) {
+            this.rightContext.removeRouteListener(this.routeLister)
+        }
     }
 
     resize() {
+        if (this._unmounted) return
         this.setState({})
     }
 

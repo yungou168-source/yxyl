@@ -142,7 +142,7 @@ export default class BaseModule implements IModule {
 
     // 注册路由
     WKApp.route.register("/conversation", () => {
-      const { ChatPage } = require("./Pages/Chat");
+      const ChatPage = require("./Pages/Chat").default;
       return <ChatPage />;
     });
 

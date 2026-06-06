@@ -105,7 +105,7 @@ contextBridge.exposeInMainWorld("profileAPI", {
     ipcRenderer.invoke("profile:create-new-window", credentials),
 
   /** 补充：切换到其他账号窗口 */
-  switchAccount: (uid: string): Promise<boolean> =>
+  switchAccount: (uid: string): Promise<{ success: boolean; error?: string }> =>
     ipcRenderer.invoke("profile:switch-account", uid),
 
   /** 补充：退出当前账号（关闭当前窗口） */
@@ -115,6 +115,10 @@ contextBridge.exposeInMainWorld("profileAPI", {
   /** 退出登录（保留凭证+保留窗口，重新加载显示登录页） */
   logoutKeepWindow: (): Promise<{ success: boolean; error?: string }> =>
     ipcRenderer.invoke("profile:logout-keep-window"),
+
+  /** 退出登录并重新加载当前窗口（回到登录页） */
+  logoutReload: (): Promise<{ success: boolean; error?: string }> =>
+    ipcRenderer.invoke("profile:logout-reload"),
 
   /** 获取已保存的账号凭证（用户名和密码） */
   getCredentials: (uid: string): Promise<{ username?: string; password?: string } | null> =>
@@ -198,9 +202,10 @@ declare global {
       replaceTempUid: (tempUid: string, realUid: string) => Promise<boolean>;
       refreshMenu: () => Promise<void>;
       createNewWindow: (credentials?: { username: string; password: string }) => Promise<{ success: boolean; error?: string; tempUid?: string }>;
-      switchAccount: (uid: string) => Promise<boolean>;
+      switchAccount: (uid: string) => Promise<{ success: boolean; error?: string }>;
       logout: () => Promise<{ closed: boolean; shouldQuit: boolean }>;
       logoutKeepWindow: () => Promise<{ success: boolean; error?: string }>;
+      logoutReload: () => Promise<{ success: boolean; error?: string }>;
       getCredentials: (uid: string) => Promise<{ username?: string; password?: string } | null>;
       saveLoginInfo: (uid: string, loginInfo: {
         appID?: string;

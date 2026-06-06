@@ -36,6 +36,7 @@ export interface WKViewQueueState {
 
 export default class WKViewQueue extends Component<WKViewQueueProps, WKViewQueueState> implements WKViewQueueContext {
     private routeListeners: VoidFunction[] = []
+    private _unmounted: boolean = false
     constructor(props: WKViewQueueProps) {
         super(props)
         this.state = {
@@ -47,6 +48,7 @@ export default class WKViewQueue extends Component<WKViewQueueProps, WKViewQueue
    
     
     componentDidMount() {
+        this._unmounted = false
         const { onContext } = this.props
         if (onContext) {
             onContext(this)
@@ -54,10 +56,12 @@ export default class WKViewQueue extends Component<WKViewQueueProps, WKViewQueue
     }
 
     componentWillUnmount() {
+        this._unmounted = true
     }
 
     animationEnd() {
         // this.className = "";
+        if (this._unmounted) return
         const { status } = this.state
         if(status === WKViewQueueStatus.Pop) {
             this.poped()

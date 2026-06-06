@@ -20,6 +20,7 @@ export class ChannelSettingVM extends ProviderListener {
 
     private _finishButtonLoading?:boolean
     private _finishButtonDisable?:boolean
+    private _unmounted: boolean = false
 
     constructor(channel: Channel) {
         super()
@@ -50,12 +51,14 @@ export class ChannelSettingVM extends ProviderListener {
     }
 
     didMount(): void {
+        this._unmounted = false
         WKSDK.shared().channelManager.fetchChannelInfo(this.channel)
 
         this.reloadSubscribers()
 
         if(this.channel.channelType !== ChannelTypePerson) {
             this.subscriberChangeListener = () => {
+                if (this._unmounted) return
                 this.reloadSubscribers()
             }
             WKSDK.shared().channelManager.addSubscriberChangeListener(this.subscriberChangeListener)
@@ -64,6 +67,7 @@ export class ChannelSettingVM extends ProviderListener {
     
         }
         this.channelInfoListener = (channelInfo:ChannelInfo) => {
+            if (this._unmounted) return
             if(channelInfo.channel.isEqual(this.channel)) {
                 this.reloadChannelInfo()
                 return
@@ -75,6 +79,7 @@ export class ChannelSettingVM extends ProviderListener {
        
     }
     didUnMount(): void {
+        this._unmounted = true
         if(this.subscriberChangeListener) {
             WKSDK.shared().channelManager.removeSubscriberChangeListener(this.subscriberChangeListener)
         }
