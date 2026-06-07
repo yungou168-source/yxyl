@@ -1,7 +1,7 @@
 {
-	"ulid": "01KTEQ5F099W5M63H404SEQ11N",
-	"minTime": 1780747202628,
-	"maxTime": 1780754400000,
+	"ulid": "01KTHQ9MG4682H1M56Y0RQCWCS",
+	"minTime": 1780848002628,
+	"maxTime": 1780855200000,
 	"stats": {
 		"numSamples": 525600,
 		"numFloatSamples": 525600,
@@ -11,7 +11,7 @@
 	"compaction": {
 		"level": 1,
 		"sources": [
-			"01KTEQ5F099W5M63H404SEQ11N"
+			"01KTHQ9MG4682H1M56Y0RQCWCS"
 		]
 	},
 	"version": 1

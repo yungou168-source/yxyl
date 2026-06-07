@@ -1,7 +1,7 @@
 {
-	"ulid": "01KTEY166EYXHNMXM2CDN69RH4",
-	"minTime": 1780754402626,
-	"maxTime": 1780761600000,
+	"ulid": "01KTH9J606K8XJ7XA5S5ASFJRW",
+	"minTime": 1780833602628,
+	"maxTime": 1780840800000,
 	"stats": {
 		"numSamples": 525600,
 		"numFloatSamples": 525600,
@@ -11,7 +11,7 @@
 	"compaction": {
 		"level": 1,
 		"sources": [
-			"01KTEY166EYXHNMXM2CDN69RH4"
+			"01KTH9J606K8XJ7XA5S5ASFJRW"
 		]
 	},
 	"version": 1
