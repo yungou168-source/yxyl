@@ -1,0 +1,18 @@
+{
+	"ulid": "01KTM9PBG5M64BH1Q1HYK3FCEG",
+	"minTime": 1780934402626,
+	"maxTime": 1780941600000,
+	"stats": {
+		"numSamples": 527040,
+		"numFloatSamples": 527040,
+		"numSeries": 1098,
+		"numChunks": 4394
+	},
+	"compaction": {
+		"level": 1,
+		"sources": [
+			"01KTM9PBG5M64BH1Q1HYK3FCEG"
+		]
+	},
+	"version": 1
+}
