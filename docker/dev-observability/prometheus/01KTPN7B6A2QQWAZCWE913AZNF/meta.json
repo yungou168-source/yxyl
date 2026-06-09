@@ -1,7 +1,7 @@
 {
-	"ulid": "01KTKVYX042TXJ3JEDBWA15KCB",
-	"minTime": 1780920002626,
-	"maxTime": 1780927200000,
+	"ulid": "01KTPN7B6A2QQWAZCWE913AZNF",
+	"minTime": 1781013602626,
+	"maxTime": 1781020800000,
 	"stats": {
 		"numSamples": 527040,
 		"numFloatSamples": 527040,
@@ -11,7 +11,7 @@
 	"compaction": {
 		"level": 1,
 		"sources": [
-			"01KTKVYX042TXJ3JEDBWA15KCB"
+			"01KTPN7B6A2QQWAZCWE913AZNF"
 		]
 	},
 	"version": 1
