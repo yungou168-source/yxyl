@@ -86,7 +86,7 @@ func (d *DB) QueryByUID(uid string) (*Model, error) {
 
 // UpdatePayPassword 更新用户提现密码
 func (d *DB) UpdatePayPassword(payPassword string, uid string) error {
-	_, err := d.session.Update("`user`").Set("pay_password", payPassword).Where("uid=?", uid).Exec()
+	_, err := d.session.Update("user").Set("pay_password", payPassword).Where("uid=?", uid).Exec()
 	return err
 }
 
