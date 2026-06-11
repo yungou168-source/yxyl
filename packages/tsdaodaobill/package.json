@@ -1,9 +1,0 @@
-{
-  "name": "@tsdaodao/bill",
-  "version": "1.0.0",
-  "main": "src/index.tsx",
-  "dependencies": {
-    "@tsdaodao/base": "*",
-    "@douyinfe/semi-ui": "^2.24.2"
-  }
-}
