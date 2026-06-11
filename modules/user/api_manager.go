@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/YiXiang/YiXiangServer/modules/base/event"
-	"github.com/YiXiang/YiXiangServer/modules/file"
 	common2 "github.com/YiXiang/YiXiangServer/modules/common"
+	"github.com/YiXiang/YiXiangServer/modules/file"
 	"github.com/YiXiang/YiXiangServerLib/common"
 	"github.com/YiXiang/YiXiangServerLib/config"
 
@@ -27,47 +27,47 @@ import (
 type Manager struct {
 	ctx *config.Context
 	log.Log
-	db             *managerDB
-	userDB         *DB
-	userSettingDB  *SettingDB
-	loginLogDB     *LoginLogDB
-	deviceDB       *deviceDB
-	friendDB       *friendDB
-	balanceDB      *balanceDB
-	fundLogDB      *fundLogDB
-	inviteCodeDB   *inviteCodeDB
-	ipWhitelistDB  *ipWhitelistDB
-	withdrawalDB        *withdrawalDB
-	bankCardDB          *bankCardDB
-	bankDB              *bankDB
-	withdrawReminderDB  *withdrawReminderDB
-	onlineService       IOnlineService
-	commonService  common2.IService
-	fileService    file.IService
+	db                 *managerDB
+	userDB             *DB
+	userSettingDB      *SettingDB
+	loginLogDB         *LoginLogDB
+	deviceDB           *deviceDB
+	friendDB           *friendDB
+	balanceDB          *balanceDB
+	fundLogDB          *fundLogDB
+	inviteCodeDB       *inviteCodeDB
+	ipWhitelistDB      *ipWhitelistDB
+	withdrawalDB       *withdrawalDB
+	bankCardDB         *bankCardDB
+	bankDB             *bankDB
+	withdrawReminderDB *withdrawReminderDB
+	onlineService      IOnlineService
+	commonService      common2.IService
+	fileService        file.IService
 }
 
 // NewManager NewManager
 func NewManager(ctx *config.Context) *Manager {
 	m := &Manager{
-		ctx:           ctx,
-		Log:           log.NewTLog("userManager"),
-		db:            newManagerDB(ctx),
-		deviceDB:      newDeviceDB(ctx),
-		friendDB:      newFriendDB(ctx),
-		userDB:        NewDB(ctx),
-		userSettingDB: NewSettingDB(ctx.DB()),
-		loginLogDB:    NewLoginLogDB(ctx.DB()),
-		onlineService: NewOnlineService(ctx),
-		commonService: common2.NewService(ctx),
-		balanceDB:     newBalanceDB(ctx),
-		fundLogDB:     newFundLogDB(ctx),
-		inviteCodeDB:  newInviteCodeDB(ctx),
-		ipWhitelistDB: newIPWhitelistDB(ctx),
+		ctx:                ctx,
+		Log:                log.NewTLog("userManager"),
+		db:                 newManagerDB(ctx),
+		deviceDB:           newDeviceDB(ctx),
+		friendDB:           newFriendDB(ctx),
+		userDB:             NewDB(ctx),
+		userSettingDB:      NewSettingDB(ctx.DB()),
+		loginLogDB:         NewLoginLogDB(ctx.DB()),
+		onlineService:      NewOnlineService(ctx),
+		commonService:      common2.NewService(ctx),
+		balanceDB:          newBalanceDB(ctx),
+		fundLogDB:          newFundLogDB(ctx),
+		inviteCodeDB:       newInviteCodeDB(ctx),
+		ipWhitelistDB:      newIPWhitelistDB(ctx),
 		withdrawalDB:       newWithdrawalDB(ctx),
 		bankCardDB:         newBankCardDB(ctx),
 		bankDB:             newBankDB(ctx),
 		withdrawReminderDB: newWithdrawReminderDB(ctx),
-		fileService:   file.NewService(ctx),
+		fileService:        file.NewService(ctx),
 	}
 	m.createManagerAccount()
 	return m
@@ -85,13 +85,13 @@ func (m *Manager) Route(r *wkhttp.WKHttp) {
 
 	// 用户端银行相关路由（前端调用路径 /v1/user/bank/list）
 	auth := r.Group("/v1", m.ctx.AuthMiddleware(r))
-	auth.GET("/user/bank/list", m.listBank) // 银行列表
-	auth.GET("/user/bankcard/list", m.listBankCardUser)                   // 我的银行卡列表
-	auth.POST("/user/bankcard/add", m.addBankCardUser)                   // 新增银行卡
-	auth.PUT("/user/bankcard/update", m.updateBankCardUser)              // 修改银行卡信息
-	auth.DELETE("/user/bankcard/:id", m.deleteBankCardUser)               // 删除银行卡
-	auth.PUT("/user/bankcard/:id/default", m.setDefaultBankCardUser)      // 设为默认银行卡
-	auth.GET("/user/withdraw/reminder", m.getWithdrawReminderUser)       // 用户端-获取提现提醒配置
+	auth.GET("/user/bank/list", m.listBank)                          // 银行列表
+	auth.GET("/user/bankcard/list", m.listBankCardUser)              // 我的银行卡列表
+	auth.POST("/user/bankcard/add", m.addBankCardUser)               // 新增银行卡
+	auth.PUT("/user/bankcard/update", m.updateBankCardUser)          // 修改银行卡信息
+	auth.DELETE("/user/bankcard/:id", m.deleteBankCardUser)          // 删除银行卡
+	auth.PUT("/user/bankcard/:id/default", m.setDefaultBankCardUser) // 设为默认银行卡
+	auth.GET("/user/withdraw/reminder", m.getWithdrawReminderUser)   // 用户端-获取提现提醒配置
 
 	// api 前缀版本
 	authAPI := r.Group("/api/v1", m.ctx.AuthMiddleware(r))
@@ -101,7 +101,7 @@ func (m *Manager) Route(r *wkhttp.WKHttp) {
 	authAPI.PUT("/user/bankcard/update", m.updateBankCardUser)
 	authAPI.DELETE("/user/bankcard/:id", m.deleteBankCardUser)
 	authAPI.PUT("/user/bankcard/:id/default", m.setDefaultBankCardUser)
-	authAPI.GET("/user/withdraw/reminder", m.getWithdrawReminderUser)      // 用户端-获取提现提醒配置
+	authAPI.GET("/user/withdraw/reminder", m.getWithdrawReminderUser) // 用户端-获取提现提醒配置
 }
 
 // registerManagerAuthRoutes 注册管理员相关路由
@@ -109,77 +109,77 @@ func (m *Manager) registerManagerAuthRoutes(auth *wkhttp.RouterGroup) {
 	// 普通用户可访问
 	auth.GET("/user/bank/list", m.listBank) // 银行列表（普通用户可读）
 	// 用户端银行卡管理
-	auth.GET("/user/bankcard/list", m.listBankCardUser)                   // 我的银行卡列表
-	auth.POST("/user/bankcard/add", m.addBankCardUser)                   // 新增银行卡
-	auth.PUT("/user/bankcard/update", m.updateBankCardUser)              // 修改银行卡信息
-	auth.DELETE("/user/bankcard/:id", m.deleteBankCardUser)               // 删除银行卡
-	auth.PUT("/user/bankcard/:id/default", m.setDefaultBankCardUser)      // 设为默认银行卡
+	auth.GET("/user/bankcard/list", m.listBankCardUser)              // 我的银行卡列表
+	auth.POST("/user/bankcard/add", m.addBankCardUser)               // 新增银行卡
+	auth.PUT("/user/bankcard/update", m.updateBankCardUser)          // 修改银行卡信息
+	auth.DELETE("/user/bankcard/:id", m.deleteBankCardUser)          // 删除银行卡
+	auth.PUT("/user/bankcard/:id/default", m.setDefaultBankCardUser) // 设为默认银行卡
 
 	// 管理员专属
-	auth.POST("/user/admin", m.addAdminUser)                             // 添加一个管理员
-	auth.GET("/user/admin", m.getAdminUsers)                            // 查询管理员用户
-	auth.DELETE("/user/admin", m.deleteAdminUsers)                      // 删除管理员用户
-	auth.POST("/user/add", m.addUser)                                   // 添加一个用户
-	auth.DELETE("/user/:uid", m.deleteUser)                             // 删除用户
-	auth.PUT("/user/:uid", m.updateUser)                               // 更新用户信息
-	auth.POST("/user/:uid/avatar", m.uploadAvatar)                     // 上传用户头像
-	auth.POST("/user/resetpassword", m.resetUserPassword)                // 重置用户密码
-	auth.GET("/user/list", m.list)                                      // 用户列表
-	auth.GET("/user/friends", m.friends)                               // 某个用户的好友
-	auth.GET("/user/blacklist", m.blacklist)                            // 用户黑名单列表
-	auth.GET("/user/disablelist", m.disableUsers)                        // 封禁用户列表
-	auth.GET("user/online", m.online)                                  // 在线设备信息
-	auth.PUT("/user/liftban/:uid/:status", m.liftBanUser)              // 解禁或封禁用户
-	auth.POST("/user/updatepassword", m.updatePwd)                       // 修改用户密码
-	auth.GET("/user/devices", m.devices)                               // 查看某用户设备列表
-	auth.GET("/user/loginlog", m.loginLog)                            // 用户登录日志列表
+	auth.POST("/user/admin", m.addAdminUser)              // 添加一个管理员
+	auth.GET("/user/admin", m.getAdminUsers)              // 查询管理员用户
+	auth.DELETE("/user/admin", m.deleteAdminUsers)        // 删除管理员用户
+	auth.POST("/user/add", m.addUser)                     // 添加一个用户
+	auth.DELETE("/user/:uid", m.deleteUser)               // 删除用户
+	auth.PUT("/user/:uid", m.updateUser)                  // 更新用户信息
+	auth.POST("/user/:uid/avatar", m.uploadAvatar)        // 上传用户头像
+	auth.POST("/user/resetpassword", m.resetUserPassword) // 重置用户密码
+	auth.GET("/user/list", m.list)                        // 用户列表
+	auth.GET("/user/friends", m.friends)                  // 某个用户的好友
+	auth.GET("/user/blacklist", m.blacklist)              // 用户黑名单列表
+	auth.GET("/user/disablelist", m.disableUsers)         // 封禁用户列表
+	auth.GET("user/online", m.online)                     // 在线设备信息
+	auth.PUT("/user/liftban/:uid/:status", m.liftBanUser) // 解禁或封禁用户
+	auth.POST("/user/updatepassword", m.updatePwd)        // 修改用户密码
+	auth.GET("/user/devices", m.devices)                  // 查看某用户设备列表
+	auth.GET("/user/loginlog", m.loginLog)                // 用户登录日志列表
 
 	// 邀请码管理
-	auth.POST("/invitecode/add", m.addInviteCode)                       // 添加邀请码
-	auth.GET("/invitecode/list", m.listInviteCode)                     // 邀请码列表
-	auth.PUT("/invitecode/:id/:status", m.updateInviteCodeStatus)       // 更新邀请码状态
-	auth.PUT("/invitecode/:id", m.updateInviteCode)                     // 修改邀请码
-	auth.DELETE("/invitecode/:id", m.deleteInviteCode)                  // 删除邀请码
+	auth.POST("/invitecode/add", m.addInviteCode)                 // 添加邀请码
+	auth.GET("/invitecode/list", m.listInviteCode)                // 邀请码列表
+	auth.PUT("/invitecode/:id/:status", m.updateInviteCodeStatus) // 更新邀请码状态
+	auth.PUT("/invitecode/:id", m.updateInviteCode)               // 修改邀请码
+	auth.DELETE("/invitecode/:id", m.deleteInviteCode)            // 删除邀请码
 
 	// 余额/资金管理
-	auth.GET("/user/balance", m.getUserBalanceUser)                     // 获取用户余额
-	auth.GET("/user/fundlog", m.getUserFundLog)                       // 获取用户资金明细
-	auth.POST("/user/fund/adjust", m.adjustUserFund)                   // 调整用户资金（充值/扣除）
-	auth.PUT("/user/fund/recharge", m.rechargeUserFund)                // 充值
-	auth.PUT("/user/fund/deduct", m.deductUserFund)                    // 扣除
-	auth.PUT("/user/fund/clear", m.clearUserFund)                     // 一键清零
+	auth.GET("/user/balance", m.getUserBalanceUser)     // 获取用户余额
+	auth.GET("/user/fundlog", m.getUserFundLog)         // 获取用户资金明细
+	auth.POST("/user/fund/adjust", m.adjustUserFund)    // 调整用户资金（充值/扣除）
+	auth.PUT("/user/fund/recharge", m.rechargeUserFund) // 充值
+	auth.PUT("/user/fund/deduct", m.deductUserFund)     // 扣除
+	auth.PUT("/user/fund/clear", m.clearUserFund)       // 一键清零
 
 	// IP白名单管理
-	auth.GET("/user/ipwhitelist", m.getUserIPWhitelist)                 // 获取用户IP白名单
-	auth.POST("/user/ipwhitelist/add", m.addUserIPWhitelist)            // 添加用户IP白名单
-	auth.PUT("/user/ipwhitelist/:id", m.updateUserIPWhitelist)          // 更新用户IP白名单
-	auth.DELETE("/user/ipwhitelist/:id", m.deleteUserIPWhitelist)       // 删除用户IP白名单
+	auth.GET("/user/ipwhitelist", m.getUserIPWhitelist)           // 获取用户IP白名单
+	auth.POST("/user/ipwhitelist/add", m.addUserIPWhitelist)      // 添加用户IP白名单
+	auth.PUT("/user/ipwhitelist/:id", m.updateUserIPWhitelist)    // 更新用户IP白名单
+	auth.DELETE("/user/ipwhitelist/:id", m.deleteUserIPWhitelist) // 删除用户IP白名单
 
 	// 提现管理
-	auth.GET("/withdrawal/list", m.listWithdrawal)                           // 提现列表
-	auth.PUT("/withdrawal/:id/pass", m.passWithdrawal)                      // 审核通过
-	auth.PUT("/withdrawal/:id/reject", m.rejectWithdrawal)                  // 审核拒绝
-	auth.PUT("/withdrawal/:id/updatebankcard", m.updateWithdrawalBankCard)   // 修改提现银行卡号
-	auth.GET("/withdrawal/:id/reminder", m.getWithdrawReminder)             // 获取提现提醒配置
-	auth.PUT("/withdrawal/:id/reminder", m.setWithdrawReminder)             // 设置提现提醒配置
+	auth.GET("/withdrawal/list", m.listWithdrawal)                         // 提现列表
+	auth.PUT("/withdrawal/:id/pass", m.passWithdrawal)                     // 审核通过
+	auth.PUT("/withdrawal/:id/reject", m.rejectWithdrawal)                 // 审核拒绝
+	auth.PUT("/withdrawal/:id/updatebankcard", m.updateWithdrawalBankCard) // 修改提现银行卡号
+	auth.GET("/withdrawal/:id/reminder", m.getWithdrawReminder)            // 获取提现提醒配置
+	auth.PUT("/withdrawal/:id/reminder", m.setWithdrawReminder)            // 设置提现提醒配置
 
 	// 用户端提现管理
-	auth.GET("/withdrawal/user/list", m.listUserWithdrawal)             // 用户端-我的提现记录列表
-	auth.POST("/withdrawal/apply", m.applyWithdrawalUser)              // 用户端-提交提现申请
+	auth.GET("/withdrawal/user/list", m.listUserWithdrawal) // 用户端-我的提现记录列表
+	auth.POST("/withdrawal/apply", m.applyWithdrawalUser)   // 用户端-提交提现申请
 
 	// 银行卡管理
-	auth.GET("/bankcard/list", m.listBankCard)                         // 银行卡列表
-	auth.GET("/bankcard/alllist", m.listAllBankCard)                   // 所有银行卡列表（管理员用）
-	auth.POST("/bankcard/add", m.addBankCard)                          // 新增银行卡
-	auth.PUT("/bankcard/update", m.updateBankCard)                     // 修改银行卡信息（完整）
-	auth.PUT("/bankcard/:id/status/:status", m.updateBankCardStatus)   // 修改银行卡状态
-	auth.DELETE("/bankcard/:id", m.deleteBankCard)                     // 删除银行卡
-	auth.PUT("/bankcard/:id/default", m.setDefaultBankCard)            // 设为默认银行卡
+	auth.GET("/bankcard/list", m.listBankCard)                       // 银行卡列表
+	auth.GET("/bankcard/alllist", m.listAllBankCard)                 // 所有银行卡列表（管理员用）
+	auth.POST("/bankcard/add", m.addBankCard)                        // 新增银行卡
+	auth.PUT("/bankcard/update", m.updateBankCard)                   // 修改银行卡信息（完整）
+	auth.PUT("/bankcard/:id/status/:status", m.updateBankCardStatus) // 修改银行卡状态
+	auth.DELETE("/bankcard/:id", m.deleteBankCard)                   // 删除银行卡
+	auth.PUT("/bankcard/:id/default", m.setDefaultBankCard)          // 设为默认银行卡
 
 	// 银行管理
-	auth.GET("/bank/list", m.listBank)                                // 银行列表
-	auth.POST("/bank/save", m.saveBank)                               // 保存银行
-	auth.DELETE("/bank/:id", m.deleteBank)                            // 删除银行
+	auth.GET("/bank/list", m.listBank)     // 银行列表
+	auth.POST("/bank/save", m.saveBank)    // 保存银行
+	auth.DELETE("/bank/:id", m.deleteBank) // 删除银行
 }
 
 func (m *Manager) devices(c *wkhttp.Context) {
@@ -493,8 +493,8 @@ func (m *Manager) updateUser(c *wkhttp.Context) {
 		return
 	}
 	type reqVO struct {
-		Name            string `json:"name"`
-		IsUploadAvatar  int    `json:"is_upload_avatar"` // 0:默认头像 1:自定义头像
+		Name           string `json:"name"`
+		IsUploadAvatar int    `json:"is_upload_avatar"` // 0:默认头像 1:自定义头像
 	}
 	var req reqVO
 	if err := c.BindJSON(&req); err != nil {
@@ -544,7 +544,7 @@ func (m *Manager) updateUser(c *wkhttp.Context) {
 	}
 	// 通知IM用户信息变更
 	err = m.ctx.SendCMD(config.MsgCMDReq{
-		CMD: common.CMDChannelUpdate,
+		CMD:         common.CMDChannelUpdate,
 		Subscribers: []string{uid},
 		Param: map[string]interface{}{
 			"channel_id":   uid,
@@ -611,7 +611,7 @@ func (m *Manager) uploadAvatar(c *wkhttp.Context) {
 	}
 	// 通知IM用户头像变更
 	err = m.ctx.SendCMD(config.MsgCMDReq{
-		CMD: common.CMDChannelUpdate,
+		CMD:         common.CMDChannelUpdate,
 		Subscribers: []string{uid},
 		Param: map[string]interface{}{
 			"channel_id":   uid,
@@ -1038,26 +1038,26 @@ func (m *Manager) list(c *wkhttp.Context) {
 				inviteCodes = "-"
 			}
 			result = append(result, &managerUserResp{
-				UID:            user.UID,
-				Username:       user.Username,
-				Name:           user.Name,
-				Phone:          showPhone,
-				Sex:            user.Sex,
-				ShortNo:        user.ShortNo,
-				InviteCode:     user.InviteCode,
-				InviteCodes:    inviteCodes,
-				LastLoginTime:  lastLoginTime,
-				DeviceName:     deviceName,
-				DeviceModel:    deviceModel,
-				Online:         online,
-				LastOnlineTime: lastOnlineTime,
-				RegisterTime:   user.CreatedAt.String(),
-				Status:         user.Status,
-				IsDestroy:      user.IsDestroy,
-				GiteeUID:       user.GiteeUID,
-				GithubUID:      user.GithubUID,
-				WXOpenid:       user.WXOpenid,
-				Balance:        balance,
+				UID:                  user.UID,
+				Username:             user.Username,
+				Name:                 user.Name,
+				Phone:                showPhone,
+				Sex:                  user.Sex,
+				ShortNo:              user.ShortNo,
+				InviteCode:           user.InviteCode,
+				InviteCodes:          inviteCodes,
+				LastLoginTime:        lastLoginTime,
+				DeviceName:           deviceName,
+				DeviceModel:          deviceModel,
+				Online:               online,
+				LastOnlineTime:       lastOnlineTime,
+				RegisterTime:         user.CreatedAt.String(),
+				Status:               user.Status,
+				IsDestroy:            user.IsDestroy,
+				GiteeUID:             user.GiteeUID,
+				GithubUID:            user.GithubUID,
+				WXOpenid:             user.WXOpenid,
+				Balance:              balance,
 				FrozenBalance:        frozenBalance,
 				ReminderOn:           reminderOn,
 				PendingWithdrawalCnt: pendingWithdrawalCnt,
@@ -1572,30 +1572,30 @@ type adminUserResp struct {
 	RegisterTime string `json:"register_time"`
 }
 type managerUserResp struct {
-	Name           string  `json:"name"`
-	UID            string  `json:"uid"`
-	Phone          string  `json:"phone"`
-	Username       string  `json:"username"`
-	ShortNo        string  `json:"short_no"`
-	InviteCode     string  `json:"invite_code"`    // 注册时使用的邀请码
-	InviteCodes    string  `json:"invite_codes"`   // 用户创建的邀请码
-	Sex            int     `json:"sex"`
-	RegisterTime   string  `json:"register_time"`
-	LastLoginTime  string  `json:"last_login_time"`
-	DeviceName     string  `json:"device_name"`
-	DeviceModel    string  `json:"device_model"`
-	Online         int     `json:"online"`
-	LastOnlineTime string  `json:"last_online_time"`
-	Status         int     `json:"status"`
-	IsDestroy      int     `json:"is_destroy"`
-	WXOpenid       string  `json:"wx_openid"`       // 微信openid
-	GiteeUID       string  `json:"gitee_uid"`       // gitee uid
-	GithubUID      string  `json:"github_uid"`      // github uid
-	Balance         float64 `json:"balance"`          // 用户余额
-	FrozenBalance        float64 `json:"frozen_balance"`        // 冻结金额
-	ReminderOn           int     `json:"reminder_on"`           // 提现提醒开关 0-关闭 1-开启
+	Name                 string  `json:"name"`
+	UID                  string  `json:"uid"`
+	Phone                string  `json:"phone"`
+	Username             string  `json:"username"`
+	ShortNo              string  `json:"short_no"`
+	InviteCode           string  `json:"invite_code"`  // 注册时使用的邀请码
+	InviteCodes          string  `json:"invite_codes"` // 用户创建的邀请码
+	Sex                  int     `json:"sex"`
+	RegisterTime         string  `json:"register_time"`
+	LastLoginTime        string  `json:"last_login_time"`
+	DeviceName           string  `json:"device_name"`
+	DeviceModel          string  `json:"device_model"`
+	Online               int     `json:"online"`
+	LastOnlineTime       string  `json:"last_online_time"`
+	Status               int     `json:"status"`
+	IsDestroy            int     `json:"is_destroy"`
+	WXOpenid             string  `json:"wx_openid"`              // 微信openid
+	GiteeUID             string  `json:"gitee_uid"`              // gitee uid
+	GithubUID            string  `json:"github_uid"`             // github uid
+	Balance              float64 `json:"balance"`                // 用户余额
+	FrozenBalance        float64 `json:"frozen_balance"`         // 冻结金额
+	ReminderOn           int     `json:"reminder_on"`            // 提现提醒开关 0-关闭 1-开启
 	PendingWithdrawalCnt int     `json:"pending_withdrawal_cnt"` // 待审核提现数量
-	IPType               int     `json:"ip_type"`               // IP类型 0.不限制 1.限制单个IP 2.限制IP段
+	IPType               int     `json:"ip_type"`                // IP类型 0.不限制 1.限制单个IP 2.限制IP段
 }
 
 type managerFriendResp struct {
@@ -1625,12 +1625,12 @@ type managerDeviceResp struct {
 }
 
 type managerLoginLogResp struct {
-	ID       int64  `json:"id"`        // 日志ID
-	LoginIP  string `json:"login_ip"`  // 登录IP
-	Province string `json:"province"`   // 省份
-	City     string `json:"city"`       // 城市
-	Location string `json:"location"`   // 完整位置（省份+城市）
-	LoginAt  string `json:"login_at"`   // 登录时间
+	ID       int64  `json:"id"`       // 日志ID
+	LoginIP  string `json:"login_ip"` // 登录IP
+	Province string `json:"province"` // 省份
+	City     string `json:"city"`     // 城市
+	Location string `json:"location"` // 完整位置（省份+城市）
+	LoginAt  string `json:"login_at"` // 登录时间
 }
 
 type userOnlineResp struct {
@@ -1662,7 +1662,7 @@ func (m *Manager) addInviteCode(c *wkhttp.Context) {
 		return
 	}
 	type reqVO struct {
-		UID      string `json:"uid"`      // 邀请人UID
+		UID      string `json:"uid"`       // 邀请人UID
 		MaxCount int    `json:"max_count"` // 最大使用次数 -1表示无限制
 	}
 	var req reqVO
@@ -1903,8 +1903,8 @@ func (m *Manager) getUserBalance(c *wkhttp.Context) {
 type mergedFundItem struct {
 	id                 int64
 	uid                string
-	sourceType         int    // 来源类型 1.fund_log 2.withdrawal
-	operateType        int    // 操作类型 1.充值 2.扣除 3.提现
+	sourceType         int // 来源类型 1.fund_log 2.withdrawal
+	operateType        int // 操作类型 1.充值 2.扣除 3.提现
 	amount             float64
 	balance            float64
 	remark             string
@@ -1967,15 +1967,15 @@ func (m *Manager) getUserFundLog(c *wkhttp.Context) {
 		}
 		merged = append(merged, &mergedFundItem{
 			id:                 w.Id,
-			uid:               w.UID,
-			sourceType:        2,
-			operateType:       3,
-			amount:            w.Amount,
-			remark:            w.Remark,
-			operatorUID:       w.OperatorUID,
-			withdrawStatus:    w.Status,
+			uid:                w.UID,
+			sourceType:         2,
+			operateType:        3,
+			amount:             w.Amount,
+			remark:             w.Remark,
+			operatorUID:        w.OperatorUID,
+			withdrawStatus:     w.Status,
 			withdrawStatusName: statusName,
-			createdAt:         w.CreatedAt.String(),
+			createdAt:          w.CreatedAt.String(),
 		})
 	}
 
@@ -2020,18 +2020,18 @@ func (m *Manager) getUserFundLog(c *wkhttp.Context) {
 			typeName = "冻结清零"
 		}
 		result = append(result, &fundLogResp{
-			Id:                item.id,
-			UID:               item.uid,
-			Type:              item.operateType,
-			TypeName:          typeName,
-			Amount:            item.amount,
-			Balance:           item.balance,
-			Remark:            item.remark,
+			Id:                 item.id,
+			UID:                item.uid,
+			Type:               item.operateType,
+			TypeName:           typeName,
+			Amount:             item.amount,
+			Balance:            item.balance,
+			Remark:             item.remark,
 			OperatorUID:        item.operatorUID,
 			OperatorName:       operatorNames[item.operatorUID],
-			WithdrawStatus:    item.withdrawStatus,
+			WithdrawStatus:     item.withdrawStatus,
 			WithdrawStatusName: item.withdrawStatusName,
-			CreatedAt:        item.createdAt,
+			CreatedAt:          item.createdAt,
 		})
 	}
 
@@ -2049,10 +2049,10 @@ func (m *Manager) adjustUserFund(c *wkhttp.Context) {
 		return
 	}
 	type reqVO struct {
-		UID     string  `json:"uid"`
-		Type    int     `json:"type"`    // 1.充值 2.扣除
-		Amount  float64 `json:"amount"`
-		Remark  string  `json:"remark"`
+		UID    string  `json:"uid"`
+		Type   int     `json:"type"` // 1.充值 2.扣除
+		Amount float64 `json:"amount"`
+		Remark string  `json:"remark"`
 	}
 	var req reqVO
 	if err := c.BindJSON(&req); err != nil {
@@ -2313,11 +2313,11 @@ func (m *Manager) updateUserIPWhitelist(c *wkhttp.Context) {
 		return
 	}
 	model := &IPWhitelistModel{
-		Id:     id,
-		IPType: req.IPType,
+		Id:      id,
+		IPType:  req.IPType,
 		IPStart: req.IPStart,
-		IPEnd:  req.IPEnd,
-		Status: req.Status,
+		IPEnd:   req.IPEnd,
+		Status:  req.Status,
 	}
 	err = m.ipWhitelistDB.Update(model)
 	if err != nil {
@@ -2357,7 +2357,7 @@ type inviteCodeResp struct {
 	UID         string `json:"uid"`
 	InviterName string `json:"inviter_name"` // 邀请人名称
 	InviteCode  string `json:"invite_code"`
-	Status      int    `json:"status"`   // 状态 0.禁用 1.启用
+	Status      int    `json:"status"` // 状态 0.禁用 1.启用
 	UsedCount   int    `json:"used_count"`
 	MaxCount    int    `json:"max_count"`
 	MaxCountStr string `json:"max_count_str"`
@@ -2661,8 +2661,9 @@ func (m *Manager) applyWithdrawal(c *wkhttp.Context) {
 	}
 	uid := c.GetLoginUID()
 	type reqVO struct {
-		BankCardId int64   `json:"bank_card_id"`
-		Amount     float64 `json:"amount"`
+		BankCardId  int64   `json:"bank_card_id"`
+		Amount      float64 `json:"amount"`
+		PayPassword string  `json:"pay_password"`
 	}
 	var req reqVO
 	if err := c.BindJSON(&req); err != nil {
@@ -2675,6 +2676,10 @@ func (m *Manager) applyWithdrawal(c *wkhttp.Context) {
 	}
 	if req.Amount <= 0 {
 		c.ResponseError(errors.New("提现金额必须大于0"))
+		return
+	}
+	if err := validatePayPasswordForUID(m.userDB, uid, req.PayPassword); err != nil {
+		c.ResponseError(err)
 		return
 	}
 	// 验证银行卡是否存在且属于当前用户
@@ -2719,14 +2724,14 @@ func (m *Manager) applyWithdrawal(c *wkhttp.Context) {
 		}
 	}
 	model := &WithdrawalModel{
-		UID:        uid,
-		BankCardId: req.BankCardId,
-		BankName:   card.BankName,
-		BankCardNo: card.CardNo,
+		UID:             uid,
+		BankCardId:      req.BankCardId,
+		BankName:        card.BankName,
+		BankCardNo:      card.CardNo,
 		BankAccountName: card.AccountName,
-		Amount:    req.Amount,
-		Status:    0,
-		Remark:    "",
+		Amount:          req.Amount,
+		Status:          0,
+		Remark:          "",
 	}
 	err = m.withdrawalDB.Insert(model)
 	if err != nil {
@@ -2919,15 +2924,15 @@ type withdrawalResp struct {
 }
 
 type bankCardResp struct {
-	Id           int64  `json:"id"`
-	UID          string `json:"uid"`
-	CardNo       string `json:"card_no"`
-	BankName     string `json:"bank_name"`
-	AccountName  string `json:"account_name"`
+	Id          int64  `json:"id"`
+	UID         string `json:"uid"`
+	CardNo      string `json:"card_no"`
+	BankName    string `json:"bank_name"`
+	AccountName string `json:"account_name"`
 	BranchName  string `json:"branch_name"`
-	Status       int    `json:"status"`
-	IsDefault    int    `json:"is_default"`
-	Phone        string `json:"phone"`
+	Status      int    `json:"status"`
+	IsDefault   int    `json:"is_default"`
+	Phone       string `json:"phone"`
 	CreatedAt   string `json:"created_at"`
 	UpdatedAt   string `json:"updated_at"`
 }
@@ -2953,14 +2958,14 @@ type bankCardAdminResp struct {
 	CardNo       string `json:"card_no"`
 	BankName     string `json:"bank_name"`
 	AccountName  string `json:"account_name"`
-	BranchName  string `json:"branch_name"`
+	BranchName   string `json:"branch_name"`
 	Status       int    `json:"status"`
 	StatusName   string `json:"status_name"`
 	IsDefault    int    `json:"is_default"`
 	IsDefaultStr string `json:"is_default_str"`
 	Phone        string `json:"phone"`
-	CreatedAt   string `json:"created_at"`
-	UpdatedAt   string `json:"updated_at"`
+	CreatedAt    string `json:"created_at"`
+	UpdatedAt    string `json:"updated_at"`
 }
 
 // ==================== 银行管理 API ====================
@@ -3345,8 +3350,9 @@ func (m *Manager) getUserBalanceUser(c *wkhttp.Context) {
 func (m *Manager) applyWithdrawalUser(c *wkhttp.Context) {
 	uid := c.GetLoginUID()
 	type reqVO struct {
-		BankCardId int64   `json:"bank_card_id"`
-		Amount     float64 `json:"amount"`
+		BankCardId  int64   `json:"bank_card_id"`
+		Amount      float64 `json:"amount"`
+		PayPassword string  `json:"pay_password"`
 	}
 	var req reqVO
 	if err := c.BindJSON(&req); err != nil {
@@ -3359,6 +3365,10 @@ func (m *Manager) applyWithdrawalUser(c *wkhttp.Context) {
 	}
 	if req.Amount <= 0 {
 		c.ResponseError(errors.New("提现金额必须大于0"))
+		return
+	}
+	if err := validatePayPasswordForUID(m.userDB, uid, req.PayPassword); err != nil {
+		c.ResponseError(err)
 		return
 	}
 	card, err := m.bankCardDB.QueryByIdSimple(req.BankCardId)

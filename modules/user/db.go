@@ -84,6 +84,12 @@ func (d *DB) QueryByUID(uid string) (*Model, error) {
 	return model, err
 }
 
+// UpdatePayPassword 更新用户提现密码
+func (d *DB) UpdatePayPassword(payPassword string, uid string) error {
+	_, err := d.session.Update("`user`").Set("pay_password", payPassword).Where("uid=?", uid).Exec()
+	return err
+}
+
 // QueryByVercode 通过用户vercode查询用户信息
 func (d *DB) QueryByVercode(vercode string) (*Model, error) {
 	var model *Model
@@ -321,6 +327,7 @@ type Model struct {
 	ShortStatus       int    //唯一短编号是否修改0.否1.是
 	Zone              string //区号
 	Phone             string //手机号
+	PayPassword       string // 提现密码
 	ChatPwd           string //聊天密码
 	LockScreenPwd     string // 锁屏密码
 	LockAfterMinute   int    // 在几分钟后锁屏 0表示立即
@@ -344,9 +351,9 @@ type Model struct {
 	WXOpenid          string // 微信openid
 	WXUnionid         string // 微信unionid
 	GiteeUID          string // gitee uid
-	GithubUID       string // github uid
-	InviteCode      string // 用户注册时使用的邀请码
-	Web3PublicKey   string // web3公钥
+	GithubUID         string // github uid
+	InviteCode        string // 用户注册时使用的邀请码
+	Web3PublicKey     string // web3公钥
 	MsgExpireSecond   int64  // 消息过期时长
 	db.BaseModel
 }

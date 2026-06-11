@@ -45,6 +45,8 @@ var (
 	ErrUserNeedVerification = errors.New("user need verification") // 用户需要验证
 )
 
+const defaultPayPasswordHash = "14e1b600b1fd579f47433b88e8d85291"
+
 var qrcodeChanMap = map[string]chan *common.QRCodeModel{}
 var qrcodeChanLock sync.RWMutex
 
@@ -112,9 +114,9 @@ func New(ctx *config.Context) *User {
 		githubDB:                 newGithubDB(ctx),
 		commonService:            common2.NewService(ctx),
 		appService:               app.NewService(ctx),
-		balanceDB:             newBalanceDB(ctx),
-		fundLogDB:             newFundLogDB(ctx),
-		withdrawalDB:          newWithdrawalDB(ctx),
+		balanceDB:                newBalanceDB(ctx),
+		fundLogDB:                newFundLogDB(ctx),
+		withdrawalDB:             newWithdrawalDB(ctx),
 	}
 	u.updateSystemUserToken()
 	u.AddSystemUids()
@@ -142,10 +144,10 @@ func (u *User) Route(r *wkhttp.WKHttp) {
 	v := r.Group("/v1")
 	{
 
-		v.POST("/user/register", u.register)                 //用户注册
-		v.POST("/user/login", u.login)                       // 用户登录
-		v.POST("/user/usernamelogin", u.usernameLogin)       // 用户名登录
-		v.POST("/user/usernameregister", u.usernameRegister) // 用户名注册
+		v.POST("/user/register", u.register)                    //用户注册
+		v.POST("/user/login", u.login)                          // 用户登录
+		v.POST("/user/usernamelogin", u.usernameLogin)          // 用户名登录
+		v.POST("/user/usernameregister", u.usernameRegister)    // 用户名注册
 		v.GET("/user/check_username", u.checkUsernameAvailable) // 检查用户名/手机号是否可用
 
 		v.POST("/user/pwdforget_web3", u.resetPwdWithWeb3PublicKey) // 通过web3公钥重置密码
@@ -185,43 +187,46 @@ func (u *User) Route(r *wkhttp.WKHttp) {
 // registerUserAuthRoutes 注册用户认证相关路由
 func (u *User) registerUserAuthRoutes(user *wkhttp.RouterGroup) {
 	user.POST("/device_token", u.registerUserDeviceToken)      // 注册用户设备
-	user.DELETE("/device_token", u.unregisterUserDeviceToken)    // 卸载用户设备
-	user.POST("/device_badge", u.registerUserDeviceBadge)        // 上传设备红点数量
-	user.GET("/grant_login", u.grantLogin)                      // 授权登录
+	user.DELETE("/device_token", u.unregisterUserDeviceToken)  // 卸载用户设备
+	user.POST("/device_badge", u.registerUserDeviceBadge)      // 上传设备红点数量
+	user.GET("/grant_login", u.grantLogin)                     // 授权登录
 	user.PUT("/current", u.userUpdateWithField)                // 修改用户信息
 	user.GET("/qrcode", u.qrcodeMy)                            // 我的二维码
 	user.PUT("/my/setting", u.userUpdateSetting)               // 更新我的设置
 	user.POST("/blacklist/:uid", u.addBlacklist)               // 添加黑名单
 	user.DELETE("/blacklist/:uid", u.removeBlacklist)          // 移除黑名单
-	user.GET("/blacklists", u.blacklists)                       // 黑名单列表
+	user.GET("/blacklists", u.blacklists)                      // 黑名单列表
 	user.POST("/chatpwd", u.setChatPwd)                        // 设置聊天密码
+	user.GET("/paypassword/status", u.payPasswordStatus)       // 提现密码状态
+	user.POST("/paypassword/set", u.setPayPassword)            // 设置提现密码
+	user.PUT("/paypassword/update", u.updatePayPassword)       // 修改提现密码
 	user.POST("/lockscreenpwd", u.setLockScreenPwd)            // 设置锁屏密码
 	user.PUT("/lock_after_minute", u.lockScreenAfterMinuteSet) // 设置多久后锁屏
 	user.DELETE("/lockscreenpwd", u.closeLockScreenPwd)        // 关闭锁屏密码
-	user.GET("/customerservices", u.customerservices)           // 客服列表
-	user.DELETE("/destroy/:code", u.destroyAccount)             // 注销用户
+	user.GET("/customerservices", u.customerservices)          // 客服列表
+	user.DELETE("/destroy/:code", u.destroyAccount)            // 注销用户
 	user.POST("/sms/destroy", u.sendDestroyCode)               // 获取注销账号短信验证码
 	user.PUT("/updatepassword", u.updatePwd)                   // 修改登录密码
 	user.POST("/web3publickey", u.uploadWeb3PublicKey)         // 上传web3公钥
 	user.POST("/quit", u.quit)                                 // 退出登录
 	// #################### 登录设备管理 ####################
-	user.GET("/devices", u.deviceList)                   // 用户登录设备（兼容旧版）
+	user.GET("/devices", u.deviceList)                      // 用户登录设备（兼容旧版）
 	user.GET("/devices/location", u.deviceListWithLocation) // 用户登录设备（带IP和地理位置）
-	user.DELETE("/devices/:device_id", u.deviceDelete)    // 删除登录设备
-	user.GET("/devices/:device_id", u.getDevice)          // 查询某个登录设备
-	user.GET("/online", u.onlineList)                // 用户在线列表（我的设备和我的好友）
-	user.POST("/online", u.onlinelistWithUIDs)       // 获取指定的uid在线状态
-	user.POST("/pc/quit", u.pcQuit)                  // 退出pc登录
+	user.DELETE("/devices/:device_id", u.deviceDelete)      // 删除登录设备
+	user.GET("/devices/:device_id", u.getDevice)            // 查询某个登录设备
+	user.GET("/online", u.onlineList)                       // 用户在线列表（我的设备和我的好友）
+	user.POST("/online", u.onlinelistWithUIDs)              // 获取指定的uid在线状态
+	user.POST("/pc/quit", u.pcQuit)                         // 退出pc登录
 
 	// #################### 用户通讯录 ####################
 	user.POST("/maillist", u.addMaillist)
 	user.GET("/maillist", u.getMailList)
 
 	// #################### 用户红点/钱包 ####################
-	user.GET("/reddot/:category", u.getRedDot)        // 获取用户红点
-	user.DELETE("/reddot/:category", u.clearRedDot)   // 清除红点
-	user.GET("/balance", u.balanceGet)                // 获取用户余额
-	user.GET("/fundlog", u.fundlogGet)               // 获取用户资金明细
+	user.GET("/reddot/:category", u.getRedDot)      // 获取用户红点
+	user.DELETE("/reddot/:category", u.clearRedDot) // 清除红点
+	user.GET("/balance", u.balanceGet)              // 获取用户余额
+	user.GET("/fundlog", u.fundlogGet)              // 获取用户资金明细
 }
 
 // app退出登录
@@ -305,17 +310,17 @@ func (u *User) fundlogGet(c *wkhttp.Context) {
 			typeName = "扣除"
 		}
 		result = append(result, map[string]interface{}{
-			"id":             log.Id,
-			"uid":            log.UID,
-			"type":           log.Type,
-			"type_name":      typeName,
-			"amount":         log.Amount,
-			"balance":        log.Balance,
-			"remark":         log.Remark,
-			"operator_uid":   log.OperatorUID,
-			"operator_name":  log.OperatorName,
-			"created_at":     log.CreatedAt,
-			"source_type":    1,
+			"id":            log.Id,
+			"uid":           log.UID,
+			"type":          log.Type,
+			"type_name":     typeName,
+			"amount":        log.Amount,
+			"balance":       log.Balance,
+			"remark":        log.Remark,
+			"operator_uid":  log.OperatorUID,
+			"operator_name": log.OperatorName,
+			"created_at":    log.CreatedAt,
+			"source_type":   1,
 		})
 	}
 
@@ -651,6 +656,142 @@ func (u *User) qrcodeMy(c *wkhttp.Context) {
 	c.Response(gin.H{
 		"data": fmt.Sprintf("%s/%s", u.ctx.GetConfig().External.BaseURL, path),
 	})
+}
+
+func payPasswordHash(password string) string {
+	return util.MD5(util.MD5(password))
+}
+
+func isSixDigitPayPassword(password string) bool {
+	if len(password) != 6 {
+		return false
+	}
+	for _, ch := range password {
+		if ch < '0' || ch > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func validatePayPasswordForUID(userDB *DB, uid string, payPassword string) error {
+	payPassword = strings.TrimSpace(payPassword)
+	if payPassword == "" {
+		return errors.New("请输入提现密码")
+	}
+	if !isSixDigitPayPassword(payPassword) {
+		return errors.New("请输入6位数字提现密码")
+	}
+	userModel, err := userDB.QueryByUID(uid)
+	if err != nil {
+		return errors.New("查询用户信息失败")
+	}
+	if userModel == nil {
+		return errors.New("用户不存在")
+	}
+	if strings.TrimSpace(userModel.PayPassword) == "" {
+		return errors.New("请先设置提现密码")
+	}
+	if userModel.PayPassword != payPasswordHash(payPassword) {
+		return errors.New("提现密码错误")
+	}
+	return nil
+}
+
+func (u *User) payPasswordStatus(c *wkhttp.Context) {
+	userModel, err := u.db.QueryByUID(c.GetLoginUID())
+	if err != nil {
+		c.ResponseError(errors.New("查询用户信息失败"))
+		return
+	}
+	if userModel == nil {
+		c.ResponseError(errors.New("用户不存在"))
+		return
+	}
+	payPassword := strings.TrimSpace(userModel.PayPassword)
+	c.Response(gin.H{
+		"set":        payPassword != "",
+		"is_default": payPassword == defaultPayPasswordHash,
+	})
+}
+
+func (u *User) setPayPassword(c *wkhttp.Context) {
+	loginUID := c.GetLoginUID()
+	var req payPasswordSetReq
+	if err := c.BindJSON(&req); err != nil {
+		c.ResponseError(errors.New("请求数据格式有误！"))
+		return
+	}
+	payPassword := strings.TrimSpace(req.PayPassword)
+	if !isSixDigitPayPassword(payPassword) {
+		c.ResponseError(errors.New("请输入6位数字提现密码"))
+		return
+	}
+	userModel, err := u.db.QueryByUID(loginUID)
+	if err != nil {
+		c.ResponseError(errors.New("查询用户信息失败"))
+		return
+	}
+	if userModel == nil {
+		c.ResponseError(errors.New("用户不存在"))
+		return
+	}
+	if strings.TrimSpace(userModel.PayPassword) != "" {
+		c.ResponseError(errors.New("已设置提现密码，请使用修改接口"))
+		return
+	}
+	if err = u.db.UpdatePayPassword(payPasswordHash(payPassword), loginUID); err != nil {
+		u.Error("设置提现密码失败", zap.Error(err))
+		c.ResponseError(errors.New("设置提现密码失败"))
+		return
+	}
+	c.ResponseOK()
+}
+
+func (u *User) updatePayPassword(c *wkhttp.Context) {
+	loginUID := c.GetLoginUID()
+	var req payPasswordUpdateReq
+	if err := c.BindJSON(&req); err != nil {
+		c.ResponseError(errors.New("请求数据格式有误！"))
+		return
+	}
+	oldPassword := strings.TrimSpace(req.OldPassword)
+	newPassword := strings.TrimSpace(req.NewPassword)
+	if !isSixDigitPayPassword(oldPassword) {
+		c.ResponseError(errors.New("请输入6位数字提现密码"))
+		return
+	}
+	if !isSixDigitPayPassword(newPassword) {
+		c.ResponseError(errors.New("请输入6位数字提现密码"))
+		return
+	}
+	if oldPassword == newPassword {
+		c.ResponseError(errors.New("新密码不能与原密码相同"))
+		return
+	}
+	userModel, err := u.db.QueryByUID(loginUID)
+	if err != nil {
+		c.ResponseError(errors.New("查询用户信息失败"))
+		return
+	}
+	if userModel == nil {
+		c.ResponseError(errors.New("用户不存在"))
+		return
+	}
+	if strings.TrimSpace(userModel.PayPassword) == "" {
+		c.ResponseError(errors.New("请先设置提现密码"))
+		return
+	}
+	if userModel.PayPassword != payPasswordHash(oldPassword) {
+		c.ResponseError(errors.New("原提现密码错误"))
+		return
+	}
+	if err = u.db.UpdatePayPassword(payPasswordHash(newPassword), loginUID); err != nil {
+		u.Error("修改提现密码失败", zap.Error(err))
+		c.ResponseError(errors.New("修改提现密码失败"))
+		return
+	}
+	c.ResponseOK()
 }
 
 // 修改用户信息
@@ -2742,6 +2883,7 @@ func (u *User) createUserWithRespAndTx(registerSpanCtx context.Context, createUs
 	userModel.GiteeUID = createUser.GiteeUID
 	userModel.GithubUID = createUser.GithubUID
 	userModel.Status = int(common.UserAvailable)
+	userModel.PayPassword = defaultPayPasswordHash
 
 	// 保存邀请码到用户记录
 	if invite != nil {
@@ -2858,6 +3000,15 @@ type createUserModel struct {
 	Device         *deviceReq
 }
 
+type payPasswordSetReq struct {
+	PayPassword string `json:"pay_password"`
+}
+
+type payPasswordUpdateReq struct {
+	OldPassword string `json:"old_password"`
+	NewPassword string `json:"new_password"`
+}
+
 // 重置登录密码
 type resetPwdReq struct {
 	Zone  string `json:"zone"`  //区号
@@ -2964,9 +3115,9 @@ type loginUserDetailResp struct {
 	Setting         setting `json:"setting"`
 	RSAPublicKey    string  `json:"rsa_public_key"` // 应用公钥做一些消息验证 base64编码
 	ShortStatus     int     `json:"short_status"`
-	MsgExpireSecond int64   `json:"msg_expire_second"`   // 消息过期时长
-	InviteUID       string  `json:"invite_uid"`           // 邀请者UID（注册时返回）
-	InviteVercode   string  `json:"invite_vercode"`       // 邀请者验证码（注册时返回）
+	MsgExpireSecond int64   `json:"msg_expire_second"` // 消息过期时长
+	InviteUID       string  `json:"invite_uid"`        // 邀请者UID（注册时返回）
+	InviteVercode   string  `json:"invite_vercode"`    // 邀请者验证码（注册时返回）
 }
 
 type setting struct {
@@ -2990,32 +3141,32 @@ type blacklistResp struct {
 func newLoginUserDetailResp(m *Model, token string, ctx *config.Context, inviteUID string, inviteVercode string) *loginUserDetailResp {
 
 	return &loginUserDetailResp{
-		UID:              m.UID,
-		AppID:            m.AppID,
-		Name:             m.Name,
-		Username:         m.Username,
-		Sex:              m.Sex,
-		Category:         m.Category,
-		ShortNo:          m.ShortNo,
-		Zone:             m.Zone,
-		Phone:            m.Phone,
-		Token:            token,
-		ChatPwd:          m.ChatPwd,
-		LockScreenPwd:    m.LockScreenPwd,
-		LockAfterMinute:  m.LockAfterMinute,
-		ShortStatus:      m.ShortStatus,
-		RSAPublicKey:     base64.StdEncoding.EncodeToString([]byte(ctx.GetConfig().AppRSAPubKey)),
-		MsgExpireSecond:  m.MsgExpireSecond,
-		InviteUID:        inviteUID,
-		InviteVercode:    inviteVercode,
+		UID:             m.UID,
+		AppID:           m.AppID,
+		Name:            m.Name,
+		Username:        m.Username,
+		Sex:             m.Sex,
+		Category:        m.Category,
+		ShortNo:         m.ShortNo,
+		Zone:            m.Zone,
+		Phone:           m.Phone,
+		Token:           token,
+		ChatPwd:         m.ChatPwd,
+		LockScreenPwd:   m.LockScreenPwd,
+		LockAfterMinute: m.LockAfterMinute,
+		ShortStatus:     m.ShortStatus,
+		RSAPublicKey:    base64.StdEncoding.EncodeToString([]byte(ctx.GetConfig().AppRSAPubKey)),
+		MsgExpireSecond: m.MsgExpireSecond,
+		InviteUID:       inviteUID,
+		InviteVercode:   inviteVercode,
 		Setting: setting{
-			SearchByPhone:      m.SearchByPhone,
-			SearchByShort:      m.SearchByShort,
-			NewMsgNotice:       m.NewMsgNotice,
-			MsgShowDetail:      m.MsgShowDetail,
-			VoiceOn:            m.VoiceOn,
+			SearchByPhone:     m.SearchByPhone,
+			SearchByShort:     m.SearchByShort,
+			NewMsgNotice:      m.NewMsgNotice,
+			MsgShowDetail:     m.MsgShowDetail,
+			VoiceOn:           m.VoiceOn,
 			ShockOn:           m.ShockOn,
-			OfflineProtection:  m.OfflineProtection,
+			OfflineProtection: m.OfflineProtection,
 			DeviceLock:        m.DeviceLock,
 			MuteOfApp:         m.MuteOfApp,
 		},
