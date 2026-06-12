@@ -1,7 +1,7 @@
 {
-	"ulid": "01KTVK5204GREQEH5EKYCBNZKM",
-	"minTime": 1781179202628,
-	"maxTime": 1781186400000,
+	"ulid": "01KTY5HS04SM70YVZ6CXCMR3G6",
+	"minTime": 1781265602628,
+	"maxTime": 1781272800000,
 	"stats": {
 		"numSamples": 528000,
 		"numFloatSamples": 528000,
@@ -11,7 +11,7 @@
 	"compaction": {
 		"level": 1,
 		"sources": [
-			"01KTVK5204GREQEH5EKYCBNZKM"
+			"01KTY5HS04SM70YVZ6CXCMR3G6"
 		]
 	},
 	"version": 1
