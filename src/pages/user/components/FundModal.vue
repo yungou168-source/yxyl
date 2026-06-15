@@ -9,7 +9,8 @@
       </div>
       <div class="flex gap-8px">
         <el-button type="primary" @click="onRecharge">充值</el-button>
-        <el-button type="warning" @click="onClear">一键清零</el-button>
+        <el-button type="warning" @click="onFreeze">冻结</el-button>
+        <el-button type="info" @click="onClear">一键清零</el-button>
         <el-button type="danger" @click="onDeduct">扣除</el-button>
       </div>
     </div>
@@ -17,7 +18,7 @@
     <el-table v-loading="loadTable" :data="tableData" :border="true" style="width: 100%">
       <el-table-column prop="type_name" label="类型" width="80">
         <template #default="scope">
-          <el-tag :type="scope.row.type === 1 ? 'success' : scope.row.type === 3 || scope.row.type === 4 ? 'warning' : 'danger'" size="small">
+          <el-tag :type="getTypeTagType(scope.row.type)" size="small">
             {{ getTypeName(scope.row.type) }}
           </el-tag>
         </template>
@@ -31,7 +32,7 @@
       </el-table-column>
       <el-table-column prop="balance" label="可用余额" width="120">
         <template #default="scope">
-          <span v-if="scope.row.type !== 3">¥{{ scope.row.balance.toFixed(2) }}</span>
+          <span v-if="scope.row.type !== 3">¥{{ getAvailableAfter(scope.row).toFixed(2) }}</span>
           <span v-else>-</span>
         </template>
       </el-table-column>
@@ -107,6 +108,28 @@
       </template>
     </el-dialog>
 
+    <!-- 冻结对话框 -->
+    <el-dialog v-model="freezeVisible" title="冻结资金" width="420px" append-to-body :close-on-click-modal="false">
+      <el-form :model="fundForm" label-width="80px">
+        <el-form-item label="用户">
+          <el-input v-model="fundForm.uid" disabled />
+        </el-form-item>
+        <el-form-item label="可用余额">
+          <span class="text-blue-500 font-bold">¥{{ currentBalance.toFixed(2) }}</span>
+        </el-form-item>
+        <el-form-item label="冻结金额" required>
+          <el-input-number v-model="fundForm.amount" :min="0.01" :max="currentBalance" :precision="2" :step="10" style="width: 100%" />
+        </el-form-item>
+        <el-form-item label="备注">
+          <el-input v-model="fundForm.remark" type="textarea" :rows="2" placeholder="请输入冻结原因" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="freezeVisible = false">取消</el-button>
+        <el-button type="warning" :loading="fundLoading" @click="onConfirmFreeze">确认冻结</el-button>
+      </template>
+    </el-dialog>
+
     <!-- 一键清零确认对话框 -->
     <el-dialog v-model="clearVisible" title="一键清零" width="420px" append-to-body :close-on-click-modal="false">
       <div class="text-center py-16px">
@@ -144,12 +167,21 @@
 
 <script lang="tsx" setup>
 import { ElMessage } from 'element-plus';
-import { userBalanceGet, userFundLogGet, userFundRecharge, userFundDeduct, userFundClear } from '@/api/user';
+import { userBalanceGet, userFundLogGet, userFundRecharge, userFundDeduct, userFundClear, userFundFreeze } from '@/api/user';
 
 // 类型名称映射
 const getTypeName = (type: number) => {
-  const map: Record<number, string> = { 1: '充值', 2: '扣除', 3: '提现', 4: '冻结清零' };
+  const map: Record<number, string> = { 1: '充值', 2: '扣除', 3: '提现', 4: '冻结清零', 5: '冻结资金' };
   return map[type] || '未知';
+};
+
+const getTypeTagType = (type: number) => {
+  const map: Record<number, string> = { 1: 'success', 2: 'danger', 3: 'warning', 4: 'info', 5: 'warning' };
+  return map[type] || 'info';
+};
+
+const getAvailableAfter = (row: any) => {
+  return (row.balance || 0) - (row.frozen_balance || 0);
 };
 
 const props = defineProps<{
@@ -172,6 +204,7 @@ const loadTable = ref(false);
 const total = ref(0);
 const rechargeVisible = ref(false);
 const deductVisible = ref(false);
+const freezeVisible = ref(false);
 const clearVisible = ref(false);
 const fundLoading = ref(false);
 
@@ -180,6 +213,12 @@ const fundForm = reactive({
   amount: 0,
   remark: ''
 });
+
+const resetFundForm = (remark = '') => {
+  fundForm.uid = props.uid;
+  fundForm.amount = 0;
+  fundForm.remark = remark;
+};
 
 const queryFrom = reactive({
   page_size: 10,
@@ -214,9 +253,7 @@ const getFundLog = () => {
 
 // 充值
 const onRecharge = () => {
-  fundForm.uid = props.uid;
-  fundForm.amount = 0;
-  fundForm.remark = '';
+  resetFundForm();
   rechargeVisible.value = true;
 };
 
@@ -246,9 +283,7 @@ const onConfirmRecharge = async () => {
 
 // 扣除
 const onDeduct = () => {
-  fundForm.uid = props.uid;
-  fundForm.amount = 0;
-  fundForm.remark = '';
+  resetFundForm();
   deductVisible.value = true;
 };
 
@@ -276,8 +311,47 @@ const onConfirmDeduct = async () => {
   }
 };
 
+// 冻结
+const onFreeze = () => {
+  if (currentBalance.value <= 0) {
+    ElMessage.warning('当前没有可冻结的可用余额');
+    return;
+  }
+  resetFundForm('后台冻结资金');
+  freezeVisible.value = true;
+};
+
+// 确认冻结
+const onConfirmFreeze = async () => {
+  if (fundForm.amount <= 0) {
+    ElMessage.error('请输入正确的冻结金额');
+    return;
+  }
+  if (fundForm.amount > currentBalance.value) {
+    ElMessage.error('冻结金额不能超过可用余额');
+    return;
+  }
+  fundLoading.value = true;
+  try {
+    await userFundFreeze({
+      uid: fundForm.uid,
+      amount: fundForm.amount,
+      remark: fundForm.remark || '后台冻结资金'
+    });
+    fundLoading.value = false;
+    freezeVisible.value = false;
+    ElMessage.success('冻结成功');
+    await getBalance();
+    await getFundLog();
+  } catch (err: any) {
+    fundLoading.value = false;
+    ElMessage.error(err?.msg || '冻结失败');
+  }
+};
+
 // 一键清零
 const onClear = () => {
+  resetFundForm();
   clearVisible.value = true;
 };
 

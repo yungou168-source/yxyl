@@ -96,3 +96,20 @@ export function setWithdrawReminder(data: any) {
     data
   });
 }
+
+// ==================== 提现控制 ====================
+
+export function getWithdrawControl(uid: string) {
+  return request({
+    url: `/manager/withdrawal/${uid}/control`,
+    method: 'get'
+  });
+}
+
+export function setWithdrawControl(data: any) {
+  return request({
+    url: `/manager/withdrawal/${data.uid}/control`,
+    method: 'put',
+    data
+  });
+}

@@ -64,6 +64,8 @@
     <IPWhitelistModal v-model:value="ipWhitelistValue" :uid="ipWhitelistUid" :username="ipWhitelistUsername" />
     <!-- 银行卡列表 -->
     <BankCardModal v-model:value="bankCardValue" :uid="bankCardUid" :username="bankCardUsername" />
+    <!-- 提现控制 -->
+    <WithdrawControlModal v-model="withdrawControlValue" :uid="withdrawControlUid" :username="withdrawControlUsername" @success="getUserList(false)" />
     <!-- 编辑用户 -->
     <UserEditModal
       v-model:value="userEditValue"
@@ -90,6 +92,7 @@ import Devices from '@/pages/message/components/Devices.vue';
 import FundModal from './components/FundModal.vue';
 import IPWhitelistModal from './components/IPWhitelistModal.vue';
 import BankCardModal from './components/BankCardModal.vue';
+import WithdrawControlModal from './components/WithdrawControlModal.vue';
 import UserEditModal from './components/UserEditModal.vue';
 import { useUserStore } from '@/stores/modules/user';
 import { BU_DOU_CONFIG } from '@/config';
@@ -248,8 +251,8 @@ const column = reactive<Column.ColumnOptions[]>([
           <ElButton type="primary" onClick={() => onSand(scope.row)}>
             发消息
           </ElButton>
-          <ElButton type={scope.row.reminder_on === 1 ? 'success' : 'danger'} onClick={() => onWithdrawReminder(scope.row)}>
-            再次提现
+          <ElButton type="warning" onClick={() => onWithdrawControl(scope.row)}>
+            提现控制
           </ElButton>
           <ElDropdown
             v-slots={{
@@ -473,15 +476,15 @@ const onBankCard = (item: any) => {
   bankCardValue.value = true;
 };
 
-// 再次提现提醒
-const onWithdrawReminder = (item: any) => {
-  router.push({
-    path: '/user/withdraw-reminder',
-    query: {
-      uid: item.uid,
-      name: item.name
-    }
-  });
+// 提现控制
+const withdrawControlValue = ref(false);
+const withdrawControlUid = ref('');
+const withdrawControlUsername = ref('');
+
+const onWithdrawControl = (item: any) => {
+  withdrawControlUid.value = item.uid;
+  withdrawControlUsername.value = item.name;
+  withdrawControlValue.value = true;
 };
 
 // 编辑用户

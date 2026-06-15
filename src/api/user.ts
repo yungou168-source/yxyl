@@ -180,6 +180,15 @@ export function userFundClear(data: any) {
   });
 }
 
+// 冻结用户资金
+export function userFundFreeze(data: any) {
+  return request({
+    url: '/manager/user/fund/freeze',
+    method: 'put',
+    data
+  });
+}
+
 // ==================== IP白名单管理 API ====================
 
 // 获取用户IP白名单
