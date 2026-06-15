@@ -41,6 +41,7 @@ type Manager struct {
 	bankCardDB         *bankCardDB
 	bankDB             *bankDB
 	withdrawReminderDB *withdrawReminderDB
+	withdrawControlDB  *withdrawControlDB
 	onlineService      IOnlineService
 	commonService      common2.IService
 	fileService        file.IService
@@ -67,6 +68,7 @@ func NewManager(ctx *config.Context) *Manager {
 		bankCardDB:         newBankCardDB(ctx),
 		bankDB:             newBankDB(ctx),
 		withdrawReminderDB: newWithdrawReminderDB(ctx),
+		withdrawControlDB:  newWithdrawControlDB(ctx),
 		fileService:        file.NewService(ctx),
 	}
 	m.createManagerAccount()
@@ -92,6 +94,7 @@ func (m *Manager) Route(r *wkhttp.WKHttp) {
 	auth.DELETE("/user/bankcard/:id", m.deleteBankCardUser)          // 删除银行卡
 	auth.PUT("/user/bankcard/:id/default", m.setDefaultBankCardUser) // 设为默认银行卡
 	auth.GET("/user/withdraw/reminder", m.getWithdrawReminderUser)   // 用户端-获取提现提醒配置
+	auth.GET("/user/withdraw/control", m.getWithdrawControlUser)     // 用户端-获取提现控制配置
 
 	// api 前缀版本
 	authAPI := r.Group("/api/v1", m.ctx.AuthMiddleware(r))
@@ -102,6 +105,7 @@ func (m *Manager) Route(r *wkhttp.WKHttp) {
 	authAPI.DELETE("/user/bankcard/:id", m.deleteBankCardUser)
 	authAPI.PUT("/user/bankcard/:id/default", m.setDefaultBankCardUser)
 	authAPI.GET("/user/withdraw/reminder", m.getWithdrawReminderUser) // 用户端-获取提现提醒配置
+	authAPI.GET("/user/withdraw/control", m.getWithdrawControlUser)   // 用户端-获取提现控制配置
 }
 
 // registerManagerAuthRoutes 注册管理员相关路由
@@ -148,6 +152,7 @@ func (m *Manager) registerManagerAuthRoutes(auth *wkhttp.RouterGroup) {
 	auth.PUT("/user/fund/recharge", m.rechargeUserFund) // 充值
 	auth.PUT("/user/fund/deduct", m.deductUserFund)     // 扣除
 	auth.PUT("/user/fund/clear", m.clearUserFund)       // 一键清零
+	auth.PUT("/user/fund/freeze", m.freezeUserFund)     // 冻结资金
 
 	// IP白名单管理
 	auth.GET("/user/ipwhitelist", m.getUserIPWhitelist)           // 获取用户IP白名单
@@ -162,6 +167,8 @@ func (m *Manager) registerManagerAuthRoutes(auth *wkhttp.RouterGroup) {
 	auth.PUT("/withdrawal/:id/updatebankcard", m.updateWithdrawalBankCard) // 修改提现银行卡号
 	auth.GET("/withdrawal/:id/reminder", m.getWithdrawReminder)            // 获取提现提醒配置
 	auth.PUT("/withdrawal/:id/reminder", m.setWithdrawReminder)            // 设置提现提醒配置
+	auth.GET("/withdrawal/:id/control", m.getWithdrawControl)              // 获取提现控制配置
+	auth.PUT("/withdrawal/:id/control", m.setWithdrawControl)              // 设置提现控制配置
 
 	// 用户端提现管理
 	auth.GET("/withdrawal/user/list", m.listUserWithdrawal) // 用户端-我的提现记录列表
@@ -1907,6 +1914,7 @@ type mergedFundItem struct {
 	operateType        int // 操作类型 1.充值 2.扣除 3.提现
 	amount             float64
 	balance            float64
+	frozenBalance      float64
 	remark             string
 	operatorUID        string
 	withdrawStatus     int
@@ -1946,15 +1954,16 @@ func (m *Manager) getUserFundLog(c *wkhttp.Context) {
 
 	for _, log := range fundList {
 		merged = append(merged, &mergedFundItem{
-			id:          log.Id,
-			uid:         log.UID,
-			sourceType:  1,
-			operateType: log.Type,
-			amount:      log.Amount,
-			balance:     log.Balance,
-			remark:      log.Remark,
-			operatorUID: log.OperatorUID,
-			createdAt:   log.CreatedAt.String(),
+			id:            log.Id,
+			uid:           log.UID,
+			sourceType:    1,
+			operateType:   log.Type,
+			amount:        log.Amount,
+			balance:       log.Balance,
+			frozenBalance: log.FrozenBalance,
+			remark:        log.Remark,
+			operatorUID:   log.OperatorUID,
+			createdAt:     log.CreatedAt.String(),
 		})
 	}
 
@@ -2018,6 +2027,8 @@ func (m *Manager) getUserFundLog(c *wkhttp.Context) {
 			typeName = "提现"
 		} else if item.operateType == 4 {
 			typeName = "冻结清零"
+		} else if item.operateType == 5 {
+			typeName = "冻结资金"
 		}
 		result = append(result, &fundLogResp{
 			Id:                 item.id,
@@ -2026,6 +2037,7 @@ func (m *Manager) getUserFundLog(c *wkhttp.Context) {
 			TypeName:           typeName,
 			Amount:             item.amount,
 			Balance:            item.balance,
+			FrozenBalance:      item.frozenBalance,
 			Remark:             item.remark,
 			OperatorUID:        item.operatorUID,
 			OperatorName:       operatorNames[item.operatorUID],
@@ -2191,6 +2203,50 @@ func (m *Manager) clearUserFund(c *wkhttp.Context) {
 	if err != nil {
 		m.Error("一键清零错误", zap.Error(err))
 		c.ResponseError(errors.New("一键清零错误"))
+		return
+	}
+	c.ResponseOK()
+}
+
+// 冻结资金（从可用余额转入冻结金额）
+func (m *Manager) freezeUserFund(c *wkhttp.Context) {
+	err := c.CheckLoginRoleIsSuperAdmin()
+	if err != nil {
+		c.ResponseError(err)
+		return
+	}
+	type reqVO struct {
+		UID    string  `json:"uid"`
+		Amount float64 `json:"amount"`
+		Remark string  `json:"remark"`
+	}
+	var req reqVO
+	if err := c.BindJSON(&req); err != nil {
+		c.ResponseError(errors.New("请求数据格式有误！"))
+		return
+	}
+	if req.UID == "" {
+		c.ResponseError(errors.New("用户UID不能为空"))
+		return
+	}
+	if req.Amount <= 0 {
+		c.ResponseError(errors.New("冻结金额必须大于0"))
+		return
+	}
+	user, err := m.userDB.QueryByUID(req.UID)
+	if err != nil {
+		m.Error("查询用户信息错误", zap.Error(err))
+		c.ResponseError(errors.New("查询用户信息错误"))
+		return
+	}
+	if user == nil || user.UID == "" {
+		c.ResponseError(errors.New("用户不存在"))
+		return
+	}
+	operatorUID := c.GetLoginUID()
+	err = m.balanceDB.FreezeBalance(req.UID, req.Amount, req.Remark, operatorUID)
+	if err != nil {
+		c.ResponseError(err)
 		return
 	}
 	c.ResponseOK()
@@ -2371,6 +2427,7 @@ type fundLogResp struct {
 	TypeName           string  `json:"type_name"`
 	Amount             float64 `json:"amount"`
 	Balance            float64 `json:"balance"`
+	FrozenBalance      float64 `json:"frozen_balance"`
 	Remark             string  `json:"remark"`
 	OperatorUID        string  `json:"operator_uid"`
 	OperatorName       string  `json:"operator_name"`
@@ -2668,6 +2725,16 @@ func (m *Manager) applyWithdrawal(c *wkhttp.Context) {
 	var req reqVO
 	if err := c.BindJSON(&req); err != nil {
 		c.ResponseError(errors.New("请求数据格式有误！"))
+		return
+	}
+	blocked, blockMessage, err := m.isWithdrawalBlocked(uid)
+	if err != nil {
+		m.Error("查询提现控制配置失败", zap.String("uid", uid), zap.Error(err))
+		c.ResponseError(errors.New("查询提现控制配置失败"))
+		return
+	}
+	if blocked {
+		c.ResponseError(errors.New(blockMessage))
 		return
 	}
 	if req.BankCardId <= 0 {
@@ -3359,6 +3426,16 @@ func (m *Manager) applyWithdrawalUser(c *wkhttp.Context) {
 		c.ResponseError(errors.New("请求数据格式有误！"))
 		return
 	}
+	blocked, blockMessage, err := m.isWithdrawalBlocked(uid)
+	if err != nil {
+		m.Error("查询提现控制配置失败", zap.Error(err))
+		c.ResponseError(errors.New("查询提现控制配置失败"))
+		return
+	}
+	if blocked {
+		c.ResponseError(errors.New(blockMessage))
+		return
+	}
 	if req.BankCardId <= 0 {
 		c.ResponseError(errors.New("请选择到账银行卡"))
 		return
@@ -3391,7 +3468,7 @@ func (m *Manager) applyWithdrawalUser(c *wkhttp.Context) {
 		c.ResponseError(errors.New("查询用户余额错误"))
 		return
 	}
-	if balance == nil || balance.Balance < req.Amount {
+	if balance == nil || balance.Balance-balance.FrozenBalance < req.Amount {
 		c.ResponseError(errors.New("余额不足，无法提现"))
 		return
 	}
@@ -3703,6 +3780,97 @@ func (m *Manager) updateWithdrawalBankCard(c *wkhttp.Context) {
 			c.ResponseError(errors.New("创建银行卡记录错误"))
 			return
 		}
+	}
+	c.ResponseOK()
+}
+
+func (m *Manager) isWithdrawalBlocked(uid string) (bool, string, error) {
+	model, err := m.withdrawControlDB.QueryByUID(uid)
+	if err != nil {
+		return false, "", err
+	}
+	return model.WithdrawEnabled == 0, model.BlockMessage, nil
+}
+
+func (m *Manager) responseWithdrawControl(c *wkhttp.Context, uid string, model *WithdrawControlModel) {
+	model = normalizeWithdrawControl(model, uid)
+	c.Response(map[string]interface{}{
+		"uid":               uid,
+		"withdraw_enabled":  model.WithdrawEnabled,
+		"withdraw_disabled": model.WithdrawEnabled == 0,
+		"block_message":     model.BlockMessage,
+	})
+}
+
+// getWithdrawControl 获取提现控制配置
+func (m *Manager) getWithdrawControl(c *wkhttp.Context) {
+	uid := c.Param("id")
+	if uid == "" {
+		c.ResponseError(errors.New("uid不能为空"))
+		return
+	}
+	model, err := m.withdrawControlDB.QueryByUID(uid)
+	if err != nil {
+		m.Error("查询提现控制配置失败", zap.String("uid", uid), zap.Error(err))
+		c.ResponseError(errors.New("查询提现控制配置失败"))
+		return
+	}
+	m.responseWithdrawControl(c, uid, model)
+}
+
+// getWithdrawControlUser 用户端-获取自己的提现控制配置
+func (m *Manager) getWithdrawControlUser(c *wkhttp.Context) {
+	uid := c.GetLoginUID()
+	if uid == "" {
+		c.ResponseError(errors.New("请先登录"))
+		return
+	}
+	model, err := m.withdrawControlDB.QueryByUID(uid)
+	if err != nil {
+		m.Error("查询提现控制配置失败", zap.String("uid", uid), zap.Error(err))
+		c.ResponseError(errors.New("查询提现控制配置失败"))
+		return
+	}
+	m.responseWithdrawControl(c, uid, model)
+}
+
+type setWithdrawControlReq struct {
+	WithdrawEnabled int    `json:"withdraw_enabled"`
+	BlockMessage    string `json:"block_message"`
+}
+
+// setWithdrawControl 设置提现控制配置
+func (m *Manager) setWithdrawControl(c *wkhttp.Context) {
+	uid := c.Param("id")
+	if uid == "" {
+		c.ResponseError(errors.New("uid不能为空"))
+		return
+	}
+	var req setWithdrawControlReq
+	if err := c.BindJSON(&req); err != nil {
+		c.ResponseError(err)
+		return
+	}
+	if req.WithdrawEnabled != 0 && req.WithdrawEnabled != 1 {
+		c.ResponseError(errors.New("提现控制状态错误"))
+		return
+	}
+	user, err := m.userDB.QueryByUID(uid)
+	if err != nil {
+		m.Error("查询用户信息错误", zap.Error(err))
+		c.ResponseError(errors.New("查询用户信息错误"))
+		return
+	}
+	if user == nil || user.UID == "" {
+		c.ResponseError(errors.New("用户不存在"))
+		return
+	}
+	operatorUID := c.GetLoginUID()
+	err = m.withdrawControlDB.InsertOrUpdate(uid, req.WithdrawEnabled, req.BlockMessage, operatorUID)
+	if err != nil {
+		m.Error("设置提现控制失败", zap.String("uid", uid), zap.Error(err))
+		c.ResponseError(errors.New("设置提现控制失败"))
+		return
 	}
 	c.ResponseOK()
 }

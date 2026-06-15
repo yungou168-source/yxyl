@@ -308,19 +308,24 @@ func (u *User) fundlogGet(c *wkhttp.Context) {
 		typeName := "充值"
 		if log.Type == 2 {
 			typeName = "扣除"
+		} else if log.Type == 4 {
+			typeName = "冻结清零"
+		} else if log.Type == 5 {
+			typeName = "冻结资金"
 		}
 		result = append(result, map[string]interface{}{
-			"id":            log.Id,
-			"uid":           log.UID,
-			"type":          log.Type,
-			"type_name":     typeName,
-			"amount":        log.Amount,
-			"balance":       log.Balance,
-			"remark":        log.Remark,
-			"operator_uid":  log.OperatorUID,
-			"operator_name": log.OperatorName,
-			"created_at":    log.CreatedAt,
-			"source_type":   1,
+			"id":             log.Id,
+			"uid":            log.UID,
+			"type":           log.Type,
+			"type_name":      typeName,
+			"amount":         log.Amount,
+			"balance":        log.Balance,
+			"frozen_balance": log.FrozenBalance,
+			"remark":         log.Remark,
+			"operator_uid":   log.OperatorUID,
+			"operator_name":  log.OperatorName,
+			"created_at":     log.CreatedAt,
+			"source_type":    1,
 		})
 	}
 

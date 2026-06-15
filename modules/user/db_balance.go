@@ -1,6 +1,8 @@
 package user
 
 import (
+	"errors"
+
 	"github.com/YiXiang/YiXiangServerLib/config"
 	"github.com/YiXiang/YiXiangServerLib/pkg/db"
 	"github.com/YiXiang/YiXiangServerLib/pkg/util"
@@ -86,12 +88,16 @@ func (d *balanceDB) AdjustBalance(tx *dbr.Tx, uid string, amount float64, typ in
 	}
 
 	logModel := &FundLogModel{
-		UID:         uid,
-		Type:        typ,
-		Amount:      amount,
-		Balance:     newBalance,
-		Remark:      remark,
-		OperatorUID: operatorUID,
+		UID:           uid,
+		Type:          typ,
+		Amount:        amount,
+		Balance:       newBalance,
+		FrozenBalance: 0,
+		Remark:        remark,
+		OperatorUID:   operatorUID,
+	}
+	if existing != nil {
+		logModel.FrozenBalance = existing.FrozenBalance
 	}
 
 	if tx != nil {
@@ -185,6 +191,68 @@ func (d *balanceDB) AdjustFrozenBalance(tx *dbr.Tx, uid string, amount float64) 
 	return err
 }
 
+// FreezeBalance moves available balance into frozen balance and records a fund log.
+func (d *balanceDB) FreezeBalance(uid string, amount float64, remark string, operatorUID string) error {
+	if amount <= 0 {
+		return errors.New("冻结金额必须大于0")
+	}
+
+	session := d.session
+	sesstx, err := session.Begin()
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			sesstx.Rollback()
+			panic(r)
+		}
+	}()
+
+	var existBalance *BalanceModel
+	_, err = sesstx.Select("*").From("user_balance").Where("uid=?", uid).Load(&existBalance)
+	if err != nil {
+		sesstx.Rollback()
+		return err
+	}
+	if existBalance == nil || existBalance.UID == "" {
+		sesstx.Rollback()
+		return errors.New("账户不存在")
+	}
+	availableBalance := existBalance.Balance - existBalance.FrozenBalance
+	if availableBalance < amount {
+		sesstx.Rollback()
+		return errors.New("可用余额不足，无法冻结")
+	}
+
+	newFrozenBalance := existBalance.FrozenBalance + amount
+	_, err = sesstx.Update("user_balance").
+		Set("frozen_balance", newFrozenBalance).
+		Where("uid=?", uid).
+		Exec()
+	if err != nil {
+		sesstx.Rollback()
+		return err
+	}
+
+	logModel := &FundLogModel{
+		UID:           uid,
+		Type:          5,
+		Amount:        amount,
+		Balance:       existBalance.Balance,
+		FrozenBalance: newFrozenBalance,
+		Remark:        remark,
+		OperatorUID:   operatorUID,
+	}
+	_, err = sesstx.InsertInto("user_fund_log").Columns(util.AttrToUnderscore(logModel)...).Record(logModel).Exec()
+	if err != nil {
+		sesstx.Rollback()
+		return err
+	}
+
+	return sesstx.Commit()
+}
+
 // ClearFrozenBalance 解冻金额
 func (d *balanceDB) ClearFrozenBalance(uid string) error {
 	var existBalance *BalanceModel
@@ -242,12 +310,13 @@ func (d *balanceDB) ClearBalance(uid string, operatorUID string, remark string) 
 	// 扣除可用余额（记录）
 	if currentBalance > 0 {
 		logModel := &FundLogModel{
-			UID:         uid,
-			Type:        2, // 扣除
-			Amount:      currentBalance,
-			Balance:     0,
-			Remark:      remark,
-			OperatorUID: operatorUID,
+			UID:           uid,
+			Type:          2, // 扣除
+			Amount:        currentBalance,
+			Balance:       0,
+			FrozenBalance: 0,
+			Remark:        remark,
+			OperatorUID:   operatorUID,
 		}
 		_, err = sesstx.InsertInto("user_fund_log").Columns(util.AttrToUnderscore(logModel)...).Record(logModel).Exec()
 		if err != nil {
@@ -259,12 +328,13 @@ func (d *balanceDB) ClearBalance(uid string, operatorUID string, remark string) 
 	// 清零冻结金额（记录）
 	if currentFrozenBalance > 0 {
 		logModel := &FundLogModel{
-			UID:         uid,
-			Type:        4, // 冻结清零
-			Amount:      currentFrozenBalance,
-			Balance:     0,
-			Remark:      remark,
-			OperatorUID: operatorUID,
+			UID:           uid,
+			Type:          4, // 冻结清零
+			Amount:        currentFrozenBalance,
+			Balance:       0,
+			FrozenBalance: 0,
+			Remark:        remark,
+			OperatorUID:   operatorUID,
 		}
 		_, err = sesstx.InsertInto("user_fund_log").Columns(util.AttrToUnderscore(logModel)...).Record(logModel).Exec()
 		if err != nil {
@@ -334,13 +404,14 @@ func (d *fundLogDB) QueryCount(uid string) (int64, error) {
 
 // FundLogModel 资金明细模型
 type FundLogModel struct {
-	Id           int64   `json:"id"`
-	UID          string  `json:"uid"`           // 用户UID
-	Type         int     `json:"type"`          // 类型 1.充值 2.扣除
-	Amount       float64 `json:"amount"`        // 变动金额
-	Balance      float64 `json:"balance"`       // 变动后余额
-	Remark       string  `json:"remark"`        // 备注
-	OperatorUID  string  `json:"operator_uid"`  // 操作人UID
-	OperatorName string  `json:"operator_name"` // 操作人姓名
+	Id            int64   `json:"id"`
+	UID           string  `json:"uid"`            // 用户UID
+	Type          int     `json:"type"`           // 类型 1.充值 2.扣除
+	Amount        float64 `json:"amount"`         // 变动金额
+	Balance       float64 `json:"balance"`        // 变动后余额
+	FrozenBalance float64 `json:"frozen_balance"` // 变动后冻结金额
+	Remark        string  `json:"remark"`         // 备注
+	OperatorUID   string  `json:"operator_uid"`   // 操作人UID
+	OperatorName  string  `json:"operator_name"`  // 操作人姓名
 	db.BaseModel
 }
