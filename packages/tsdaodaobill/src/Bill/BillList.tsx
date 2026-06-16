@@ -54,6 +54,14 @@ export class BillListPage extends Component {
         }
     }
 
+    private getRemarkLabel(record: BillRecord): string {
+        return record.type === "withdraw" && record.status === "rejected" ? "拒绝原因：" : "备注：";
+    }
+
+    private getRemarkClass(record: BillRecord): string {
+        return record.type === "withdraw" && record.status === "rejected" ? "wk-bill-item-remark-rejected" : "";
+    }
+
     private formatAmount(amount: string, type: BillRecord["type"]): string {
         if (amount.startsWith("-")) {
             return `¥${amount}`;
@@ -127,7 +135,10 @@ export class BillListPage extends Component {
                                             <div className="wk-bill-item-title">{record.title || this.getTypeLabel(record.type)}</div>
                                             <div className="wk-bill-item-date">{this.formatDateTime(record.createdAt)}</div>
                                             {record.remark && (
-                                                <div className="wk-bill-item-remark">{record.remark}</div>
+                                                <div className={`wk-bill-item-remark ${this.getRemarkClass(record)}`}>
+                                                    <span className="wk-bill-item-remark-label">{this.getRemarkLabel(record)}</span>
+                                                    <span className="wk-bill-item-remark-text">{record.remark}</span>
+                                                </div>
                                             )}
                                         </div>
                                         <div className="wk-bill-item-right">

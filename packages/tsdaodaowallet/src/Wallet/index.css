@@ -775,6 +775,7 @@
     margin-top: 6px;
     font-size: 12px;
     line-height: 1.4;
+    overflow-wrap: anywhere;
 }
 
 .wk-withdraw-record-reject-label {
@@ -784,7 +785,9 @@
 
 .wk-withdraw-record-reject-text {
     color: #f44336;
-    word-break: break-all;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 /* Dark mode */
@@ -1006,9 +1009,11 @@ body[theme-mode=dark] .wk-updatepwd-input::placeholder {
 }
 
 .wk-withdraw-reminder-title {
+    width: 100%;
     font-size: 18px;
     font-weight: 600;
     color: #333;
+    text-align: center;
     margin-bottom: 12px;
 }
 
