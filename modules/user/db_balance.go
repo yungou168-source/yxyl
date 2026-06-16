@@ -2,12 +2,17 @@ package user
 
 import (
 	"errors"
+	"math"
 
 	"github.com/YiXiang/YiXiangServerLib/config"
 	"github.com/YiXiang/YiXiangServerLib/pkg/db"
 	"github.com/YiXiang/YiXiangServerLib/pkg/util"
 	"github.com/gocraft/dbr/v2"
 )
+
+func normalizeMoney(amount float64) float64 {
+	return math.Round(amount*100) / 100
+}
 
 // balanceDB 用户余额DB操作
 type balanceDB struct {
@@ -26,6 +31,10 @@ func newBalanceDB(ctx *config.Context) *balanceDB {
 func (d *balanceDB) QueryByUID(uid string) (*BalanceModel, error) {
 	var model *BalanceModel
 	_, err := d.session.Select("*").From("user_balance").Where("uid=?", uid).Load(&model)
+	if model != nil {
+		model.Balance = normalizeMoney(model.Balance)
+		model.FrozenBalance = normalizeMoney(model.FrozenBalance)
+	}
 	return model, err
 }
 
@@ -38,9 +47,11 @@ func (d *balanceDB) InsertOrUpdate(m *BalanceModel) error {
 	}
 	if existing != nil && existing.UID != "" {
 		_, err = d.session.Update("user_balance").SetMap(map[string]interface{}{
-			"balance": m.Balance,
+			"balance": normalizeMoney(m.Balance),
 		}).Where("uid=?", m.UID).Exec()
 	} else {
+		m.Balance = normalizeMoney(m.Balance)
+		m.FrozenBalance = normalizeMoney(m.FrozenBalance)
 		_, err = d.session.InsertInto("user_balance").Columns(util.AttrToUnderscore(m)...).Record(m).Exec()
 	}
 	return err
@@ -48,6 +59,7 @@ func (d *balanceDB) InsertOrUpdate(m *BalanceModel) error {
 
 // UpdateBalance 更新余额（直接设置）
 func (d *balanceDB) UpdateBalance(uid string, balance float64) error {
+	balance = normalizeMoney(balance)
 	var existing *BalanceModel
 	_, err := d.session.Select("*").From("user_balance").Where("uid=?", uid).Load(&existing)
 	if err != nil {
@@ -63,6 +75,7 @@ func (d *balanceDB) UpdateBalance(uid string, balance float64) error {
 
 // AdjustBalance 调整余额（增加或减少）
 func (d *balanceDB) AdjustBalance(tx *dbr.Tx, uid string, amount float64, typ int, remark string, operatorUID string) error {
+	amount = normalizeMoney(amount)
 	var existing *BalanceModel
 	var queryErr error
 	if tx != nil {
@@ -81,7 +94,7 @@ func (d *balanceDB) AdjustBalance(tx *dbr.Tx, uid string, amount float64, typ in
 
 	newBalance := amount
 	if existing != nil {
-		newBalance = existing.Balance + amount
+		newBalance = normalizeMoney(existing.Balance + amount)
 	}
 	if newBalance < 0 {
 		newBalance = 0
@@ -150,6 +163,7 @@ func (d *balanceDB) AdjustBalance(tx *dbr.Tx, uid string, amount float64, typ in
 
 // AdjustFrozenBalance 调整冻结金额（增加或减少，amount 为正数增加冻结，为负数清除冻结）
 func (d *balanceDB) AdjustFrozenBalance(tx *dbr.Tx, uid string, amount float64) error {
+	amount = normalizeMoney(amount)
 	var existing *BalanceModel
 	var queryErr error
 	if tx != nil {
@@ -168,7 +182,7 @@ func (d *balanceDB) AdjustFrozenBalance(tx *dbr.Tx, uid string, amount float64) 
 
 	newFrozenBalance := amount
 	if existing != nil {
-		newFrozenBalance = existing.FrozenBalance + amount
+		newFrozenBalance = normalizeMoney(existing.FrozenBalance + amount)
 	}
 	if newFrozenBalance < 0 {
 		newFrozenBalance = 0
@@ -193,6 +207,7 @@ func (d *balanceDB) AdjustFrozenBalance(tx *dbr.Tx, uid string, amount float64) 
 
 // FreezeBalance moves available balance into frozen balance and records a fund log.
 func (d *balanceDB) FreezeBalance(uid string, amount float64, remark string, operatorUID string) error {
+	amount = normalizeMoney(amount)
 	if amount <= 0 {
 		return errors.New("冻结金额必须大于0")
 	}
@@ -219,13 +234,13 @@ func (d *balanceDB) FreezeBalance(uid string, amount float64, remark string, ope
 		sesstx.Rollback()
 		return errors.New("账户不存在")
 	}
-	availableBalance := existBalance.Balance - existBalance.FrozenBalance
+	availableBalance := normalizeMoney(existBalance.Balance - existBalance.FrozenBalance)
 	if availableBalance < amount {
 		sesstx.Rollback()
 		return errors.New("可用余额不足，无法冻结")
 	}
 
-	newFrozenBalance := existBalance.FrozenBalance + amount
+	newFrozenBalance := normalizeMoney(existBalance.FrozenBalance + amount)
 	_, err = sesstx.Update("user_balance").
 		Set("frozen_balance", newFrozenBalance).
 		Where("uid=?", uid).
@@ -278,8 +293,8 @@ func (d *balanceDB) ClearBalance(uid string, operatorUID string, remark string) 
 		return nil // 用户没有余额记录，直接返回
 	}
 
-	currentBalance := existBalance.Balance
-	currentFrozenBalance := existBalance.FrozenBalance
+	currentBalance := normalizeMoney(existBalance.Balance)
+	currentFrozenBalance := normalizeMoney(existBalance.FrozenBalance)
 	if currentBalance <= 0 && currentFrozenBalance <= 0 {
 		return nil // 余额和冻结金额都已经是0，无需操作
 	}
@@ -311,7 +326,7 @@ func (d *balanceDB) ClearBalance(uid string, operatorUID string, remark string) 
 	if currentBalance > 0 {
 		logModel := &FundLogModel{
 			UID:           uid,
-			Type:          2, // 扣除
+			Type:          4, // 冻结清零
 			Amount:        currentBalance,
 			Balance:       0,
 			FrozenBalance: 0,
@@ -372,12 +387,14 @@ func newFundLogDB(ctx *config.Context) *fundLogDB {
 
 // Insert 添加资金变动记录
 func (d *fundLogDB) Insert(m *FundLogModel) error {
+	normalizeFundLog(m)
 	_, err := d.session.InsertInto("user_fund_log").Columns(util.AttrToUnderscore(m)...).Record(m).Exec()
 	return err
 }
 
 // InsertTx 添加资金变动记录（事务）
 func (d *fundLogDB) InsertTx(tx *dbr.Tx, m *FundLogModel) error {
+	normalizeFundLog(m)
 	_, err := tx.InsertInto("user_fund_log").Columns(util.AttrToUnderscore(m)...).Record(m).Exec()
 	return err
 }
@@ -392,7 +409,19 @@ func (d *fundLogDB) QueryByUID(uid string, pageIndex, pageSize uint64) ([]*FundL
 		Limit(pageSize).
 		OrderDir("user_fund_log.created_at", false).
 		Load(&models)
+	for _, model := range models {
+		normalizeFundLog(model)
+	}
 	return models, err
+}
+
+func normalizeFundLog(m *FundLogModel) {
+	if m == nil {
+		return
+	}
+	m.Amount = normalizeMoney(m.Amount)
+	m.Balance = normalizeMoney(m.Balance)
+	m.FrozenBalance = normalizeMoney(m.FrozenBalance)
 }
 
 // QueryCount 查询用户资金明细总数
