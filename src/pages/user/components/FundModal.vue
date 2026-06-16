@@ -19,7 +19,7 @@
       <el-table-column prop="type_name" label="类型" width="80">
         <template #default="scope">
           <el-tag :type="getTypeTagType(scope.row.type)" size="small">
-            {{ getTypeName(scope.row.type) }}
+            {{ getFundTypeName(scope.row) }}
           </el-tag>
         </template>
       </el-table-column>
@@ -77,7 +77,7 @@
           <el-input v-model="fundForm.uid" disabled />
         </el-form-item>
         <el-form-item label="充值金额" required>
-          <el-input-number v-model="fundForm.amount" :min="0.01" :precision="2" :step="10" style="width: 100%" />
+          <el-input-number v-model="fundForm.amount" :min="0" :precision="2" :step="0.01" style="width: 100%" />
         </el-form-item>
         <el-form-item label="备注">
           <el-input v-model="fundForm.remark" type="textarea" :rows="2" placeholder="请输入备注" />
@@ -96,7 +96,7 @@
           <el-input v-model="fundForm.uid" disabled />
         </el-form-item>
         <el-form-item label="扣除金额" required>
-          <el-input-number v-model="fundForm.amount" :min="0.01" :precision="2" :step="10" style="width: 100%" />
+          <el-input-number v-model="fundForm.amount" :min="0" :precision="2" :step="0.01" style="width: 100%" />
         </el-form-item>
         <el-form-item label="备注">
           <el-input v-model="fundForm.remark" type="textarea" :rows="2" placeholder="请输入备注" />
@@ -118,7 +118,7 @@
           <span class="text-blue-500 font-bold">¥{{ currentBalance.toFixed(2) }}</span>
         </el-form-item>
         <el-form-item label="冻结金额" required>
-          <el-input-number v-model="fundForm.amount" :min="0.01" :max="currentBalance" :precision="2" :step="10" style="width: 100%" />
+          <el-input-number v-model="fundForm.amount" :min="0" :max="currentBalance" :precision="2" :step="0.01" style="width: 100%" />
         </el-form-item>
         <el-form-item label="备注">
           <el-input v-model="fundForm.remark" type="textarea" :rows="2" placeholder="请输入冻结原因" />
@@ -180,6 +180,14 @@ const getTypeTagType = (type: number) => {
   return map[type] || 'info';
 };
 
+const getFundTypeName = (row: any) => {
+  const text = `${row?.type_name || ''}${row?.remark || ''}`;
+  if (row?.type === 4 || row?.type === 5 || text.includes('\u51bb\u7ed3') || text.includes('\u6e05\u96f6')) {
+    return '\u51bb\u7ed3';
+  }
+  return getTypeName(row?.type);
+};
+
 const getAvailableAfter = (row: any) => {
   return (row.balance || 0) - (row.frozen_balance || 0);
 };
@@ -218,6 +226,14 @@ const resetFundForm = (remark = '') => {
   fundForm.uid = props.uid;
   fundForm.amount = 0;
   fundForm.remark = remark;
+};
+
+const getSubmitAmount = () => {
+  const amount = Number(fundForm.amount);
+  if (!Number.isFinite(amount)) {
+    return 0;
+  }
+  return Math.round(amount * 100) / 100;
 };
 
 const queryFrom = reactive({
@@ -259,15 +275,17 @@ const onRecharge = () => {
 
 // 确认充值
 const onConfirmRecharge = async () => {
-  if (fundForm.amount <= 0) {
+  const amount = getSubmitAmount();
+  if (amount <= 0) {
     ElMessage.error('请输入正确的充值金额');
     return;
   }
+  fundForm.amount = amount;
   fundLoading.value = true;
   try {
     await userFundRecharge({
       uid: fundForm.uid,
-      amount: fundForm.amount,
+      amount,
       remark: fundForm.remark
     });
     fundLoading.value = false;
@@ -289,15 +307,17 @@ const onDeduct = () => {
 
 // 确认扣除
 const onConfirmDeduct = async () => {
-  if (fundForm.amount <= 0) {
+  const amount = getSubmitAmount();
+  if (amount <= 0) {
     ElMessage.error('请输入正确的扣除金额');
     return;
   }
+  fundForm.amount = amount;
   fundLoading.value = true;
   try {
     await userFundDeduct({
       uid: fundForm.uid,
-      amount: fundForm.amount,
+      amount,
       remark: fundForm.remark
     });
     fundLoading.value = false;
@@ -317,26 +337,28 @@ const onFreeze = () => {
     ElMessage.warning('当前没有可冻结的可用余额');
     return;
   }
-  resetFundForm('后台冻结资金');
+  resetFundForm();
   freezeVisible.value = true;
 };
 
 // 确认冻结
 const onConfirmFreeze = async () => {
-  if (fundForm.amount <= 0) {
+  const amount = getSubmitAmount();
+  if (amount <= 0) {
     ElMessage.error('请输入正确的冻结金额');
     return;
   }
-  if (fundForm.amount > currentBalance.value) {
+  if (amount > currentBalance.value) {
     ElMessage.error('冻结金额不能超过可用余额');
     return;
   }
+  fundForm.amount = amount;
   fundLoading.value = true;
   try {
     await userFundFreeze({
       uid: fundForm.uid,
-      amount: fundForm.amount,
-      remark: fundForm.remark || '后台冻结资金'
+      amount,
+      remark: fundForm.remark
     });
     fundLoading.value = false;
     freezeVisible.value = false;
@@ -361,7 +383,7 @@ const onConfirmClear = async () => {
   try {
     await userFundClear({
       uid: props.uid,
-      remark: fundForm.remark || '管理员一键清零'
+      remark: fundForm.remark
     });
     fundLoading.value = false;
     clearVisible.value = false;
