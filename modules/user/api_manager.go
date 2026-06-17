@@ -153,6 +153,7 @@ func (m *Manager) registerManagerAuthRoutes(auth *wkhttp.RouterGroup) {
 	auth.PUT("/user/fund/deduct", m.deductUserFund)     // 扣除
 	auth.PUT("/user/fund/clear", m.clearUserFund)       // 一键清零
 	auth.PUT("/user/fund/freeze", m.freezeUserFund)     // 冻结资金
+	auth.PUT("/user/fund/unfreeze", m.unfreezeUserFund) // 解冻资金
 
 	// IP白名单管理
 	auth.GET("/user/ipwhitelist", m.getUserIPWhitelist)           // 获取用户IP白名单
@@ -2029,6 +2030,8 @@ func (m *Manager) getUserFundLog(c *wkhttp.Context) {
 			typeName = "冻结清零"
 		} else if item.operateType == 5 {
 			typeName = "冻结资金"
+		} else if item.operateType == 6 {
+			typeName = "解冻"
 		}
 		result = append(result, &fundLogResp{
 			Id:                 item.id,
@@ -2252,6 +2255,50 @@ func (m *Manager) freezeUserFund(c *wkhttp.Context) {
 	c.ResponseOK()
 }
 
+// 解冻资金（从冻结金额转回可用余额）
+func (m *Manager) unfreezeUserFund(c *wkhttp.Context) {
+	err := c.CheckLoginRoleIsSuperAdmin()
+	if err != nil {
+		c.ResponseError(err)
+		return
+	}
+	type reqVO struct {
+		UID    string  `json:"uid"`
+		Amount float64 `json:"amount"`
+		Remark string  `json:"remark"`
+	}
+	var req reqVO
+	if err := c.BindJSON(&req); err != nil {
+		c.ResponseError(errors.New("请求数据格式有误！"))
+		return
+	}
+	if req.UID == "" {
+		c.ResponseError(errors.New("用户UID不能为空"))
+		return
+	}
+	if req.Amount <= 0 {
+		c.ResponseError(errors.New("解冻金额必须大于0"))
+		return
+	}
+	user, err := m.userDB.QueryByUID(req.UID)
+	if err != nil {
+		m.Error("查询用户信息错误", zap.Error(err))
+		c.ResponseError(errors.New("查询用户信息错误"))
+		return
+	}
+	if user == nil || user.UID == "" {
+		c.ResponseError(errors.New("用户不存在"))
+		return
+	}
+	operatorUID := c.GetLoginUID()
+	err = m.balanceDB.UnfreezeBalance(req.UID, req.Amount, req.Remark, operatorUID)
+	if err != nil {
+		c.ResponseError(err)
+		return
+	}
+	c.ResponseOK()
+}
+
 // ==================== IP白名单管理 API ====================
 
 // 获取用户IP白名单
@@ -2458,41 +2505,23 @@ func (m *Manager) listWithdrawal(c *wkhttp.Context) {
 	}
 	pageIndex, pageSize := c.GetPage()
 	statusStr := c.Query("status")
+	keyword := strings.TrimSpace(c.Query("keyword"))
 	var status int = -1
 	if statusStr != "" {
 		status, _ = strconv.Atoi(statusStr)
 	}
 
-	var list []*WithdrawalModel
-	var count int64
-	var err2 error
-
-	if status == -1 {
-		list, err2 = m.withdrawalDB.QueryAll(uint64(pageIndex), uint64(pageSize))
-		if err2 != nil {
-			m.Error("查询提现列表错误", zap.Error(err2))
-			c.ResponseError(errors.New("查询提现列表错误"))
-			return
-		}
-		count, err2 = m.withdrawalDB.QueryCount()
-		if err2 != nil {
-			m.Error("查询提现数量错误", zap.Error(err2))
-			c.ResponseError(errors.New("查询提现数量错误"))
-			return
-		}
-	} else {
-		list, err2 = m.withdrawalDB.QueryByStatus(status, uint64(pageIndex), uint64(pageSize))
-		if err2 != nil {
-			m.Error("查询提现列表错误", zap.Error(err2))
-			c.ResponseError(errors.New("查询提现列表错误"))
-			return
-		}
-		count, err2 = m.withdrawalDB.QueryCountByStatus(status)
-		if err2 != nil {
-			m.Error("查询提现数量错误", zap.Error(err2))
-			c.ResponseError(errors.New("查询提现数量错误"))
-			return
-		}
+	list, err2 := m.withdrawalDB.QueryList(status, keyword, uint64(pageIndex), uint64(pageSize))
+	if err2 != nil {
+		m.Error("查询提现列表错误", zap.Error(err2))
+		c.ResponseError(errors.New("查询提现列表错误"))
+		return
+	}
+	count, err2 := m.withdrawalDB.QueryListCount(status, keyword)
+	if err2 != nil {
+		m.Error("查询提现数量错误", zap.Error(err2))
+		c.ResponseError(errors.New("查询提现数量错误"))
+		return
 	}
 
 	result := make([]*withdrawalResp, 0)

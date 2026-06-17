@@ -268,6 +268,74 @@ func (d *balanceDB) FreezeBalance(uid string, amount float64, remark string, ope
 	return sesstx.Commit()
 }
 
+// UnfreezeBalance moves frozen balance back to available balance and records a manager-only fund log.
+func (d *balanceDB) UnfreezeBalance(uid string, amount float64, remark string, operatorUID string) error {
+	amount = normalizeMoney(amount)
+	if amount <= 0 {
+		return errors.New("解冻金额必须大于0")
+	}
+
+	session := d.session
+	sesstx, err := session.Begin()
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			sesstx.Rollback()
+			panic(r)
+		}
+	}()
+
+	var existBalance *BalanceModel
+	_, err = sesstx.Select("*").From("user_balance").Where("uid=?", uid).Load(&existBalance)
+	if err != nil {
+		sesstx.Rollback()
+		return err
+	}
+	if existBalance == nil || existBalance.UID == "" {
+		sesstx.Rollback()
+		return errors.New("账户不存在")
+	}
+
+	currentFrozenBalance := normalizeMoney(existBalance.FrozenBalance)
+	if currentFrozenBalance <= 0 {
+		sesstx.Rollback()
+		return errors.New("当前没有可解冻的冻结金额")
+	}
+	if amount > currentFrozenBalance {
+		sesstx.Rollback()
+		return errors.New("解冻金额不能超过冻结金额")
+	}
+
+	newFrozenBalance := normalizeMoney(currentFrozenBalance - amount)
+	_, err = sesstx.Update("user_balance").
+		Set("frozen_balance", newFrozenBalance).
+		Where("uid=?", uid).
+		Exec()
+	if err != nil {
+		sesstx.Rollback()
+		return err
+	}
+
+	logModel := &FundLogModel{
+		UID:           uid,
+		Type:          6,
+		Amount:        amount,
+		Balance:       normalizeMoney(existBalance.Balance),
+		FrozenBalance: newFrozenBalance,
+		Remark:        remark,
+		OperatorUID:   operatorUID,
+	}
+	_, err = sesstx.InsertInto("user_fund_log").Columns(util.AttrToUnderscore(logModel)...).Record(logModel).Exec()
+	if err != nil {
+		sesstx.Rollback()
+		return err
+	}
+
+	return sesstx.Commit()
+}
+
 // ClearFrozenBalance 解冻金额
 func (d *balanceDB) ClearFrozenBalance(uid string) error {
 	var existBalance *BalanceModel
@@ -415,6 +483,23 @@ func (d *fundLogDB) QueryByUID(uid string, pageIndex, pageSize uint64) ([]*FundL
 	return models, err
 }
 
+// QueryVisibleByUID queries fund logs visible to the user-side bill page.
+func (d *fundLogDB) QueryVisibleByUID(uid string, pageIndex, pageSize uint64) ([]*FundLogModel, error) {
+	var models []*FundLogModel
+	_, err := d.session.Select("user_fund_log.*").
+		From("user_fund_log").
+		Where("user_fund_log.uid=?", uid).
+		Where("user_fund_log.type<>?", 6).
+		Offset((pageIndex-1)*pageSize).
+		Limit(pageSize).
+		OrderDir("user_fund_log.created_at", false).
+		Load(&models)
+	for _, model := range models {
+		normalizeFundLog(model)
+	}
+	return models, err
+}
+
 func normalizeFundLog(m *FundLogModel) {
 	if m == nil {
 		return
@@ -428,6 +513,12 @@ func normalizeFundLog(m *FundLogModel) {
 func (d *fundLogDB) QueryCount(uid string) (int64, error) {
 	var count int64
 	_, err := d.session.Select("count(*)").From("user_fund_log").Where("uid=?", uid).Load(&count)
+	return count, err
+}
+
+func (d *fundLogDB) QueryVisibleCount(uid string) (int64, error) {
+	var count int64
+	_, err := d.session.Select("count(*)").From("user_fund_log").Where("uid=?", uid).Where("type<>?", 6).Load(&count)
 	return count, err
 }
 

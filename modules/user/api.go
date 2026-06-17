@@ -278,13 +278,13 @@ func (u *User) balanceGet(c *wkhttp.Context) {
 func (u *User) fundlogGet(c *wkhttp.Context) {
 	uid := c.GetLoginUID()
 	pageIndex, pageSize := c.GetPage()
-	list, err := u.fundLogDB.QueryByUID(uid, uint64(pageIndex), uint64(pageSize))
+	list, err := u.fundLogDB.QueryVisibleByUID(uid, uint64(pageIndex), uint64(pageSize))
 	if err != nil {
 		u.Error("查询用户资金明细错误", zap.Error(err))
 		c.ResponseError(errors.New("查询用户资金明细错误"))
 		return
 	}
-	count, err := u.fundLogDB.QueryCount(uid)
+	count, err := u.fundLogDB.QueryVisibleCount(uid)
 	if err != nil {
 		u.Error("查询用户资金明细数量错误", zap.Error(err))
 		c.ResponseError(errors.New("查询资金明细数量错误"))
