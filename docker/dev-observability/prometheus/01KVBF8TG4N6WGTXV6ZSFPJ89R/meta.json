@@ -1,17 +1,17 @@
 {
-	"ulid": "01KV8F4N04694DKGJ6T18N35FE",
-	"minTime": 1781611202628,
-	"maxTime": 1781618400000,
+	"ulid": "01KVBF8TG4N6WGTXV6ZSFPJ89R",
+	"minTime": 1781712002628,
+	"maxTime": 1781719200000,
 	"stats": {
 		"numSamples": 528000,
 		"numFloatSamples": 528000,
 		"numSeries": 1100,
-		"numChunks": 4401
+		"numChunks": 4402
 	},
 	"compaction": {
 		"level": 1,
 		"sources": [
-			"01KV8F4N04694DKGJ6T18N35FE"
+			"01KVBF8TG4N6WGTXV6ZSFPJ89R"
 		]
 	},
 	"version": 1

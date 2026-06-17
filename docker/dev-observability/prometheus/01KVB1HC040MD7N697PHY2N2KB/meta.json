@@ -1,7 +1,7 @@
 {
-	"ulid": "01KV8P0C846AJX477DNKAAM0QB",
-	"minTime": 1781618402628,
-	"maxTime": 1781625600000,
+	"ulid": "01KVB1HC040MD7N697PHY2N2KB",
+	"minTime": 1781697602628,
+	"maxTime": 1781704800000,
 	"stats": {
 		"numSamples": 528000,
 		"numFloatSamples": 528000,
@@ -11,7 +11,7 @@
 	"compaction": {
 		"level": 1,
 		"sources": [
-			"01KV8P0C846AJX477DNKAAM0QB"
+			"01KVB1HC040MD7N697PHY2N2KB"
 		]
 	},
 	"version": 1
