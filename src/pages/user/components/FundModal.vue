@@ -10,6 +10,7 @@
       <div class="flex gap-8px">
         <el-button type="primary" @click="onRecharge">充值</el-button>
         <el-button type="warning" @click="onFreeze">冻结</el-button>
+        <el-button type="success" @click="onUnfreeze">解冻</el-button>
         <el-button type="info" @click="onClear">一键清零</el-button>
         <el-button type="danger" @click="onDeduct">扣除</el-button>
       </div>
@@ -25,8 +26,8 @@
       </el-table-column>
       <el-table-column prop="amount" label="金额" width="120">
         <template #default="scope">
-          <span :class="scope.row.type === 1 ? 'text-green-500' : 'text-red-500'">
-            {{ scope.row.type === 1 ? '+' : '-' }}¥{{ scope.row.amount.toFixed(2) }}
+          <span :class="isFundIncrease(scope.row.type) ? 'text-green-500' : 'text-red-500'">
+            {{ isFundIncrease(scope.row.type) ? '+' : '-' }}¥{{ scope.row.amount.toFixed(2) }}
           </span>
         </template>
       </el-table-column>
@@ -130,6 +131,28 @@
       </template>
     </el-dialog>
 
+    <!-- 解冻对话框 -->
+    <el-dialog v-model="unfreezeVisible" title="解冻资金" width="420px" append-to-body :close-on-click-modal="false">
+      <el-form :model="fundForm" label-width="80px">
+        <el-form-item label="用户">
+          <el-input v-model="fundForm.uid" disabled />
+        </el-form-item>
+        <el-form-item label="冻结金额">
+          <span class="text-orange-500 font-bold">¥{{ currentFrozenBalance.toFixed(2) }}</span>
+        </el-form-item>
+        <el-form-item label="解冻金额" required>
+          <el-input-number v-model="fundForm.amount" :min="0" :max="currentFrozenBalance" :precision="2" :step="0.01" style="width: 100%" />
+        </el-form-item>
+        <el-form-item label="备注">
+          <el-input v-model="fundForm.remark" type="textarea" :rows="2" placeholder="请输入备注" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="unfreezeVisible = false">取消</el-button>
+        <el-button type="success" :loading="fundLoading" @click="onConfirmUnfreeze">确认解冻</el-button>
+      </template>
+    </el-dialog>
+
     <!-- 一键清零确认对话框 -->
     <el-dialog v-model="clearVisible" title="一键清零" width="420px" append-to-body :close-on-click-modal="false">
       <div class="text-center py-16px">
@@ -167,20 +190,25 @@
 
 <script lang="tsx" setup>
 import { ElMessage } from 'element-plus';
-import { userBalanceGet, userFundLogGet, userFundRecharge, userFundDeduct, userFundClear, userFundFreeze } from '@/api/user';
+import { userBalanceGet, userFundLogGet, userFundRecharge, userFundDeduct, userFundClear, userFundFreeze, userFundUnfreeze } from '@/api/user';
 
 // 类型名称映射
+const isFundIncrease = (type: number) => type === 1 || type === 6;
+
 const getTypeName = (type: number) => {
-  const map: Record<number, string> = { 1: '充值', 2: '扣除', 3: '提现', 4: '冻结清零', 5: '冻结资金' };
+  const map: Record<number, string> = { 1: '充值', 2: '扣除', 3: '提现', 4: '冻结清零', 5: '冻结资金', 6: '解冻' };
   return map[type] || '未知';
 };
 
 const getTypeTagType = (type: number) => {
-  const map: Record<number, string> = { 1: 'success', 2: 'danger', 3: 'warning', 4: 'info', 5: 'warning' };
+  const map: Record<number, string> = { 1: 'success', 2: 'danger', 3: 'warning', 4: 'info', 5: 'warning', 6: 'success' };
   return map[type] || 'info';
 };
 
 const getFundTypeName = (row: any) => {
+  if (row?.type === 6) {
+    return '解冻';
+  }
   const text = `${row?.type_name || ''}${row?.remark || ''}`;
   if (row?.type === 4 || row?.type === 5 || text.includes('\u51bb\u7ed3') || text.includes('\u6e05\u96f6')) {
     return '\u51bb\u7ed3';
@@ -213,6 +241,7 @@ const total = ref(0);
 const rechargeVisible = ref(false);
 const deductVisible = ref(false);
 const freezeVisible = ref(false);
+const unfreezeVisible = ref(false);
 const clearVisible = ref(false);
 const fundLoading = ref(false);
 
@@ -368,6 +397,46 @@ const onConfirmFreeze = async () => {
   } catch (err: any) {
     fundLoading.value = false;
     ElMessage.error(err?.msg || '冻结失败');
+  }
+};
+
+// 解冻
+const onUnfreeze = () => {
+  if (currentFrozenBalance.value <= 0) {
+    ElMessage.warning('当前没有可解冻的冻结金额');
+    return;
+  }
+  resetFundForm();
+  unfreezeVisible.value = true;
+};
+
+// 确认解冻
+const onConfirmUnfreeze = async () => {
+  const amount = getSubmitAmount();
+  if (amount <= 0) {
+    ElMessage.error('请输入正确的解冻金额');
+    return;
+  }
+  if (amount > currentFrozenBalance.value) {
+    ElMessage.error('解冻金额不能超过冻结金额');
+    return;
+  }
+  fundForm.amount = amount;
+  fundLoading.value = true;
+  try {
+    await userFundUnfreeze({
+      uid: fundForm.uid,
+      amount,
+      remark: fundForm.remark
+    });
+    fundLoading.value = false;
+    unfreezeVisible.value = false;
+    ElMessage.success('解冻成功');
+    await getBalance();
+    await getFundLog();
+  } catch (err: any) {
+    fundLoading.value = false;
+    ElMessage.error(err?.msg || '解冻失败');
   }
 };
 

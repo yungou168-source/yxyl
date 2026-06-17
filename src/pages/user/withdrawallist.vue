@@ -9,6 +9,16 @@
         <div class="flex items-center h-50px">
           <el-form inline>
             <el-form-item class="mb-0 !mr-16px">
+              <el-input
+                v-model="queryFrom.keyword"
+                placeholder="请输入手机号"
+                clearable
+                style="width: 180px"
+                @keyup.enter="onSearch"
+                @clear="onSearch"
+              />
+            </el-form-item>
+            <el-form-item class="mb-0 !mr-16px">
               <el-select v-model="queryFrom.status" placeholder="全部状态" clearable style="width: 120px">
                 <el-option label="全部" :value="-1" />
                 <el-option label="待审核" :value="0" />
@@ -17,7 +27,7 @@
               </el-select>
             </el-form-item>
             <el-form-item class="mb-0 !mr-0">
-              <el-button type="primary" @click="getWithdrawalList">查询</el-button>
+              <el-button type="primary" @click="onSearch">查询</el-button>
             </el-form-item>
           </el-form>
         </div>
@@ -230,6 +240,7 @@ const loadTable = ref<boolean>(false);
 const total = ref(0);
 
 const queryFrom = reactive({
+  keyword: '',
   status: -1,
   page_size: 15,
   page_index: 1
@@ -265,9 +276,15 @@ const getWithdrawalList = (showLoading = true) => {
     });
 };
 
+const onSearch = () => {
+  queryFrom.page_index = 1;
+  getWithdrawalList();
+};
+
 // 分页page-size
 const onSizeChange = (size: number) => {
   queryFrom.page_size = size;
+  queryFrom.page_index = 1;
   getWithdrawalList();
 };
 

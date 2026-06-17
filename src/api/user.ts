@@ -189,6 +189,15 @@ export function userFundFreeze(data: any) {
   });
 }
 
+// 解冻用户资金
+export function userFundUnfreeze(data: any) {
+  return request({
+    url: '/manager/user/fund/unfreeze',
+    method: 'put',
+    data
+  });
+}
+
 // ==================== IP白名单管理 API ====================
 
 // 获取用户IP白名单
