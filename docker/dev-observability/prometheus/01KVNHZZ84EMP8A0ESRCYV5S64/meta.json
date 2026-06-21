@@ -1,0 +1,18 @@
+{
+	"ulid": "01KVNHZZ84EMP8A0ESRCYV5S64",
+	"minTime": 1782050402628,
+	"maxTime": 1782057600000,
+	"stats": {
+		"numSamples": 528000,
+		"numFloatSamples": 528000,
+		"numSeries": 1100,
+		"numChunks": 4402
+	},
+	"compaction": {
+		"level": 1,
+		"sources": [
+			"01KVNHZZ84EMP8A0ESRCYV5S64"
+		]
+	},
+	"version": 1
+}
