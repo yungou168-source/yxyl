@@ -1,0 +1,18 @@
+{
+	"ulid": "01KW7BX904SWAFG4RWVVJX0EFR",
+	"minTime": 1782648002628,
+	"maxTime": 1782655200000,
+	"stats": {
+		"numSamples": 528000,
+		"numFloatSamples": 528000,
+		"numSeries": 1100,
+		"numChunks": 4402
+	},
+	"compaction": {
+		"level": 1,
+		"sources": [
+			"01KW7BX904SWAFG4RWVVJX0EFR"
+		]
+	},
+	"version": 1
+}
