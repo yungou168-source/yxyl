@@ -2496,6 +2496,8 @@ type ipWhitelistResp struct {
 
 // ==================== 提现管理 API ====================
 
+const withdrawalBalanceDeductedMarker = "__withdrawal_balance_deducted_on_apply__"
+
 // listWithdrawal 提现列表
 func (m *Manager) listWithdrawal(c *wkhttp.Context) {
 	err := c.CheckLoginRole()
@@ -2585,9 +2587,7 @@ func (m *Manager) passWithdrawal(c *wkhttp.Context) {
 		return
 	}
 
-	operatorUID := c.GetLoginUID()
-
-	// 开启事务，确保提现状态更新和余额扣减原子执行
+	// 开启事务，确保提现状态更新和必要的余额扣减原子执行
 	tx, err := m.db.session.Begin()
 	if err != nil {
 		m.Error("开启事务错误", zap.Error(err))
@@ -2610,13 +2610,14 @@ func (m *Manager) passWithdrawal(c *wkhttp.Context) {
 		return
 	}
 
-	// 扣减用户余额（同一事务内）
-	err = m.balanceDB.AdjustBalance(tx, withdrawal.UID, -withdrawal.Amount, 2, "提现", operatorUID)
-	if err != nil {
-		tx.Rollback()
-		m.Error("扣除用户余额错误", zap.Error(err))
-		c.ResponseError(errors.New("扣除用户余额错误"))
-		return
+	if withdrawal.OperatorUID != withdrawalBalanceDeductedMarker {
+		err = m.balanceDB.DeductAvailableForWithdrawal(tx, withdrawal.UID, withdrawal.Amount)
+		if err != nil {
+			tx.Rollback()
+			m.Error("扣除用户余额错误", zap.Error(err))
+			c.ResponseError(errors.New("扣除用户余额错误"))
+			return
+		}
 	}
 
 	err = tx.Commit()
@@ -2668,18 +2669,45 @@ func (m *Manager) rejectWithdrawal(c *wkhttp.Context) {
 		return
 	}
 
-	err = m.withdrawalDB.UpdateStatus(id, 2, req.Remark)
+	tx, err := m.db.session.Begin()
 	if err != nil {
+		m.Error("开启事务错误", zap.Error(err))
+		c.ResponseError(errors.New("开启事务错误"))
+		return
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			tx.Rollback()
+			panic(r)
+		}
+	}()
+
+	err = m.withdrawalDB.UpdateStatusWithTx(tx, id, 2, req.Remark)
+	if err != nil {
+		tx.Rollback()
 		m.Error("更新提现状态错误", zap.Error(err))
 		c.ResponseError(errors.New("更新提现状态错误"))
 		return
 	}
 
-	// 审核拒绝时，将提现金额计入冻结金额
-	err = m.balanceDB.AdjustFrozenBalance(nil, withdrawal.UID, withdrawal.Amount)
+	// 新申请单已在申请时扣减余额；拒绝时恢复总余额并计入冻结金额，让可用余额保持不返还。
+	if withdrawal.OperatorUID == withdrawalBalanceDeductedMarker {
+		err = m.balanceDB.MoveRejectedWithdrawalToFrozen(tx, withdrawal.UID, withdrawal.Amount)
+	} else {
+		err = m.balanceDB.AdjustFrozenBalance(tx, withdrawal.UID, withdrawal.Amount)
+	}
 	if err != nil {
+		tx.Rollback()
 		m.Error("更新冻结金额错误", zap.Error(err))
 		c.ResponseError(errors.New("更新冻结金额错误"))
+		return
+	}
+
+	err = tx.Commit()
+	if err != nil {
+		tx.Rollback()
+		m.Error("事务提交错误", zap.Error(err))
+		c.ResponseError(errors.New("事务提交错误"))
 		return
 	}
 
@@ -2828,11 +2856,39 @@ func (m *Manager) applyWithdrawal(c *wkhttp.Context) {
 		Amount:          req.Amount,
 		Status:          0,
 		Remark:          "",
+		OperatorUID:     withdrawalBalanceDeductedMarker,
 	}
-	err = m.withdrawalDB.Insert(model)
+	tx, err := m.db.session.Begin()
 	if err != nil {
+		m.Error("开启事务错误", zap.Error(err))
+		c.ResponseError(errors.New("开启事务错误"))
+		return
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			tx.Rollback()
+			panic(r)
+		}
+	}()
+	err = m.withdrawalDB.InsertWithTx(tx, model)
+	if err != nil {
+		tx.Rollback()
 		m.Error("提交提现申请错误", zap.Error(err))
 		c.ResponseError(errors.New("提交提现申请错误"))
+		return
+	}
+	err = m.balanceDB.DeductAvailableForWithdrawal(tx, uid, req.Amount)
+	if err != nil {
+		tx.Rollback()
+		m.Error("扣除提现可用余额错误", zap.Error(err))
+		c.ResponseError(err)
+		return
+	}
+	err = tx.Commit()
+	if err != nil {
+		tx.Rollback()
+		m.Error("事务提交错误", zap.Error(err))
+		c.ResponseError(errors.New("事务提交错误"))
 		return
 	}
 	c.ResponseOK()
@@ -3516,11 +3572,39 @@ func (m *Manager) applyWithdrawalUser(c *wkhttp.Context) {
 		BankAccountName: card.AccountName,
 		Amount:          req.Amount,
 		Status:          0,
+		OperatorUID:     withdrawalBalanceDeductedMarker,
 	}
-	err = m.withdrawalDB.Insert(model)
+	tx, err := m.db.session.Begin()
 	if err != nil {
+		m.Error("开启事务错误", zap.Error(err))
+		c.ResponseError(errors.New("开启事务错误"))
+		return
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			tx.Rollback()
+			panic(r)
+		}
+	}()
+	err = m.withdrawalDB.InsertWithTx(tx, model)
+	if err != nil {
+		tx.Rollback()
 		m.Error("提交提现申请错误", zap.Error(err))
 		c.ResponseError(errors.New("提交提现申请错误"))
+		return
+	}
+	err = m.balanceDB.DeductAvailableForWithdrawal(tx, uid, req.Amount)
+	if err != nil {
+		tx.Rollback()
+		m.Error("扣除提现可用余额错误", zap.Error(err))
+		c.ResponseError(err)
+		return
+	}
+	err = tx.Commit()
+	if err != nil {
+		tx.Rollback()
+		m.Error("事务提交错误", zap.Error(err))
+		c.ResponseError(errors.New("事务提交错误"))
 		return
 	}
 	c.ResponseOK()

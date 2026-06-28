@@ -161,6 +161,55 @@ func (d *balanceDB) AdjustBalance(tx *dbr.Tx, uid string, amount float64, typ in
 	return sesstx.Commit()
 }
 
+// DeductAvailableForWithdrawal reduces total balance when a withdrawal is submitted.
+// It does not create a fund log because user bills already show the withdrawal row.
+func (d *balanceDB) DeductAvailableForWithdrawal(tx *dbr.Tx, uid string, amount float64) error {
+	amount = normalizeMoney(amount)
+	if amount <= 0 {
+		return errors.New("提现金额必须大于0")
+	}
+	var existing *BalanceModel
+	_, err := tx.Select("*").From("user_balance").Where("uid=?", uid).Load(&existing)
+	if err != nil {
+		return err
+	}
+	if existing == nil || existing.UID == "" {
+		return errors.New("账户不存在")
+	}
+	availableBalance := normalizeMoney(existing.Balance - existing.FrozenBalance)
+	if availableBalance < amount {
+		return errors.New("余额不足，无法提现")
+	}
+	newBalance := normalizeMoney(existing.Balance - amount)
+	_, err = tx.Update("user_balance").Set("balance", newBalance).Where("uid=?", uid).Exec()
+	return err
+}
+
+// MoveRejectedWithdrawalToFrozen restores a rejected withdrawal into total balance
+// and increases frozen balance, so available balance stays reduced.
+func (d *balanceDB) MoveRejectedWithdrawalToFrozen(tx *dbr.Tx, uid string, amount float64) error {
+	amount = normalizeMoney(amount)
+	if amount <= 0 {
+		return errors.New("提现金额必须大于0")
+	}
+	var existing *BalanceModel
+	_, err := tx.Select("*").From("user_balance").Where("uid=?", uid).Load(&existing)
+	if err != nil {
+		return err
+	}
+	if existing == nil || existing.UID == "" {
+		return errors.New("账户不存在")
+	}
+	newBalance := normalizeMoney(existing.Balance + amount)
+	newFrozenBalance := normalizeMoney(existing.FrozenBalance + amount)
+	_, err = tx.Update("user_balance").
+		Set("balance", newBalance).
+		Set("frozen_balance", newFrozenBalance).
+		Where("uid=?", uid).
+		Exec()
+	return err
+}
+
 // AdjustFrozenBalance 调整冻结金额（增加或减少，amount 为正数增加冻结，为负数清除冻结）
 func (d *balanceDB) AdjustFrozenBalance(tx *dbr.Tx, uid string, amount float64) error {
 	amount = normalizeMoney(amount)

@@ -28,6 +28,11 @@ func (d *withdrawalDB) Insert(m *WithdrawalModel) error {
 	return err
 }
 
+func (d *withdrawalDB) InsertWithTx(tx *dbr.Tx, m *WithdrawalModel) error {
+	_, err := tx.InsertInto("user_withdrawal").Columns(util.AttrToUnderscore(m)...).Record(m).Exec()
+	return err
+}
+
 // QueryAll 查询所有提现记录（分页）
 func (d *withdrawalDB) QueryAll(pageIndex, pageSize uint64) ([]*WithdrawalModel, error) {
 	var items []*withdrawalListItem
