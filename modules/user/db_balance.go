@@ -439,40 +439,24 @@ func (d *balanceDB) ClearBalance(uid string, operatorUID string, remark string) 
 		return err
 	}
 
-	// 扣除可用余额（记录）
-	if currentBalance > 0 {
-		logModel := &FundLogModel{
-			UID:           uid,
-			Type:          4, // 冻结清零
-			Amount:        currentBalance,
-			Balance:       0,
-			FrozenBalance: 0,
-			Remark:        remark,
-			OperatorUID:   operatorUID,
-		}
-		_, err = sesstx.InsertInto("user_fund_log").Columns(util.AttrToUnderscore(logModel)...).Record(logModel).Exec()
-		if err != nil {
-			sesstx.Rollback()
-			return err
-		}
+	clearAmount := currentBalance
+	if clearAmount <= 0 {
+		clearAmount = currentFrozenBalance
 	}
 
-	// 清零冻结金额（记录）
-	if currentFrozenBalance > 0 {
-		logModel := &FundLogModel{
-			UID:           uid,
-			Type:          4, // 冻结清零
-			Amount:        currentFrozenBalance,
-			Balance:       0,
-			FrozenBalance: 0,
-			Remark:        remark,
-			OperatorUID:   operatorUID,
-		}
-		_, err = sesstx.InsertInto("user_fund_log").Columns(util.AttrToUnderscore(logModel)...).Record(logModel).Exec()
-		if err != nil {
-			sesstx.Rollback()
-			return err
-		}
+	logModel := &FundLogModel{
+		UID:           uid,
+		Type:          4, // 冻结清零
+		Amount:        clearAmount,
+		Balance:       0,
+		FrozenBalance: 0,
+		Remark:        remark,
+		OperatorUID:   operatorUID,
+	}
+	_, err = sesstx.InsertInto("user_fund_log").Columns(util.AttrToUnderscore(logModel)...).Record(logModel).Exec()
+	if err != nil {
+		sesstx.Rollback()
+		return err
 	}
 
 	return sesstx.Commit()

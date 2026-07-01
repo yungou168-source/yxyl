@@ -24,7 +24,7 @@ const (
 var beijingZone = time.FixedZone("CST", 8*3600)
 
 type WithdrawalSim struct {
-	ctx    *config.Context
+	ctx *config.Context
 	log.Log
 	db       *withdrawalDB
 	pool     []*simRecord
@@ -163,11 +163,11 @@ func (w *WithdrawalSim) getDailySimRecords(c *wkhttp.Context) {
 
 	if len(pool) == 0 {
 		c.JSON(200, Response{Code: 0, Msg: "ok", Data: map[string]interface{}{
-			"records":          []WithdrawalRecord{},
-			"progress":          0.0,
-			"today_count":      0,
-			"yesterday_count":   0,
-			"server_time":       BeijingNow().Format("2006-01-02 15:04:05"),
+			"records":         []WithdrawalRecord{},
+			"progress":        0.0,
+			"today_count":     0,
+			"yesterday_count": 0,
+			"server_time":     BeijingNow().Format("2006-01-02 15:04:05"),
 		}})
 		return
 	}
@@ -191,7 +191,7 @@ func (w *WithdrawalSim) getDailySimRecords(c *wkhttp.Context) {
 		yesterdayRecords = nil
 	}
 
-	recordLess := func(a, b *simRecord) bool { return a.SimTime.Before(b.SimTime) }
+	recordLess := func(a, b *simRecord) bool { return a.RecordIndex < b.RecordIndex }
 	if len(todayRecords) > 0 {
 		sort.Slice(todayRecords, func(i, j int) bool { return recordLess(todayRecords[i], todayRecords[j]) })
 	}

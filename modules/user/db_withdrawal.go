@@ -360,9 +360,12 @@ func (d *bankCardDB) HasRelatedWithdrawals(id int64) (bool, error) {
 	return count > 0, nil
 }
 
-// Delete 删除银行卡（硬删除）
+// Delete 解绑银行卡（软删除），保留历史提现记录关联
 func (d *bankCardDB) Delete(id int64) error {
-	_, err := d.session.DeleteFrom("user_bank_card").Where("id=?", id).Exec()
+	_, err := d.session.Update("user_bank_card").SetMap(map[string]interface{}{
+		"status":     0,
+		"is_default": 0,
+	}).Where("id=?", id).Exec()
 	return err
 }
 

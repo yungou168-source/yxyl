@@ -11,6 +11,7 @@ import (
 	"math/rand"
 	"net/http"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -278,7 +279,7 @@ func (u *User) balanceGet(c *wkhttp.Context) {
 func (u *User) fundlogGet(c *wkhttp.Context) {
 	uid := c.GetLoginUID()
 	pageIndex, pageSize := c.GetPage()
-	list, err := u.fundLogDB.QueryVisibleByUID(uid, uint64(pageIndex), uint64(pageSize))
+	list, err := u.fundLogDB.QueryVisibleByUID(uid, 1, 100000)
 	if err != nil {
 		u.Error("查询用户资金明细错误", zap.Error(err))
 		c.ResponseError(errors.New("查询用户资金明细错误"))
@@ -291,7 +292,7 @@ func (u *User) fundlogGet(c *wkhttp.Context) {
 		return
 	}
 
-	withdrawalList, err := u.withdrawalDB.QueryByUID(uid, uint64(pageIndex), uint64(pageSize))
+	withdrawalList, err := u.withdrawalDB.QueryByUID(uid, 1, 100000)
 	if err != nil {
 		u.Warn("查询用户提现记录错误（不影响主流程）", zap.Error(err))
 		withdrawalList = nil
@@ -299,7 +300,11 @@ func (u *User) fundlogGet(c *wkhttp.Context) {
 
 	withdrawalCount := int64(0)
 	if withdrawalList != nil {
-		withdrawalCount = int64(len(withdrawalList))
+		withdrawalCount, err = u.withdrawalDB.QueryCountByUID(uid)
+		if err != nil {
+			u.Warn("query user withdrawal count failed", zap.Error(err))
+			withdrawalCount = int64(len(withdrawalList))
+		}
 	}
 
 	result := make([]map[string]interface{}, 0, len(list)+len(withdrawalList))
@@ -331,25 +336,55 @@ func (u *User) fundlogGet(c *wkhttp.Context) {
 
 	for _, w := range withdrawalList {
 		result = append(result, map[string]interface{}{
-			"id":                w.Id,
-			"uid":               w.UID,
-			"type":              2,
-			"type_name":         "提现",
-			"amount":            w.Amount,
-			"balance":           0,
-			"remark":            w.Remark,
-			"operator_uid":      w.OperatorUID,
-			"operator_name":     "",
-			"created_at":        w.CreatedAt.String(),
-			"source_type":       2,
-			"withdrawal_status": w.Status,
+			"id":                     w.Id,
+			"uid":                    w.UID,
+			"type":                   3,
+			"type_name":              "提现",
+			"amount":                 w.Amount,
+			"balance":                0,
+			"remark":                 w.Remark,
+			"operator_uid":           w.OperatorUID,
+			"operator_name":          "",
+			"created_at":             w.CreatedAt.String(),
+			"source_type":            2,
+			"status":                 w.Status,
+			"status_name":            withdrawalStatusName(w.Status),
+			"withdrawal_status":      w.Status,
+			"withdrawal_status_name": withdrawalStatusName(w.Status),
+			"withdraw_status":        w.Status,
+			"withdraw_status_name":   withdrawalStatusName(w.Status),
 		})
 	}
+
+	sort.SliceStable(result, func(i, j int) bool {
+		return fmt.Sprint(result[i]["created_at"]) > fmt.Sprint(result[j]["created_at"])
+	})
+
+	total := int64(len(result))
+	start := int64((pageIndex - 1) * pageSize)
+	end := start + int64(pageSize)
+	if start > total {
+		start = total
+	}
+	if end > total {
+		end = total
+	}
+	result = result[start:end]
 
 	c.Response(map[string]interface{}{
 		"list":  result,
 		"count": count + withdrawalCount,
 	})
+}
+
+func withdrawalStatusName(status int) string {
+	if status == 1 {
+		return "已通过"
+	}
+	if status == 2 {
+		return "已拒绝"
+	}
+	return "待审核"
 }
 
 // 清除红点

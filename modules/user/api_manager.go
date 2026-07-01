@@ -3415,17 +3415,6 @@ func (m *Manager) deleteBankCard(c *wkhttp.Context) {
 		c.ResponseError(errors.New("银行卡不存在"))
 		return
 	}
-	// 检查是否有相关的提现记录
-	hasRelated, err := m.bankCardDB.HasRelatedWithdrawals(id)
-	if err != nil {
-		m.Error("检查提现记录关联错误", zap.Error(err))
-		c.ResponseError(errors.New("检查提现记录关联错误"))
-		return
-	}
-	if hasRelated {
-		c.ResponseError(errors.New("该银行卡有相关的提现记录，无法删除"))
-		return
-	}
 	err = m.bankCardDB.Delete(id)
 	if err != nil {
 		m.Error("删除银行卡错误", zap.Error(err))
@@ -3779,17 +3768,6 @@ func (m *Manager) deleteBankCardUser(c *wkhttp.Context) {
 	// 只能删除自己的银行卡
 	if card.UID != uid {
 		c.ResponseError(errors.New("无权操作此银行卡"))
-		return
-	}
-	// 检查是否有相关的提现记录
-	hasRelated, err := m.bankCardDB.HasRelatedWithdrawals(id)
-	if err != nil {
-		m.Error("检查提现记录关联错误", zap.Error(err))
-		c.ResponseError(errors.New("检查提现记录关联错误"))
-		return
-	}
-	if hasRelated {
-		c.ResponseError(errors.New("该银行卡有相关的提现记录，无法删除"))
 		return
 	}
 	err = m.bankCardDB.Delete(id)
