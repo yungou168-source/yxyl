@@ -1,0 +1,75 @@
+.message-readed-modal .semi-modal-body {
+  padding: 16px;
+}
+
+.message-readed-loading {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 200px;
+}
+
+.message-readed-stats {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 16px 0;
+  background: #f7f8fa;
+  border-radius: 8px;
+  margin-bottom: 8px;
+}
+
+.message-readed-stat-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 24px;
+}
+
+.message-readed-stat-divider {
+  width: 1px;
+  height: 40px;
+  background: #e5e6eb;
+}
+
+.stat-number {
+  font-size: 24px;
+  font-weight: 600;
+  color: #1f2329;
+}
+
+.stat-label {
+  font-size: 12px;
+  color: #646a73;
+  margin-top: 4px;
+}
+
+.message-readed-list {
+  max-height: 300px;
+  overflow-y: auto;
+  margin-top: 12px;
+}
+
+.message-readed-member-item {
+  display: flex;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid #f2f3f5;
+}
+
+.message-readed-member-item:last-child {
+  border-bottom: none;
+}
+
+.message-readed-member-name {
+  margin-left: 12px;
+  font-size: 14px;
+  color: #1f2329;
+}
+
+.message-readed-empty {
+  text-align: center;
+  padding: 40px 0;
+  color: #86909c;
+  font-size: 14px;
+}

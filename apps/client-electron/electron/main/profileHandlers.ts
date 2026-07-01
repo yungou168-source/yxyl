@@ -44,6 +44,20 @@ export function registerRefreshTrayMenuFn(fn: () => void) {
 /** 已打开的 profile 窗口映射：uid -> BrowserWindow */
 export const profileWindows: Map<string, BrowserWindow> = new Map();
 
+let suppressWindowAllClosedUntil = 0;
+
+export function shouldSuppressWindowAllClosed(): boolean {
+  return Date.now() < suppressWindowAllClosedUntil;
+}
+
+function closeWindowDirectly(win: BrowserWindow, options?: { suppressWindowAllClosed?: boolean }) {
+  (win as any).__tsddAllowClose = true;
+  if (options?.suppressWindowAllClosed) {
+    suppressWindowAllClosedUntil = Date.now() + 1500;
+  }
+  win.close();
+}
+
 /** 获取当前有效的（非临时/非待删除）窗口数量 */
 function getActiveWindowCount(): number {
   let count = 0;
@@ -122,7 +136,7 @@ export function registerProfileHandlers() {
   ipcMain.handle("profile:remove", (_event, uid: string): void => {
     const win = profileWindows.get(uid);
     if (win && !win.isDestroyed()) {
-      win.close();
+      closeWindowDirectly(win);
     }
     profileWindows.delete(uid);
     profileManager.removeProfile(uid);
@@ -174,7 +188,9 @@ export function registerProfileHandlers() {
   ipcMain.handle("profile:close-window", (_event, uid: string): void => {
     const win = profileWindows.get(uid);
     if (win && !win.isDestroyed()) {
-      win.close();
+      closeWindowDirectly(win, {
+        suppressWindowAllClosed: uid.startsWith("__new__") && tempToRealUidMap.has(uid),
+      });
     }
     profileWindows.delete(uid);
   });
@@ -253,7 +269,7 @@ export function registerProfileHandlers() {
         const winToClose = currentWin;
         setTimeout(() => {
           if (winToClose && !winToClose.isDestroyed()) {
-            winToClose.close();
+            closeWindowDirectly(winToClose);
           }
         }, 100);
         return { success: true };
@@ -267,7 +283,7 @@ export function registerProfileHandlers() {
       const winToClose2 = currentWin;
       setTimeout(() => {
         if (winToClose2 && !winToClose2.isDestroyed()) {
-          winToClose2.close();
+          closeWindowDirectly(winToClose2);
         }
       }, 100);
 
@@ -302,7 +318,7 @@ export function registerProfileHandlers() {
 
       // 关闭窗口（下次打开时可从主进程恢复登录态）
       if (!currentWin.isDestroyed()) {
-        currentWin.close();
+        closeWindowDirectly(currentWin);
       }
 
       return { closed: true, shouldQuit };

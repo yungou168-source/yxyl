@@ -264,10 +264,11 @@ function convertApiRecord(r: SimApiRecord): Withdrawal {
 }
 
 const DISPLAY_COUNT = 15;
+const WITHDRAWAL_ROW_HEIGHT = 28;
+const WITHDRAWAL_SCROLL_MS_PER_ROW = 1000;
 
 export function LandingPage() {
   const [withdrawalPool, setWithdrawalPool] = useState<Withdrawal[]>(() => generateFallbackWithdrawals());
-  const [offset, setOffset] = useState(0);
 
   // Fetch simulation data from API on mount and every 5 minutes
   useEffect(() => {
@@ -278,7 +279,6 @@ export function LandingPage() {
         if (json.code === 0 && json.data && json.data.records && json.data.records.length > 0) {
           const converted = json.data.records.map(convertApiRecord);
           setWithdrawalPool(converted);
-          setOffset(0);
         }
       } catch {
         // silently fall back to local mock data
@@ -290,17 +290,12 @@ export function LandingPage() {
     return () => clearInterval(interval);
   }, []);
 
-  // Auto-scroll the withdrawal list
-  useEffect(() => {
-    const id = setInterval(() => {
-      setOffset(prev => (prev + 1) % Math.max(withdrawalPool.length, 1));
-    }, 800);
-    return () => clearInterval(id);
-  }, [withdrawalPool.length]);
-
-  const visibleItems = Array.from({ length: DISPLAY_COUNT + 1 }, (_, i) =>
-    withdrawalPool[(offset + i) % Math.max(withdrawalPool.length, 1)]
-  );
+  const shouldScroll = withdrawalPool.length > DISPLAY_COUNT;
+  const visibleItems = shouldScroll ? [...withdrawalPool, ...withdrawalPool] : withdrawalPool;
+  const scrollStyle = {
+    '--withdrawal-scroll-distance': `-${withdrawalPool.length * WITHDRAWAL_ROW_HEIGHT}px`,
+    '--withdrawal-scroll-duration': `${Math.max(withdrawalPool.length * WITHDRAWAL_SCROLL_MS_PER_ROW, 9000)}ms`,
+  } as React.CSSProperties;
 
   return (
     <>
@@ -370,9 +365,11 @@ export function LandingPage() {
 
               {/* Scrollable list */}
               <div className="withdrawal-body">
-                {visibleItems.map((item, i) => (
-                  <WithdrawalRow key={`${offset}-${i}`} item={item} />
-                ))}
+                <div className={`withdrawal-body-inner ${shouldScroll ? 'marquee' : ''}`} style={scrollStyle}>
+                  {visibleItems.map((item, i) => (
+                    <WithdrawalRow key={`${item.date}-${item.accountTail}-${i}`} item={item} />
+                  ))}
+                </div>
               </div>
             </div>
           </div>
@@ -419,14 +416,36 @@ export function LandingPage() {
             white-space: nowrap;
           }
           .withdrawal-body {
-            height: 448px;
+            --withdrawal-row-height: ${WITHDRAWAL_ROW_HEIGHT}px;
+            height: calc(var(--withdrawal-row-height) * ${DISPLAY_COUNT});
             overflow: hidden;
             border-radius: 8;
+          }
+          .withdrawal-body-inner {
+            transform: translateY(0);
+            transition: none;
+          }
+          .withdrawal-body-inner.marquee {
+            animation: withdrawalSlowMarquee var(--withdrawal-scroll-duration) linear infinite;
+          }
+          @keyframes withdrawalSlowMarquee {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(var(--withdrawal-scroll-distance)); }
           }
           .withdrawal-row {
             display: flex;
             align-items: center;
+            height: var(--withdrawal-row-height);
+            box-sizing: border-box;
             border-bottom: 1px solid rgba(255,255,255,0.08);
+          }
+          .withdrawal-body .col-date,
+          .withdrawal-body .col-name,
+          .withdrawal-body .col-gender,
+          .withdrawal-body .col-account,
+          .withdrawal-body .col-amount {
+            padding-top: 0;
+            padding-bottom: 0;
           }
           .col-date {
             width: 52px;

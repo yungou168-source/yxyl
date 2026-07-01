@@ -26,46 +26,73 @@ export class BillListVM {
     async loadRecords() {
         this._loading = true;
         try {
-            const resp: any = await WKApp.apiClient.get("user/fundlog");
-            console.log("【BillListVM】API 响应:", JSON.stringify(resp));
-
-            // 增强数据兼容性，支持多种响应格式
-            let list: any[] = [];
-            if (Array.isArray(resp)) {
-                // API 直接返回数组
-                list = resp;
-            } else if (resp) {
-                // API 返回对象，尝试多种可能的字段
-                list = resp.list || resp.data || resp.result || resp.items || resp.records || [];
-            }
-
-            if (Array.isArray(list)) {
-                this._records = list.map((item: any) => ({
-                    id: item.id || 0,
-                    type: item.source_type === 2
-                        ? "withdraw"
-                        : item.type === 1 ? "recharge"
-                        : item.type === 5 ? "freeze"
-                        : item.type === 3 ? "income"
-                        : "expense",
-                    amount: item.amount != null ? String(item.amount) : "0",
-                    title: item.type === 5 ? "冻结资金" : item.type_name || item.title || item.name || "",
-                    status: item.source_type === 2
-                        ? (item.withdrawal_status === 0 ? "pending"
-                           : item.withdrawal_status === 1 ? "completed"
-                           : "rejected")
-                        : "completed",
-                    createdAt: item.created_at || item.create_time || item.createAt || "",
-                    remark: item.remark || item.note || "",
+            const [fundlogResp, withdrawalResp] = await Promise.allSettled([
+                WKApp.apiClient.get("user/fundlog"),
+                WKApp.apiClient.get("manager/withdrawal/user/list"),
+            ]);
+            const fundlogList = this.extractList(fundlogResp.status === "fulfilled" ? fundlogResp.value : null);
+            const withdrawalList = this.extractList(withdrawalResp.status === "fulfilled" ? withdrawalResp.value : null)
+                .map((item: any) => ({
+                    ...item,
+                    source_type: 2,
+                    type: 3,
+                    type_name: item.type_name || "提现",
+                    withdrawal_status: item.withdrawal_status ?? item.withdraw_status ?? item.status,
+                    withdraw_status: item.withdraw_status ?? item.withdrawal_status ?? item.status,
                 }));
-            } else {
-                this._records = [];
-            }
+
+            const merged = new Map<string, BillRecord>();
+            [...fundlogList, ...withdrawalList].forEach((item: any) => {
+                const record = this.toRecord(item);
+                const key = item.source_type === 2
+                    ? `withdraw_${record.id}`
+                    : `fund_${item.type || 0}_${record.id}_${record.createdAt}`;
+                if (!merged.has(key)) {
+                    merged.set(key, record);
+                }
+            });
+
+            this._records = Array.from(merged.values()).sort((a, b) => {
+                return (b.createdAt || "").localeCompare(a.createdAt || "");
+            });
         } catch (err: any) {
             console.error("加载账单列表失败:", err);
             this._records = [];
         } finally {
             this._loading = false;
         }
+    }
+
+    private extractList(resp: any): any[] {
+        if (Array.isArray(resp)) return resp;
+        if (!resp) return [];
+        const list = resp.list || resp.data || resp.result || resp.items || resp.records || [];
+        return Array.isArray(list) ? list : [];
+    }
+
+    private toRecord(item: any): BillRecord {
+        const remark = item.remark || item.note || "";
+        const sourceType = Number(item.source_type || 0);
+        const itemType = Number(item.type || 0);
+        const isWithdrawalRecord = sourceType === 2;
+        const isWithdrawalDeductLog = itemType === 2 && String(remark).includes("提现");
+        const type = isWithdrawalRecord || isWithdrawalDeductLog
+            ? "withdraw"
+            : itemType === 1 ? "recharge"
+            : itemType === 5 ? "freeze"
+            : "expense";
+        const withdrawalStatus = Number(item.withdrawal_status ?? item.withdraw_status ?? item.status ?? 0);
+
+        return {
+            id: item.id || 0,
+            type,
+            amount: item.amount != null ? String(item.amount) : "0",
+            title: isWithdrawalRecord || isWithdrawalDeductLog ? "提现" : itemType === 5 ? "冻结资金" : item.type_name || item.title || item.name || "",
+            status: isWithdrawalRecord
+                ? (withdrawalStatus === 0 ? "pending" : withdrawalStatus === 1 ? "completed" : "rejected")
+                : "completed",
+            createdAt: item.created_at || item.create_time || item.createAt || "",
+            remark,
+        };
     }
 }

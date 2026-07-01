@@ -155,6 +155,103 @@ let isAlwaysOnTop = false;
 let isOsx = process.platform === "darwin";
 let isWin = !isOsx;
 const isDevelopment = !electron_1.app.isPackaged;
+const defaultSettings = {
+    minimizeToTray: true,
+};
+function getSettingsPath() {
+    return path_1.default.join(electron_1.app.getPath("userData"), "settings.json");
+}
+function normalizeSettings(nextSettings = {}) {
+    return Object.assign(Object.assign(Object.assign({}, defaultSettings), nextSettings), { minimizeToTray: typeof nextSettings.minimizeToTray === "boolean"
+            ? nextSettings.minimizeToTray
+            : defaultSettings.minimizeToTray });
+}
+function loadSettings() {
+    try {
+        const settingsPath = getSettingsPath();
+        if (fs_1.default.existsSync(settingsPath)) {
+            settings = normalizeSettings(JSON.parse(fs_1.default.readFileSync(settingsPath, "utf8")));
+        }
+        else {
+            settings = normalizeSettings();
+        }
+        logger.info(`[Settings] Loaded from ${settingsPath}`);
+    }
+    catch (e) {
+        settings = normalizeSettings();
+        logger.error("[Settings] load failed, using defaults:", e);
+    }
+}
+function saveSettings() {
+    try {
+        const settingsPath = getSettingsPath();
+        fs_1.default.mkdirSync(path_1.default.dirname(settingsPath), { recursive: true });
+        fs_1.default.writeFileSync(settingsPath, JSON.stringify(normalizeSettings(settings), null, 2), "utf8");
+    }
+    catch (e) {
+        logger.error("[Settings] save failed:", e);
+    }
+}
+function isMinimizeToTrayEnabled() {
+    return settings.minimizeToTray !== false;
+}
+function getBestAvailableWindow() {
+    if (mainWindow && !mainWindow.isDestroyed())
+        return mainWindow;
+    const lastUid = profileHandlers_1.profileManager.getLastActiveUid();
+    const lastWindow = lastUid ? profileHandlers_1.profileWindows.get(lastUid) : undefined;
+    if (lastWindow && !lastWindow.isDestroyed())
+        return lastWindow;
+    for (const [, win] of profileHandlers_1.profileWindows) {
+        if (win && !win.isDestroyed())
+            return win;
+    }
+    return electron_1.BrowserWindow.getAllWindows().find((win) => !win.isDestroyed());
+}
+function showAndFocusWindow(win) {
+    if (!win || win.isDestroyed())
+        return;
+    if (win.isMinimized())
+        win.restore();
+    if (!win.isVisible())
+        win.show();
+    win.focus();
+}
+function hideWindowToTray(win, profileUid) {
+    var _a, _b;
+    if (!win || win.isDestroyed())
+        return;
+    try {
+        if (!tray || ((_a = tray.isDestroyed) === null || _a === void 0 ? void 0 : _a.call(tray))) {
+            updateTray(0, false);
+        }
+        if (win.isMinimized())
+            win.restore();
+        if ((!tray || ((_b = tray.isDestroyed) === null || _b === void 0 ? void 0 : _b.call(tray))) && !isOsx) {
+            win.minimize();
+            logger.warn(`[ProfileWindow] Tray unavailable, minimized window${profileUid ? ` for uid=${profileUid}` : ""}`);
+            return;
+        }
+        win.hide();
+        logger.info(`[ProfileWindow] Hidden to tray${profileUid ? ` for uid=${profileUid}` : ""}`);
+    }
+    catch (e) {
+        logger.error("[ProfileWindow] hide to tray failed, minimizing instead:", e);
+        if (!win.isDestroyed())
+            win.minimize();
+    }
+}
+function closeOrHideWindow(win, profileUid) {
+    if (!win || win.isDestroyed())
+        return;
+    if (isMinimizeToTrayEnabled()) {
+        hideWindowToTray(win, profileUid);
+    }
+    else {
+        win.__tsddAllowClose = true;
+        win.close();
+    }
+}
 let mainMenu = [
     {
         label: "颐享养老",
@@ -280,18 +377,15 @@ function buildTrayMenu() {
             label: "显示窗口",
             click: () => {
                 const focused = electron_1.BrowserWindow.getFocusedWindow();
-                const target = focused || mainWindow;
+                const target = focused || getBestAvailableWindow();
                 if (!target || target.isDestroyed()) {
                     // 尝试显示最近活动的窗口
                     const lastUid = profileHandlers_1.profileManager.getLastActiveUid();
                     const win = lastUid ? profileHandlers_1.profileWindows.get(lastUid) : undefined;
-                    if (win && !win.isDestroyed()) {
-                        win.show();
-                        win.focus();
-                    }
+                    showAndFocusWindow(win);
                 }
                 else {
-                    target.isVisible() ? target.hide() : target.show();
+                    target.isVisible() ? target.hide() : showAndFocusWindow(target);
                 }
             },
         },
@@ -324,6 +418,10 @@ function buildTrayMenu() {
     return items;
 }
 let trayMenu = buildTrayMenu();
+function buildTrayContextMenu() {
+    trayMenu = buildTrayMenu();
+    return electron_1.Menu.buildFromTemplate(trayMenu);
+}
 let flashTimer = null;
 function updateTray(unread = 0, isFlash = false) {
     logger.info(`updateTray called - unread: ${unread}, isFlash: ${isFlash}`);
@@ -332,7 +430,7 @@ function updateTray(unread = 0, isFlash = false) {
         return;
     if (settings.showOnTray) {
         // 每次都重新构建菜单（确保账号列表最新）
-        const contextmenu = electron_1.Menu.buildFromTemplate(buildTrayMenu());
+        const contextmenu = buildTrayContextMenu();
         try {
             trayIcon = (0, logo_1.getNoMessageTrayIcon)();
             logger.info(`trayIcon path: ${trayIcon}`);
@@ -345,18 +443,25 @@ function updateTray(unread = 0, isFlash = false) {
             try {
                 if (!tray) {
                     tray = new electron_1.Tray(trayIcon);
-                    if (process.platform === "linux")
-                        tray.setContextMenu(contextmenu);
-                    tray.on("right-click", () => tray.setContextMenu(buildTrayMenu()));
+                    tray.setContextMenu(contextmenu);
+                    tray.on("right-click", () => {
+                        tray.setContextMenu(buildTrayContextMenu());
+                        if (process.platform === "win32") {
+                            tray.popUpContextMenu();
+                        }
+                    });
                     tray.on("click", () => {
                         // 显示最近活动的窗口
                         const lastUid = profileHandlers_1.profileManager.getLastActiveUid();
                         const win = lastUid ? profileHandlers_1.profileWindows.get(lastUid) : undefined;
                         if (win && !win.isDestroyed()) {
-                            win.isVisible() ? win.hide() : win.show();
+                            win.isVisible() ? win.hide() : showAndFocusWindow(win);
                         }
-                        else if (mainWindow && !mainWindow.isDestroyed()) {
-                            mainWindow.isVisible() ? mainWindow.hide() : mainWindow.show();
+                        else {
+                            const fallback = getBestAvailableWindow();
+                            if (fallback && !fallback.isDestroyed()) {
+                                fallback.isVisible() ? fallback.hide() : showAndFocusWindow(fallback);
+                            }
                         }
                     });
                     logger.info("Tray created successfully");
@@ -369,7 +474,7 @@ function updateTray(unread = 0, isFlash = false) {
                 // 闪烁：取最近活动的窗口
                 const targetWin = (() => {
                     const lastUid = profileHandlers_1.profileManager.getLastActiveUid();
-                    return (lastUid ? profileHandlers_1.profileWindows.get(lastUid) : undefined) || mainWindow;
+                    return (lastUid ? profileHandlers_1.profileWindows.get(lastUid) : undefined) || getBestAvailableWindow();
                 })();
                 if (targetWin && !targetWin.isDestroyed())
                     targetWin.flashFrame(isFlash);
@@ -531,16 +636,21 @@ function createProfileWindow(profileUid, extraTitleSuffix, extraQueryParams) {
     profileHandlers_1.profileWindows.set(profileUid, win);
     // 最小化到托盘：窗口关闭时隐藏而非退出
     win.on("close", (event) => {
-        if (!forceQuit && settings.minimizeToTray) {
+        if (!forceQuit && !win.__tsddAllowClose && isMinimizeToTrayEnabled()) {
             event.preventDefault();
-            win.hide();
-            logger.info(`[ProfileWindow] Hidden to tray for uid=${profileUid}`);
+            hideWindowToTray(win, profileUid);
             return;
         }
     });
     // 窗口关闭时从管理器移除
     win.on("closed", () => {
         (0, profileHandlers_1.cleanupProfileWindow)(profileUid);
+        if (mainWindow === win) {
+            mainWindow = getBestAvailableWindow();
+            if (mainWindow && !mainWindow.isDestroyed()) {
+                notification_1.electronNotificationManager.setMainWindow(mainWindow);
+            }
+        }
         logger.info(`[ProfileWindow] Window closed for uid=${profileUid}`);
     });
     win.once("ready-to-show", () => {
@@ -652,7 +762,7 @@ const createMainWindow = async () => {
     // 注册托盘菜单刷新函数（由 profileHandlers 调用）
     (0, profileHandlers_1.registerRefreshTrayMenuFn)(() => {
         try {
-            const contextmenu = electron_1.Menu.buildFromTemplate(buildTrayMenu());
+            const contextmenu = buildTrayContextMenu();
             if (tray && !tray.isDestroyed()) {
                 tray.setContextMenu(contextmenu);
             }
@@ -690,6 +800,7 @@ electron_1.app.on("open-url", (_event, url) => onDeepLink(url));
 // app.on("window-all-closed") 改为：所有 profile 窗口都关闭时才退出
 // (macOS 例外，由 app.on("activate") 处理 dock 点击)
 electron_1.app.on("ready", () => {
+    loadSettings();
     // ─── 全局 IPC Handlers（不依赖特定窗口）──────────────────────
     electron_1.ipcMain.on("renderer-log", (_event, { level, msg }) => {
         if (level === "error") {
@@ -717,37 +828,35 @@ electron_1.app.on("ready", () => {
     electron_1.ipcMain.on("conversation-anager-unread-count", (_event, num) => {
         updateTray(num, false);
     });
-    electron_1.ipcMain.on("window-minimize", () => {
+    electron_1.ipcMain.on("window-minimize", (event) => {
         try {
-            if (mainWindow && !mainWindow.isDestroyed())
-                mainWindow.minimize();
+            const targetWin = electron_1.BrowserWindow.fromWebContents(event.sender) || getBestAvailableWindow();
+            if (targetWin && !targetWin.isDestroyed())
+                targetWin.minimize();
         }
         catch (e) {
             logger.error("window-minimize error:", e);
         }
     });
-    electron_1.ipcMain.on("window-toggle-maximize", () => {
+    electron_1.ipcMain.on("window-toggle-maximize", (event) => {
         try {
-            if (mainWindow && !mainWindow.isDestroyed()) {
-                if (mainWindow.isMaximized())
-                    mainWindow.unmaximize();
+            const targetWin = electron_1.BrowserWindow.fromWebContents(event.sender) || getBestAvailableWindow();
+            if (targetWin && !targetWin.isDestroyed()) {
+                if (targetWin.isMaximized())
+                    targetWin.unmaximize();
                 else
-                    mainWindow.maximize();
+                    targetWin.maximize();
             }
         }
         catch (e) {
             logger.error("window-toggle-maximize error:", e);
         }
     });
-    electron_1.ipcMain.on("window-close", () => {
+    electron_1.ipcMain.on("window-close", (event) => {
         try {
-            if (mainWindow && !mainWindow.isDestroyed()) {
-                if (settings.minimizeToTray) {
-                    mainWindow.hide();
-                }
-                else {
-                    mainWindow.close();
-                }
+            const targetWin = electron_1.BrowserWindow.fromWebContents(event.sender) || getBestAvailableWindow();
+            if (targetWin && !targetWin.isDestroyed()) {
+                closeOrHideWindow(targetWin);
             }
         }
         catch (e) {
@@ -780,6 +889,7 @@ electron_1.app.on("ready", () => {
                 args: ['--hidden'],
             });
             settings.autoLaunch = enable;
+            saveSettings();
             logger.info(`Auto-launch set to: ${enable}`);
         }
         catch (e) {
@@ -792,12 +902,13 @@ electron_1.app.on("ready", () => {
     });
     // ─── 最小化到托盘设置 ─────────────────────────────────────
     electron_1.ipcMain.handle("app-set-minimize-to-tray", (_event, enable) => {
-        settings.minimizeToTray = enable;
+        settings.minimizeToTray = !!enable;
+        saveSettings();
         logger.info(`Minimize to tray set to: ${enable}`);
         return true;
     });
     electron_1.ipcMain.handle("app-get-minimize-to-tray", () => {
-        return settings.minimizeToTray !== false; // 默认为 true
+        return isMinimizeToTrayEnabled(); // 默认为 true
     });
     // ─── 通话防休眠 ───────────────────────────────────────────
     electron_1.ipcMain.handle("app-prevent-sleep", () => {
@@ -1024,17 +1135,19 @@ electron_1.app.on("ready", () => {
     });
 });
 // ─── 生命周期事件 ───────────────────────────────────────────
-// 所有窗口关闭时退出（非 macOS）。macOS 由 activate 处理器接管。
-// 修改：非 macOS 且非强制退出时，重建主窗口（而非退出）
+// 所有窗口关闭时，关闭托盘最小化开关则退出；开启时保持后台运行。
 electron_1.app.on("window-all-closed", () => {
-    if (process.platform !== "darwin" && !forceQuit) {
-        // 重建主窗口，而不是退出
-        logger.info("[App] All windows closed, recreating main window...");
-        createMainWindow();
+    if ((0, profileHandlers_1.shouldSuppressWindowAllClosed)()) {
+        logger.info("[App] All windows closed during internal window replacement; skip quit.");
+        return;
     }
-    else if (process.platform !== "darwin") {
+    if (forceQuit || !isMinimizeToTrayEnabled()) {
         electron_1.app.quit();
+        return;
     }
+    if (process.platform === "darwin")
+        return;
+    logger.info("[App] All windows closed while minimize-to-tray is enabled; keeping app alive.");
 });
 // macOS dock 点击：没有窗口时重建主窗口
 electron_1.app.on("activate", () => {

@@ -24,7 +24,12 @@ export class WalletPage extends Component<{}, { view: WalletView }> {
     }
 
     componentDidMount() {
+        this.vm.listen((callback?: () => void) => this.setState({} as any, callback));
         this.vm.loadBalance();
+    }
+
+    componentWillUnmount() {
+        this.vm.listen(undefined as any);
     }
 
     private openView(view: WalletView, hash?: string) {
@@ -335,6 +340,8 @@ export class WithdrawPage extends Component<WithdrawPageProps, {
     amount: string;
     loading: boolean;
     bankCardsLoading: boolean;
+    selectedBankCardId: number;
+    showBankCardPicker: boolean;
     withdrawEnabled: boolean;
     withdrawBlockMessage: string;
     showWithdrawBlocked: boolean;
@@ -354,6 +361,8 @@ export class WithdrawPage extends Component<WithdrawPageProps, {
             amount: "",
             loading: false,
             bankCardsLoading: true,
+            selectedBankCardId: 0,
+            showBankCardPicker: false,
             withdrawEnabled: true,
             withdrawBlockMessage: "由于账户错误，导致该笔资金冻结",
             showWithdrawBlocked: false,
@@ -407,9 +416,12 @@ export class WithdrawPage extends Component<WithdrawPageProps, {
         this.setState({ bankCardsLoading: true });
         try {
             const cards = await WKApp.dataSource.bankCardDataSource.bankCardList();
-            this.setState({ bankCards: cards });
+            this.setState((prevState) => ({
+                bankCards: cards,
+                selectedBankCardId: this.pickSelectedBankCardId(cards, prevState.selectedBankCardId)
+            }));
         } catch {
-            this.setState({ bankCards: [] });
+            this.setState({ bankCards: [], selectedBankCardId: 0 });
         } finally {
             this.setState({ bankCardsLoading: false });
         }
@@ -500,8 +512,8 @@ export class WithdrawPage extends Component<WithdrawPageProps, {
             Toast.error("提现密码必须为6位纯数字");
             return;
         }
-        const defaultCard = this.state.bankCards.find((c) => c.isDefault) || this.state.bankCards[0];
-        const bankCardId = defaultCard?.id;
+        const selectedCard = this.getSelectedBankCard();
+        const bankCardId = selectedCard?.id;
 
         if (!bankCardId) {
             Toast.warning("您暂未绑定银行卡，请先添加银行卡后再进行提现操作。");
@@ -556,12 +568,45 @@ export class WithdrawPage extends Component<WithdrawPageProps, {
         return value.replace(/\D/g, "").slice(0, 6);
     }
 
+    private pickSelectedBankCardId(cards: BankCard[], currentId: number): number {
+        if (!cards || cards.length === 0) {
+            return 0;
+        }
+        if (currentId && cards.some((card) => card.id === currentId)) {
+            return currentId;
+        }
+        const defaultCard = cards.find((card) => card.isDefault);
+        return (defaultCard || cards[0]).id;
+    }
+
+    private getSelectedBankCard(): BankCard | undefined {
+        const { bankCards, selectedBankCardId } = this.state;
+        return bankCards.find((card) => card.id === selectedBankCardId)
+            || bankCards.find((card) => card.isDefault)
+            || bankCards[0];
+    }
+
+    private openBankCardPicker = () => {
+        if (this.state.bankCards.length === 0) {
+            Toast.warning("您暂未绑定银行卡，请先添加银行卡后再进行提现操作。");
+            return;
+        }
+        this.setState({ showBankCardPicker: true });
+    };
+
+    private selectBankCard = (bankCard: BankCard) => {
+        this.setState({
+            selectedBankCardId: bankCard.id,
+            showBankCardPicker: false,
+        });
+    };
+
     render(): ReactNode {
-        const { amount, payPassword, loading, bankCards, withdrawRecords, recordsLoading, showRecords, totalBalance, walletBalance, frozenBalance, bankCardsLoading, showWithdrawBlocked, withdrawBlockMessage, showPwdKeyboard } = this.state;
-        const defaultCard = bankCards.find((c) => c.isDefault) || bankCards[0];
-        const bankCardId = defaultCard?.id;
+        const { amount, payPassword, loading, bankCards, withdrawRecords, recordsLoading, showRecords, totalBalance, walletBalance, frozenBalance, bankCardsLoading, showWithdrawBlocked, withdrawBlockMessage, showPwdKeyboard, showBankCardPicker } = this.state;
+        const selectedCard = this.getSelectedBankCard();
+        const bankCardId = selectedCard?.id;
         const availableBalance = (parseFloat(totalBalance) - parseFloat(frozenBalance)).toFixed(2);
-        const canSubmit = amount && parseFloat(amount) > 0 && payPassword.length === 6 && !loading;
+        const canSubmit = !!bankCardId && amount && parseFloat(amount) > 0 && payPassword.length === 6 && !loading;
 
         return (
             <div className="wk-wallet">
@@ -591,8 +636,8 @@ export class WithdrawPage extends Component<WithdrawPageProps, {
                         <div className="wk-withdraw-no-bank">
                             <span>加载银行卡中...</span>
                         </div>
-                    ) : defaultCard ? (
-                        <div className="wk-withdraw-bank-card">
+                    ) : selectedCard ? (
+                        <div className="wk-withdraw-bank-card" onClick={this.openBankCardPicker}>
                             <div className="wk-withdraw-bank-icon">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
                                     <rect x="1" y="4" width="22" height="16" rx="2" ry="2" />
@@ -600,12 +645,17 @@ export class WithdrawPage extends Component<WithdrawPageProps, {
                                 </svg>
                             </div>
                             <div className="wk-withdraw-bank-info">
-                                <div className="wk-withdraw-bank-name">{defaultCard.bankName}</div>
+                                <div className="wk-withdraw-bank-name">{selectedCard.bankName}</div>
                                 <div className="wk-withdraw-bank-account">
-                                    {this.maskAccount(defaultCard.bankAccount)}
+                                    {this.maskAccount(selectedCard.bankAccount)}
                                 </div>
                             </div>
-                            <div className="wk-withdraw-bank-default">默认</div>
+                            {selectedCard.isDefault && <div className="wk-withdraw-bank-default">默认</div>}
+                            <div className="wk-withdraw-bank-arrow">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                    <polyline points="9 18 15 12 9 6" />
+                                </svg>
+                            </div>
                         </div>
                     ) : (
                         <div className="wk-withdraw-no-bank">
@@ -771,6 +821,44 @@ export class WithdrawPage extends Component<WithdrawPageProps, {
                                     >
                                         确定
                                     </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {showBankCardPicker && (
+                        <div className="wk-bankcard-picker-overlay" onClick={() => this.setState({ showBankCardPicker: false })}>
+                            <div className="wk-bankcard-picker-panel" onClick={(e) => e.stopPropagation()}>
+                                <div className="wk-bankcard-picker-title">选择银行卡</div>
+                                <div className="wk-bankcard-picker-list">
+                                    {bankCards.map((bankCard) => {
+                                        const selected = bankCard.id === bankCardId;
+                                        return (
+                                            <div
+                                                key={bankCard.id}
+                                                className={`wk-bankcard-picker-item ${selected ? "selected" : ""}`}
+                                                onClick={() => this.selectBankCard(bankCard)}
+                                            >
+                                                <div className="wk-bankcard-picker-info">
+                                                    <div className="wk-bankcard-picker-name">
+                                                        {bankCard.bankName || "银行卡"}
+                                                        {bankCard.isDefault && <span className="wk-bankcard-picker-default">默认</span>}
+                                                    </div>
+                                                    <div className="wk-bankcard-picker-account">{this.maskAccount(bankCard.bankAccount)}</div>
+                                                </div>
+                                                {selected && (
+                                                    <div className="wk-bankcard-picker-check">
+                                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
+                                                            <polyline points="20 6 9 17 4 12" />
+                                                        </svg>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                                <div className="wk-bankcard-picker-cancel" onClick={() => this.setState({ showBankCardPicker: false })}>
+                                    取消
                                 </div>
                             </div>
                         </div>

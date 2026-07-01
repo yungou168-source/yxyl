@@ -4,7 +4,7 @@ import { WKApp } from "@tsdaodao/base";
 import { Toast, ConfigProvider } from "@douyinfe/semi-ui";
 import { LandingPage, AdPopup } from "../App/LandingPage";
 import { Login } from "@tsdaodao/login";
-import { WalletPage, RechargePage, WithdrawPage, UpdatePasswordPage, UpdatePayPasswordPage, WalletPageVM } from "@tsdaodao/wallet";
+import { WalletPage, RechargePage, WithdrawPage, UpdatePasswordPage, UpdatePayPasswordPage } from "@tsdaodao/wallet";
 import { BankCardList, BankCardEditPage } from "@tsdaodao/bankcard";
 import { BillListPage } from "@tsdaodao/bill";
 import { WalletProvider, useWalletBalance, formatBalance } from "@tsdaodao/wallet/context";
@@ -196,8 +196,12 @@ function HomePage() {
 // ProfilePage - 我的 page
 function ProfilePage({ onLogout }: { onLogout: () => void }) {
   const loginInfo = WKApp.loginInfo;
-  const { balance } = useWalletBalance();
+  const { balance, reload } = useWalletBalance();
   const availableBalance = (parseFloat(balance.balance) - parseFloat(balance.frozenBalance)).toFixed(2);
+
+  useEffect(() => {
+    reload();
+  }, [reload]);
 
   return (
     <div className="app-layout-profile">

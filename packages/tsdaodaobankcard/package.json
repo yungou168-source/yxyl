@@ -1,0 +1,13 @@
+{
+  "name": "@tsdaodao/bankcard",
+  "version": "1.0.0",
+  "main": "src/index.tsx",
+  "exports": {
+    ".": "./src/index.tsx",
+    "./src/BankCard/index.css": "./src/BankCard/index.css"
+  },
+  "dependencies": {
+    "@tsdaodao/base": "*",
+    "@douyinfe/semi-ui": "^2.24.2"
+  }
+}

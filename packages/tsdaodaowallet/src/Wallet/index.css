@@ -569,6 +569,7 @@
     padding: 16px;
     color: white;
     margin-bottom: 16px;
+    cursor: pointer;
 }
 
 .wk-withdraw-bank-icon {
@@ -612,6 +613,20 @@
     padding: 2px 8px;
     border-radius: 4px;
     flex-shrink: 0;
+    margin-left: 8px;
+}
+
+.wk-withdraw-bank-arrow {
+    width: 18px;
+    height: 18px;
+    margin-left: 8px;
+    color: rgba(255, 255, 255, 0.85);
+    flex-shrink: 0;
+}
+
+.wk-withdraw-bank-arrow svg {
+    width: 18px;
+    height: 18px;
 }
 
 .wk-withdraw-no-bank {
@@ -622,6 +637,109 @@
     font-size: 14px;
     color: var(--wk-color-font-tip, #999);
     margin-bottom: 16px;
+}
+
+.wk-bankcard-picker-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1100;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.48);
+}
+
+.wk-bankcard-picker-panel {
+    width: 100%;
+    max-width: 520px;
+    max-height: 78vh;
+    background: #fff;
+    border-radius: 16px 16px 0 0;
+    overflow: hidden;
+    box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.18);
+}
+
+.wk-bankcard-picker-title {
+    height: 52px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--wk-color-font, #222);
+    border-bottom: 1px solid var(--wk-color-border, #eee);
+}
+
+.wk-bankcard-picker-list {
+    max-height: calc(78vh - 106px);
+    overflow-y: auto;
+}
+
+.wk-bankcard-picker-item {
+    display: flex;
+    align-items: center;
+    min-height: 64px;
+    padding: 12px 18px;
+    border-bottom: 1px solid var(--wk-color-border, #f0f0f0);
+    cursor: pointer;
+}
+
+.wk-bankcard-picker-item.selected {
+    background: rgba(228, 99, 66, 0.08);
+}
+
+.wk-bankcard-picker-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.wk-bankcard-picker-name {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--wk-color-font, #222);
+    margin-bottom: 4px;
+}
+
+.wk-bankcard-picker-default {
+    font-size: 11px;
+    color: #E46342;
+    background: rgba(228, 99, 66, 0.1);
+    border-radius: 4px;
+    padding: 2px 6px;
+}
+
+.wk-bankcard-picker-account {
+    font-size: 13px;
+    color: var(--wk-color-font-tip, #999);
+    font-family: "Courier New", monospace;
+}
+
+.wk-bankcard-picker-check {
+    width: 22px;
+    height: 22px;
+    color: #E46342;
+    margin-left: 12px;
+    flex-shrink: 0;
+}
+
+.wk-bankcard-picker-check svg {
+    width: 22px;
+    height: 22px;
+}
+
+.wk-bankcard-picker-cancel {
+    height: 54px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    color: var(--wk-color-font, #222);
+    background: #fff;
+    border-top: 8px solid #f5f5f5;
+    cursor: pointer;
 }
 
 .wk-withdraw-all-btn {

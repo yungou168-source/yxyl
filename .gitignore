@@ -3,6 +3,10 @@ node_modules/
 .pnp.js
 dist/
 dist-ele/
+apps/client-electron/dist2/
+apps/client-electron/dist_deploy/
+apps/client-electron/*.zip
+apps/client-electron/b64_script.txt
 build/
 .next/
 out/

@@ -27,6 +27,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.tempToRealUidMap = exports.profileManager = exports.profileWindows = void 0;
 exports.registerCreateProfileWindowFn = registerCreateProfileWindowFn;
 exports.registerRefreshTrayMenuFn = registerRefreshTrayMenuFn;
+exports.shouldSuppressWindowAllClosed = shouldSuppressWindowAllClosed;
 exports.registerProfileHandlers = registerProfileHandlers;
 exports.handleTempWindowClosed = handleTempWindowClosed;
 exports.cleanupProfileWindow = cleanupProfileWindow;
@@ -47,6 +48,17 @@ function registerRefreshTrayMenuFn(fn) {
 }
 /** 已打开的 profile 窗口映射：uid -> BrowserWindow */
 exports.profileWindows = new Map();
+let suppressWindowAllClosedUntil = 0;
+function shouldSuppressWindowAllClosed() {
+    return Date.now() < suppressWindowAllClosedUntil;
+}
+function closeWindowDirectly(win, options) {
+    win.__tsddAllowClose = true;
+    if (options === null || options === void 0 ? void 0 : options.suppressWindowAllClosed) {
+        suppressWindowAllClosedUntil = Date.now() + 1500;
+    }
+    win.close();
+}
 /** 获取当前有效的（非临时/非待删除）窗口数量 */
 function getActiveWindowCount() {
     let count = 0;
@@ -99,7 +111,7 @@ function registerProfileHandlers() {
     electron_1.ipcMain.handle("profile:remove", (_event, uid) => {
         const win = exports.profileWindows.get(uid);
         if (win && !win.isDestroyed()) {
-            win.close();
+            closeWindowDirectly(win);
         }
         exports.profileWindows.delete(uid);
         profileManager_1.profileManager.removeProfile(uid);
@@ -148,7 +160,9 @@ function registerProfileHandlers() {
     electron_1.ipcMain.handle("profile:close-window", (_event, uid) => {
         const win = exports.profileWindows.get(uid);
         if (win && !win.isDestroyed()) {
-            win.close();
+            closeWindowDirectly(win, {
+                suppressWindowAllClosed: uid.startsWith("__new__") && exports.tempToRealUidMap.has(uid),
+            });
         }
         exports.profileWindows.delete(uid);
     });
@@ -230,7 +244,7 @@ function registerProfileHandlers() {
                 const winToClose = currentWin;
                 setTimeout(() => {
                     if (winToClose && !winToClose.isDestroyed()) {
-                        winToClose.close();
+                        closeWindowDirectly(winToClose);
                     }
                 }, 100);
                 return { success: true };
@@ -243,7 +257,7 @@ function registerProfileHandlers() {
             const winToClose2 = currentWin;
             setTimeout(() => {
                 if (winToClose2 && !winToClose2.isDestroyed()) {
-                    winToClose2.close();
+                    closeWindowDirectly(winToClose2);
                 }
             }, 100);
             return { success: true };
@@ -276,7 +290,7 @@ function registerProfileHandlers() {
             const shouldQuit = exports.profileWindows.size <= 1;
             // 关闭窗口（下次打开时可从主进程恢复登录态）
             if (!currentWin.isDestroyed()) {
-                currentWin.close();
+                closeWindowDirectly(currentWin);
             }
             return { closed: true, shouldQuit };
         }
