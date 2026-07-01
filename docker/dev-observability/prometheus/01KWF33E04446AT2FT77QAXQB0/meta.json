@@ -1,0 +1,18 @@
+{
+	"ulid": "01KWF33E04446AT2FT77QAXQB0",
+	"minTime": 1782907202629,
+	"maxTime": 1782914400000,
+	"stats": {
+		"numSamples": 528000,
+		"numFloatSamples": 528000,
+		"numSeries": 1100,
+		"numChunks": 4402
+	},
+	"compaction": {
+		"level": 1,
+		"sources": [
+			"01KWF33E04446AT2FT77QAXQB0"
+		]
+	},
+	"version": 1
+}

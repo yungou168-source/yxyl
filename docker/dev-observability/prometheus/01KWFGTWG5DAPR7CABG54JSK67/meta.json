@@ -1,0 +1,18 @@
+{
+	"ulid": "01KWFGTWG5DAPR7CABG54JSK67",
+	"minTime": 1782921602628,
+	"maxTime": 1782928800000,
+	"stats": {
+		"numSamples": 528000,
+		"numFloatSamples": 528000,
+		"numSeries": 1100,
+		"numChunks": 4402
+	},
+	"compaction": {
+		"level": 1,
+		"sources": [
+			"01KWFGTWG5DAPR7CABG54JSK67"
+		]
+	},
+	"version": 1
+}
