@@ -1,7 +1,7 @@
 {
-	"ulid": "01KWF33E04446AT2FT77QAXQB0",
-	"minTime": 1782907202629,
-	"maxTime": 1782914400000,
+	"ulid": "01KWHNG505PPCR7810SPT341MN",
+	"minTime": 1782993602628,
+	"maxTime": 1783000800000,
 	"stats": {
 		"numSamples": 528000,
 		"numFloatSamples": 528000,
@@ -11,7 +11,7 @@
 	"compaction": {
 		"level": 1,
 		"sources": [
-			"01KWF33E04446AT2FT77QAXQB0"
+			"01KWHNG505PPCR7810SPT341MN"
 		]
 	},
 	"version": 1
