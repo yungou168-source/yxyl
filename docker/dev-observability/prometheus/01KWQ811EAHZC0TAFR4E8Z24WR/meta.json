@@ -1,0 +1,18 @@
+{
+	"ulid": "01KWQ811EAHZC0TAFR4E8Z24WR",
+	"minTime": 1783180802626,
+	"maxTime": 1783188000000,
+	"stats": {
+		"numSamples": 528480,
+		"numFloatSamples": 528480,
+		"numSeries": 1101,
+		"numChunks": 4406
+	},
+	"compaction": {
+		"level": 1,
+		"sources": [
+			"01KWQ811EAHZC0TAFR4E8Z24WR"
+		]
+	},
+	"version": 1
+}
