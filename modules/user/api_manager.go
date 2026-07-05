@@ -3048,7 +3048,7 @@ func getBankCardStatusName(status int) string {
 	if status == 1 {
 		return "正常"
 	}
-	return "正常"
+	return "禁用"
 }
 
 func getIsDefaultStr(isDefault int) string {
@@ -3346,7 +3346,7 @@ func (m *Manager) updateBankCard(c *wkhttp.Context) {
 		BranchName  string `json:"branch_name"`
 		Phone       string `json:"phone"`
 		IsDefault   int    `json:"is_default"`
-		Status      int    `json:"status"`
+		Status      *int   `json:"status"`
 	}
 	var req reqVO
 	if err := c.BindJSON(&req); err != nil {
@@ -3380,8 +3380,9 @@ func (m *Manager) updateBankCard(c *wkhttp.Context) {
 	card.BranchName = req.BranchName
 	card.Phone = req.Phone
 	card.IsDefault = req.IsDefault
-	if req.Status == 0 || req.Status == 1 {
-		card.Status = req.Status
+	if err := applyOptionalBankCardStatus(card, req.Status); err != nil {
+		c.ResponseError(err)
+		return
 	}
 	err = m.bankCardDB.Update(card)
 	if err != nil {
@@ -3390,6 +3391,17 @@ func (m *Manager) updateBankCard(c *wkhttp.Context) {
 		return
 	}
 	c.ResponseOK()
+}
+
+func applyOptionalBankCardStatus(card *BankCardModel, status *int) error {
+	if status == nil {
+		return nil
+	}
+	if *status != 0 && *status != 1 {
+		return errors.New("状态值错误，只能为0或1")
+	}
+	card.Status = *status
+	return nil
 }
 
 // deleteBankCard 删除银行卡（硬删除）

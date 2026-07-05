@@ -118,6 +118,33 @@ func TestUpdatePwd(t *testing.T) {
 	s.GetRoute().ServeHTTP(w, req)
 	assert.Equal(t, http.StatusOK, w.Code)
 }
+
+func TestApplyOptionalBankCardStatus(t *testing.T) {
+	card := &BankCardModel{Status: 1}
+
+	err := applyOptionalBankCardStatus(card, nil)
+	assert.NoError(t, err)
+	assert.Equal(t, 1, card.Status)
+
+	disabled := 0
+	err = applyOptionalBankCardStatus(card, &disabled)
+	assert.NoError(t, err)
+	assert.Equal(t, 0, card.Status)
+
+	enabled := 1
+	err = applyOptionalBankCardStatus(card, &enabled)
+	assert.NoError(t, err)
+	assert.Equal(t, 1, card.Status)
+
+	invalid := 2
+	err = applyOptionalBankCardStatus(card, &invalid)
+	assert.Error(t, err)
+	assert.Equal(t, 1, card.Status)
+
+	assert.Equal(t, "正常", getBankCardStatusName(1))
+	assert.Equal(t, "禁用", getBankCardStatusName(0))
+}
+
 func TestUserList(t *testing.T) {
 	s, ctx := testutil.NewTestServer()
 	m := NewManager(ctx)
