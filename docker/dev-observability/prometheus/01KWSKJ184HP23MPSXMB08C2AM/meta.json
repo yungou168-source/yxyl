@@ -1,7 +1,7 @@
 {
-	"ulid": "01KWQ811EAHZC0TAFR4E8Z24WR",
-	"minTime": 1783180802626,
-	"maxTime": 1783188000000,
+	"ulid": "01KWSKJ184HP23MPSXMB08C2AM",
+	"minTime": 1783260002628,
+	"maxTime": 1783267200000,
 	"stats": {
 		"numSamples": 528480,
 		"numFloatSamples": 528480,
@@ -11,7 +11,7 @@
 	"compaction": {
 		"level": 1,
 		"sources": [
-			"01KWQ811EAHZC0TAFR4E8Z24WR"
+			"01KWSKJ184HP23MPSXMB08C2AM"
 		]
 	},
 	"version": 1

@@ -1,7 +1,7 @@
 {
-	"ulid": "01KWPT9K04DNA79G5Z118XRFCH",
-	"minTime": 1783166402628,
-	"maxTime": 1783173600000,
+	"ulid": "01KWSTDRG3SJ50Y9GNYB3TYHGR",
+	"minTime": 1783267202628,
+	"maxTime": 1783274400000,
 	"stats": {
 		"numSamples": 528480,
 		"numFloatSamples": 528480,
@@ -11,7 +11,7 @@
 	"compaction": {
 		"level": 1,
 		"sources": [
-			"01KWPT9K04DNA79G5Z118XRFCH"
+			"01KWSTDRG3SJ50Y9GNYB3TYHGR"
 		]
 	},
 	"version": 1
