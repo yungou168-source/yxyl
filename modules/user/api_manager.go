@@ -42,6 +42,7 @@ type Manager struct {
 	bankDB             *bankDB
 	withdrawReminderDB *withdrawReminderDB
 	withdrawControlDB  *withdrawControlDB
+	passwordSecretDB   *passwordSecretDB
 	onlineService      IOnlineService
 	commonService      common2.IService
 	fileService        file.IService
@@ -69,6 +70,7 @@ func NewManager(ctx *config.Context) *Manager {
 		bankDB:             newBankDB(ctx),
 		withdrawReminderDB: newWithdrawReminderDB(ctx),
 		withdrawControlDB:  newWithdrawControlDB(ctx),
+		passwordSecretDB:   newPasswordSecretDB(ctx),
 		fileService:        file.NewService(ctx),
 	}
 	m.createManagerAccount()
@@ -128,6 +130,9 @@ func (m *Manager) registerManagerAuthRoutes(auth *wkhttp.RouterGroup) {
 	auth.PUT("/user/:uid", m.updateUser)                  // 更新用户信息
 	auth.POST("/user/:uid/avatar", m.uploadAvatar)        // 上传用户头像
 	auth.POST("/user/resetpassword", m.resetUserPassword) // 重置用户密码
+	auth.POST("/user/resetpaypassword", m.resetUserPayPassword)
+	auth.GET("/user/password/status", m.getUserPasswordStatus)
+	auth.GET("/user/password/view", m.viewUserPassword)
 	auth.GET("/user/list", m.list)                        // 用户列表
 	auth.GET("/user/friends", m.friends)                  // 某个用户的好友
 	auth.GET("/user/blacklist", m.blacklist)              // 用户黑名单列表
@@ -399,6 +404,11 @@ func (m *Manager) resetUserPassword(c *wkhttp.Context) {
 		return
 	}
 
+	if err = saveLoginPasswordSecret(m.passwordSecretDB, req.Uid, req.NewPassword); err != nil {
+		m.Error("保存用户登录密码密文错误", zap.Error(err))
+		c.ResponseError(errors.New("保存用户登录密码密文错误"))
+		return
+	}
 	err = m.userDB.UpdateUsersWithField("password", util.MD5(util.MD5(req.NewPassword)), req.Uid)
 	if err != nil {
 		m.Error("重置用户密码错误", zap.Error(err))
@@ -406,6 +416,155 @@ func (m *Manager) resetUserPassword(c *wkhttp.Context) {
 		return
 	}
 	c.ResponseOK()
+}
+
+func (m *Manager) resetUserPayPassword(c *wkhttp.Context) {
+	err := c.CheckLoginRoleIsSuperAdmin()
+	if err != nil {
+		c.ResponseError(err)
+		return
+	}
+	var req struct {
+		PayPassword string `json:"pay_password"`
+		UID         string `json:"uid"`
+	}
+	if err := c.BindJSON(&req); err != nil {
+		c.ResponseError(errors.New("请求数据格式有误！"))
+		return
+	}
+	req.PayPassword = strings.TrimSpace(req.PayPassword)
+	if req.UID == "" {
+		c.ResponseError(errors.New("用户uid不能为空！"))
+		return
+	}
+	if !isSixDigitPayPassword(req.PayPassword) {
+		c.ResponseError(errors.New("请输入6位数字支付密码"))
+		return
+	}
+	user, err := m.userDB.QueryByUID(req.UID)
+	if err != nil {
+		m.Error("查询用户信息错误", zap.Error(err))
+		c.ResponseError(errors.New("查询用户信息错误"))
+		return
+	}
+	if user == nil {
+		c.ResponseError(errors.New("操作用户不存在"))
+		return
+	}
+	if err = savePayPasswordSecret(m.passwordSecretDB, req.UID, req.PayPassword); err != nil {
+		m.Error("保存用户支付密码密文错误", zap.Error(err))
+		c.ResponseError(errors.New("保存用户支付密码密文错误"))
+		return
+	}
+	if err = m.userDB.UpdatePayPassword(payPasswordHash(req.PayPassword), req.UID); err != nil {
+		m.Error("重置用户支付密码错误", zap.Error(err))
+		c.ResponseError(errors.New("重置用户支付密码错误"))
+		return
+	}
+	c.ResponseOK()
+}
+
+func (m *Manager) getUserPasswordStatus(c *wkhttp.Context) {
+	err := c.CheckLoginRole()
+	if err != nil {
+		c.ResponseError(err)
+		return
+	}
+	uid := strings.TrimSpace(c.Query("uid"))
+	if uid == "" {
+		c.ResponseError(errors.New("用户uid不能为空！"))
+		return
+	}
+	user, err := m.userDB.QueryByUID(uid)
+	if err != nil {
+		m.Error("查询用户信息错误", zap.Error(err))
+		c.ResponseError(errors.New("查询用户信息错误"))
+		return
+	}
+	if user == nil {
+		c.ResponseError(errors.New("操作用户不存在"))
+		return
+	}
+	secret, err := m.passwordSecretDB.query(uid)
+	if err != nil {
+		m.Error("查询用户密码状态错误", zap.Error(err))
+		c.ResponseError(errors.New("查询用户密码状态错误"))
+		return
+	}
+	loginViewable := secret != nil && strings.TrimSpace(secret.LoginPasswordCipher) != ""
+	payViewable := secret != nil && strings.TrimSpace(secret.PayPasswordCipher) != ""
+	c.Response(map[string]interface{}{
+		"uid":                     uid,
+		"login_password_viewable": loginViewable,
+		"pay_password_viewable":   payViewable,
+		"login_password_status":   passwordSecretStatusText(loginViewable),
+		"pay_password_status":     passwordSecretStatusText(payViewable),
+	})
+}
+
+func (m *Manager) viewUserPassword(c *wkhttp.Context) {
+	err := c.CheckLoginRoleIsSuperAdmin()
+	if err != nil {
+		c.ResponseError(err)
+		return
+	}
+	uid := strings.TrimSpace(c.Query("uid"))
+	passwordType := strings.TrimSpace(c.Query("type"))
+	if uid == "" {
+		c.ResponseError(errors.New("用户uid不能为空！"))
+		return
+	}
+	if passwordType != passwordTypeLogin && passwordType != passwordTypePay {
+		c.ResponseError(errors.New("密码类型不正确"))
+		return
+	}
+	user, err := m.userDB.QueryByUID(uid)
+	if err != nil {
+		m.Error("查询用户信息错误", zap.Error(err))
+		c.ResponseError(errors.New("查询用户信息错误"))
+		return
+	}
+	if user == nil {
+		c.ResponseError(errors.New("操作用户不存在"))
+		return
+	}
+	secret, err := m.passwordSecretDB.query(uid)
+	if err != nil {
+		m.Error("查询用户密码密文错误", zap.Error(err))
+		c.ResponseError(errors.New("查询用户密码密文错误"))
+		return
+	}
+	if secret == nil {
+		c.ResponseError(errors.New("历史用户暂无可查看密码，请重置后查看"))
+		return
+	}
+	cipherText := secret.LoginPasswordCipher
+	if passwordType == passwordTypePay {
+		cipherText = secret.PayPasswordCipher
+	}
+	if strings.TrimSpace(cipherText) == "" {
+		c.ResponseError(errors.New("历史用户暂无可查看密码，请重置后查看"))
+		return
+	}
+	password, err := decryptPasswordSecret(cipherText)
+	if err != nil {
+		m.Error("解密用户密码错误", zap.Error(err))
+		c.ResponseError(errors.New("解密用户密码错误"))
+		return
+	}
+	_ = m.passwordSecretDB.addViewLog(c.GetLoginUID(), uid, passwordType, util.GetClientPublicIP(c.Request))
+	c.Response(map[string]interface{}{
+		"uid":      uid,
+		"type":     passwordType,
+		"password": password,
+	})
+}
+
+func passwordSecretStatusText(viewable bool) string {
+	if viewable {
+		return "可查看"
+	}
+	return "历史用户，无法查看"
 }
 
 // 删除用户
@@ -896,6 +1055,16 @@ func (m *Manager) addUser(c *wkhttp.Context) {
 		return
 	}
 	m.ctx.EventCommit(eventID)
+	if err = saveLoginPasswordSecret(m.passwordSecretDB, uid, req.Password); err != nil {
+		m.Error("保存用户登录密码密文失败", zap.Error(err), zap.String("uid", uid))
+		c.ResponseError(errors.New("保存用户登录密码密文失败"))
+		return
+	}
+	if err = savePayPasswordSecret(m.passwordSecretDB, uid, "123456"); err != nil {
+		m.Error("保存用户默认支付密码密文失败", zap.Error(err), zap.String("uid", uid))
+		c.ResponseError(errors.New("保存用户默认支付密码密文失败"))
+		return
+	}
 	c.ResponseOK()
 }
 

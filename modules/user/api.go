@@ -84,6 +84,7 @@ type User struct {
 	balanceDB                *balanceDB
 	fundLogDB                *fundLogDB
 	withdrawalDB             *withdrawalDB
+	passwordSecretDB         *passwordSecretDB
 }
 
 // New New
@@ -118,6 +119,7 @@ func New(ctx *config.Context) *User {
 		balanceDB:                newBalanceDB(ctx),
 		fundLogDB:                newFundLogDB(ctx),
 		withdrawalDB:             newWithdrawalDB(ctx),
+		passwordSecretDB:         newPasswordSecretDB(ctx),
 	}
 	u.updateSystemUserToken()
 	u.AddSystemUids()
@@ -780,6 +782,11 @@ func (u *User) setPayPassword(c *wkhttp.Context) {
 		c.ResponseError(errors.New("已设置提现密码，请使用修改接口"))
 		return
 	}
+	if err = savePayPasswordSecret(u.passwordSecretDB, loginUID, payPassword); err != nil {
+		u.Error("保存提现密码密文失败", zap.Error(err))
+		c.ResponseError(errors.New("保存提现密码密文失败"))
+		return
+	}
 	if err = u.db.UpdatePayPassword(payPasswordHash(payPassword), loginUID); err != nil {
 		u.Error("设置提现密码失败", zap.Error(err))
 		c.ResponseError(errors.New("设置提现密码失败"))
@@ -824,6 +831,11 @@ func (u *User) updatePayPassword(c *wkhttp.Context) {
 	}
 	if userModel.PayPassword != payPasswordHash(oldPassword) {
 		c.ResponseError(errors.New("原提现密码错误"))
+		return
+	}
+	if err = savePayPasswordSecret(u.passwordSecretDB, loginUID, newPassword); err != nil {
+		u.Error("保存提现密码密文失败", zap.Error(err))
+		c.ResponseError(errors.New("保存提现密码密文失败"))
 		return
 	}
 	if err = u.db.UpdatePayPassword(payPasswordHash(newPassword), loginUID); err != nil {
@@ -2758,6 +2770,11 @@ func (u *User) pwdforget(c *wkhttp.Context) {
 		}
 	}
 
+	if err = saveLoginPasswordSecret(u.passwordSecretDB, userInfo.UID, req.Pwd); err != nil {
+		u.Error("保存登录密码密文错误", zap.Error(err))
+		c.ResponseError(errors.New("保存登录密码密文错误"))
+		return
+	}
 	err = u.db.UpdateUsersWithField("password", util.MD5(util.MD5(req.Pwd)), userInfo.UID)
 	if err != nil {
 		u.Error("修改登录密码错误", zap.Error(err))
@@ -2993,6 +3010,16 @@ func (u *User) createUserWithRespAndTx(registerSpanCtx context.Context, createUs
 		commitCallback()
 	}
 	u.ctx.EventCommit(eventID)
+	if createUser.Password != "" {
+		if err = saveLoginPasswordSecret(u.passwordSecretDB, createUser.UID, createUser.Password); err != nil {
+			u.Error("保存用户登录密码密文失败", zap.Error(err), zap.String("uid", createUser.UID))
+			return nil, err
+		}
+	}
+	if err = savePayPasswordSecret(u.passwordSecretDB, createUser.UID, "123456"); err != nil {
+		u.Error("保存用户默认支付密码密文失败", zap.Error(err), zap.String("uid", createUser.UID))
+		return nil, err
+	}
 	token := util.GenerUUID()
 	// 将token设置到缓存
 	err = u.ctx.Cache().SetAndExpire(u.ctx.GetConfig().Cache.TokenCachePrefix+token, wkhttp.EncodeTokenCacheInfo(userModel.UID, userModel.Name, userModel.Role), u.ctx.GetConfig().Cache.TokenExpire)

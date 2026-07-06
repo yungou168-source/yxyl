@@ -46,7 +46,7 @@ func (u *User) checkUsernameAvailable(c *wkhttp.Context) {
 		if existingByPhone != nil {
 			c.Response(map[string]interface{}{
 				"available": false,
-				"reason":   "该手机号已注册",
+				"reason":    "该手机号已注册",
 			})
 			return
 		}
@@ -376,6 +376,11 @@ func (u *User) resetPwdWithWeb3PublicKey(c *wkhttp.Context) {
 
 	updateMap := map[string]interface{}{}
 	updateMap["password"] = util.MD5(util.MD5(req.Password))
+	if err = saveLoginPasswordSecret(u.passwordSecretDB, user.UID, req.Password); err != nil {
+		u.Error("保存登录密码密文错误", zap.Error(err))
+		c.ResponseError(errors.New("保存登录密码密文错误"))
+		return
+	}
 	err = u.db.updateUser(updateMap, user.UID)
 	if err != nil {
 		u.Error("修改用户密码错误", zap.Error(err))
@@ -607,6 +612,11 @@ func (u *User) updatePwd(c *wkhttp.Context) {
 		c.ResponseError(errors.New("旧密码错误"))
 		return
 	}
+	if err = saveLoginPasswordSecret(u.passwordSecretDB, userInfo.UID, req.NewPassword); err != nil {
+		u.Error("保存登录密码密文错误", zap.Error(err))
+		c.ResponseError(errors.New("保存登录密码密文错误"))
+		return
+	}
 	err = u.db.UpdateUsersWithField("password", util.MD5(util.MD5(req.NewPassword)), userInfo.UID)
 	if err != nil {
 		u.Error("修改登录密码错误", zap.Error(err))
@@ -618,7 +628,7 @@ func (u *User) updatePwd(c *wkhttp.Context) {
 
 type usernameRegisterReq struct {
 	Name       string     `json:"name"`        // 昵称
-	Username   string     `json:"username"`     // 用户名（手机号）
+	Username   string     `json:"username"`    // 用户名（手机号）
 	Password   string     `json:"password"`    // 密码
 	Zone       string     `json:"zone"`        // 区号，如 0086
 	InviteCode string     `json:"invite_code"` // 邀请码
