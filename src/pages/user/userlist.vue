@@ -10,10 +10,10 @@
         <div class="flex items-center h-50px">
           <el-form inline>
             <el-form-item class="mb-0 !mr-16px">
-              <el-input v-model="queryFrom.keyword" placeholder="uid/手机号/用户名" clearable />
+              <el-input v-model="queryFrom.keyword" placeholder="姓名/昵称/UID/手机号/短号" clearable @keyup.enter="onSearch" />
             </el-form-item>
             <el-form-item class="mb-0 !mr-0">
-              <el-button type="primary" @click="getUserList">查询</el-button>
+              <el-button type="primary" @click="onSearch">查询</el-button>
             </el-form-item>
           </el-form>
         </div>
@@ -337,11 +337,17 @@ const queryFrom = reactive({
 
 const getUserList = (showLoading = true) => {
   if (showLoading) loadTable.value = true;
+  queryFrom.keyword = queryFrom.keyword.trim();
   userListGet(queryFrom).then((res: any) => {
     if (showLoading) loadTable.value = false;
     tableData.value = res.list;
     total.value = res.count;
   });
+};
+
+const onSearch = () => {
+  queryFrom.page_index = 1;
+  getUserList();
 };
 
 // 分页page-size

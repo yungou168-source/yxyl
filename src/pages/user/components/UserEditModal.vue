@@ -41,6 +41,24 @@
       <el-form-item label="昵称" prop="name">
         <el-input v-model="form.name" placeholder="请输入昵称" maxlength="20" show-word-limit />
       </el-form-item>
+      <el-form-item label="登录密码">
+        <div class="password-row">
+          <el-tag :type="passwordStatus.login_password_viewable ? 'success' : 'info'" size="small">
+            {{ passwordStatus.login_password_status }}
+          </el-tag>
+          <el-button size="small" :disabled="!passwordStatus.login_password_viewable" @click="onViewPassword('login')">查看</el-button>
+          <el-button size="small" type="primary" @click="onResetLoginPassword">重置</el-button>
+        </div>
+      </el-form-item>
+      <el-form-item label="支付密码">
+        <div class="password-row">
+          <el-tag :type="passwordStatus.pay_password_viewable ? 'success' : 'info'" size="small">
+            {{ passwordStatus.pay_password_status }}
+          </el-tag>
+          <el-button size="small" :disabled="!passwordStatus.pay_password_viewable" @click="onViewPassword('pay')">查看</el-button>
+          <el-button size="small" type="primary" @click="onResetPayPassword">重置</el-button>
+        </div>
+      </el-form-item>
     </el-form>
     <template #footer>
       <el-space>
@@ -53,8 +71,8 @@
 
 <script lang="ts" setup>
 import { ref, reactive, computed, watch } from 'vue';
-import { ElMessage } from 'element-plus';
-import { userUpdate, userAvatarUpload } from '@/api/user';
+import { ElMessage, ElMessageBox } from 'element-plus';
+import { userUpdate, userAvatarUpload, userPasswordStatus, userPasswordView, userResetPassword, userResetPayPassword } from '@/api/user';
 import { BU_DOU_CONFIG } from '@/config';
 import { useUserStore } from '@/stores/modules/user';
 import { feileGet } from '@/api/file';
@@ -86,6 +104,13 @@ const form = reactive({
   name: ''
 });
 
+const passwordStatus = reactive({
+  login_password_viewable: false,
+  pay_password_viewable: false,
+  login_password_status: '历史用户，无法查看',
+  pay_password_status: '历史用户，无法查看'
+});
+
 const rules = {
   name: [{ required: true, message: '请输入昵称', trigger: 'blur' }]
 };
@@ -103,9 +128,23 @@ watch(
     if (val) {
       form.name = props.name;
       isUploadAvatar.value = props.isUploadAvatar;
+      loadPasswordStatus();
     }
   }
 );
+
+const loadPasswordStatus = async () => {
+  if (!props.uid) return;
+  try {
+    const res = (await userPasswordStatus({ uid: props.uid })) as any;
+    passwordStatus.login_password_viewable = !!res.login_password_viewable;
+    passwordStatus.pay_password_viewable = !!res.pay_password_viewable;
+    passwordStatus.login_password_status = res.login_password_status || '历史用户，无法查看';
+    passwordStatus.pay_password_status = res.pay_password_status || '历史用户，无法查看';
+  } catch (err: any) {
+    ElMessage.error(err.msg || '获取密码状态失败');
+  }
+};
 
 const beforeUploadFile = async (rawFile: any) => {
   const fileData = {
@@ -159,6 +198,68 @@ const onSubmit = async () => {
   }
 };
 
+const onViewPassword = async (type: 'login' | 'pay') => {
+  try {
+    const res = (await userPasswordView({ uid: props.uid, type })) as any;
+    const title = type === 'login' ? '登录密码' : '支付密码';
+    await ElMessageBox.alert(res.password || '', title, {
+      confirmButtonText: '知道了',
+      closeOnClickModal: false
+    });
+  } catch (err: any) {
+    ElMessage.error(err.msg || '查看密码失败');
+  }
+};
+
+const onResetLoginPassword = async () => {
+  try {
+    const { value } = await ElMessageBox.prompt('请输入新的登录密码', '重置登录密码', {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      inputType: 'password',
+      inputValidator: (value: string) => {
+        if (!value || value.length < 6) return '登录密码长度不能少于6位';
+        return true;
+      },
+      closeOnClickModal: false
+    });
+    await userResetPassword({
+      uid: props.uid,
+      new_password: value,
+      new_password_confirmation: value
+    });
+    ElMessage.success('登录密码重置成功');
+    await loadPasswordStatus();
+  } catch (err: any) {
+    if (err !== 'cancel' && err !== 'close') {
+      ElMessage.error(err.msg || '登录密码重置失败');
+    }
+  }
+};
+
+const onResetPayPassword = async () => {
+  try {
+    const { value } = await ElMessageBox.prompt('请输入6位数字支付密码', '重置支付密码', {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      inputType: 'password',
+      inputPattern: /^\d{6}$/,
+      inputErrorMessage: '请输入6位数字支付密码',
+      closeOnClickModal: false
+    });
+    await userResetPayPassword({
+      uid: props.uid,
+      pay_password: value
+    });
+    ElMessage.success('支付密码重置成功');
+    await loadPasswordStatus();
+  } catch (err: any) {
+    if (err !== 'cancel' && err !== 'close') {
+      ElMessage.error(err.msg || '支付密码重置失败');
+    }
+  }
+};
+
 const onClose = () => {
   emit('update:value', false);
 };
@@ -183,6 +284,12 @@ const onClose = () => {
   color: #999;
   line-height: 1.4;
   margin-top: 4px;
+}
+.password-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
 }
 .mt-8px {
   margin-top: 8px;

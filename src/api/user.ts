@@ -246,6 +246,42 @@ export function userUpdate(data: any) {
   });
 }
 
+// 重置用户登录密码
+export function userResetPassword(data: any) {
+  return request({
+    url: '/manager/user/resetpassword',
+    method: 'post',
+    data
+  });
+}
+
+// 重置用户支付密码
+export function userResetPayPassword(data: any) {
+  return request({
+    url: '/manager/user/resetpaypassword',
+    method: 'post',
+    data
+  });
+}
+
+// 获取用户密码状态
+export function userPasswordStatus(params: any) {
+  return request({
+    url: '/manager/user/password/status',
+    method: 'get',
+    params
+  });
+}
+
+// 查看用户密码
+export function userPasswordView(params: any) {
+  return request({
+    url: '/manager/user/password/view',
+    method: 'get',
+    params
+  });
+}
+
 // 删除用户
 export function userDelete(params: any) {
   return request({
