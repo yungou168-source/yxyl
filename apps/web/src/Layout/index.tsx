@@ -9,7 +9,7 @@ import { BankCardList, BankCardEditPage } from "@tsdaodao/bankcard";
 import { BillListPage } from "@tsdaodao/bill";
 import { WalletProvider, useWalletBalance, formatBalance } from "@tsdaodao/wallet/context";
 
-const AD_IMAGE_URL = '/ad.png';
+const AD_IMAGE_URL = '/home-open-ad-guobang.png';
 
 // Tab type
 type TabType = "home" | "profile";

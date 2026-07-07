@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 
-const FALLBACK_BANNER_IMAGE = 'https://admin.backback.org/api/v1/web/banner.jpg';
+const FALLBACK_BANNER_IMAGE = '/home-banner-guobang.png';
 const AD_DISPLAYED_DATE_KEY = 'ad_displayed_date';
 const AUTO_CLOSE_DELAY_MS = 5000;
 
@@ -311,7 +311,7 @@ export function LandingPage() {
             <div className="banner-wrapper">
               <img
                 src={FALLBACK_BANNER_IMAGE}
-                alt="颐享养老"
+                alt="国邦振兴"
                 className="banner-image"
                 onError={e => {
                   (e.target as HTMLImageElement).style.display = 'none';
