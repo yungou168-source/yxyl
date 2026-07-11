@@ -1,0 +1,18 @@
+{
+	"ulid": "01KX98T2EBWDX241KXNY0RR8Q0",
+	"minTime": 1783785602626,
+	"maxTime": 1783792800000,
+	"stats": {
+		"numSamples": 528480,
+		"numFloatSamples": 528480,
+		"numSeries": 1101,
+		"numChunks": 4406
+	},
+	"compaction": {
+		"level": 1,
+		"sources": [
+			"01KX98T2EBWDX241KXNY0RR8Q0"
+		]
+	},
+	"version": 1
+}
