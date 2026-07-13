@@ -1,0 +1,18 @@
+{
+	"ulid": "01KXDZW203KQB6SS62GQ40D0PB",
+	"minTime": 1783944002628,
+	"maxTime": 1783951200000,
+	"stats": {
+		"numSamples": 528480,
+		"numFloatSamples": 528480,
+		"numSeries": 1101,
+		"numChunks": 4406
+	},
+	"compaction": {
+		"level": 1,
+		"sources": [
+			"01KXDZW203KQB6SS62GQ40D0PB"
+		]
+	},
+	"version": 1
+}

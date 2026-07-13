@@ -1,0 +1,18 @@
+{
+	"ulid": "01KXEDKGEA45Q2PF3K65Z3S2T1",
+	"minTime": 1783958402626,
+	"maxTime": 1783965600000,
+	"stats": {
+		"numSamples": 528480,
+		"numFloatSamples": 528480,
+		"numSeries": 1101,
+		"numChunks": 4406
+	},
+	"compaction": {
+		"level": 1,
+		"sources": [
+			"01KXEDKGEA45Q2PF3K65Z3S2T1"
+		]
+	},
+	"version": 1
+}
