@@ -339,7 +339,7 @@ class Login extends Component<LoginProps, LoginState> {
                                 (e.target as HTMLImageElement).style.display = 'none';
                             }} />
                         </div>
-                        <div className="wk-login-panel-title">颐享养老</div>
+                        <div className="wk-login-panel-title">国邦振兴</div>
                         <div className="wk-login-panel-form">
                             <div className="wk-login-form-group">
                                 <div className="wk-login-input-wrapper">

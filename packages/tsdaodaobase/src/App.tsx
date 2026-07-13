@@ -35,7 +35,7 @@ export enum ThemeMode {
   dark,
 }
 export class WKConfig {
-  appName: string = "颐享养老";
+  appName: string = "国邦振兴";
   appVersion: string = "0.0.0"; // app版本
   themeColor: string = "#E46342"; // 主题颜色
   showQRCodeLogin: boolean = true; // 是否显示扫码登录入口
