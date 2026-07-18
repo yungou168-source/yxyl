@@ -3927,37 +3927,9 @@ func (m *Manager) updateBankCardUser(c *wkhttp.Context) {
 	c.ResponseOK()
 }
 
-// deleteBankCardUser 用户端-删除银行卡
+// deleteBankCardUser 用户端银行卡不得自行删除。保留路由以拦截旧客户端和直接请求。
 func (m *Manager) deleteBankCardUser(c *wkhttp.Context) {
-	uid := c.GetLoginUID()
-	idStr := c.Param("id")
-	id, _ := strconv.ParseInt(idStr, 10, 64)
-	if id <= 0 {
-		c.ResponseError(errors.New("银行卡ID不能为空"))
-		return
-	}
-	card, err := m.bankCardDB.QueryByIdSimple(id)
-	if err != nil {
-		m.Error("查询银行卡信息错误", zap.Error(err))
-		c.ResponseError(errors.New("查询银行卡信息错误"))
-		return
-	}
-	if card == nil {
-		c.ResponseError(errors.New("银行卡不存在"))
-		return
-	}
-	// 只能删除自己的银行卡
-	if card.UID != uid {
-		c.ResponseError(errors.New("无权操作此银行卡"))
-		return
-	}
-	err = m.bankCardDB.Delete(id)
-	if err != nil {
-		m.Error("删除银行卡错误", zap.Error(err))
-		c.ResponseError(errors.New("删除银行卡错误"))
-		return
-	}
-	c.ResponseOK()
+	c.ResponseError(errors.New("银行卡仅可由后台管理员删除"))
 }
 
 // setDefaultBankCardUser 用户端-设为默认银行卡
