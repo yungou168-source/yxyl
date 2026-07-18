@@ -26,16 +26,6 @@ export class BankCardListVM extends ProviderListener {
         }
     }
 
-    async deleteBankCard(bankCard: BankCard) {
-        try {
-            await WKApp.dataSource.bankCardDataSource.bankCardDelete(bankCard.id);
-            Toast.success("删除成功");
-            await this.loadBankCards();
-        } catch (err: any) {
-            Toast.error(err?.msg || err?.message || String(err) || "删除失败");
-        }
-    }
-
     async setDefaultBankCard(bankCard: BankCard) {
         if (bankCard.isDefault) {
             return;

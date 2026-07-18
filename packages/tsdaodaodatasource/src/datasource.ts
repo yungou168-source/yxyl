@@ -461,10 +461,6 @@ export class BankCardDataSource implements IBankCardDataSource {
         return WKApp.apiClient.put(`user/bankcard/update`, { id, ...data })
     }
 
-    async bankCardDelete(id: number): Promise<void> {
-        return WKApp.apiClient.delete(`user/bankcard/${id}`)
-    }
-
     async bankCardSetDefault(id: number): Promise<void> {
         return WKApp.apiClient.put(`user/bankcard/${id}/default`)
     }

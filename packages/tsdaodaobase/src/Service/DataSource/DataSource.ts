@@ -205,7 +205,6 @@ export interface IBankCardDataSource {
         phone?: string
         isDefault?: boolean
     }): Promise<void>
-    bankCardDelete(id: number): Promise<void>
     bankCardSetDefault(id: number): Promise<void>
 }
 

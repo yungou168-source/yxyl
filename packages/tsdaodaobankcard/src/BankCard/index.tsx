@@ -392,20 +392,6 @@ export class BankCardList extends Component<BankCardListProps, AddBankCardModalS
                                                     设为默认
                                                 </div>
                                             )}
-                                            <div
-                                                className="wk-bankcard-item-action-btn wk-bankcard-item-action-delete"
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    this.showConfirm(
-                                                        "删除银行卡",
-                                                        `确定删除「${bankCard.bankName}」(${this.maskBankAccount(bankCard.bankAccount)})？`,
-                                                        () => { this.closeConfirm(); this.vm.deleteBankCard(bankCard).then(() => this.forceUpdate()); },
-                                                        true
-                                                    );
-                                                }}
-                                            >
-                                                删除
-                                            </div>
                                         </div>
                                     </div>
                                 </div>
