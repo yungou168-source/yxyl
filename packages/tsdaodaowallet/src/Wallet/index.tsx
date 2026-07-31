@@ -920,23 +920,23 @@ export class UpdatePasswordPage extends Component<UpdatePasswordPageProps, {
         const { oldPassword, newPassword, confirmPassword } = this.state;
 
         if (!oldPassword) {
-            Toast.error("请输入旧密码");
+            Toast.error("请输入旧登录密码");
             return;
         }
         if (!newPassword) {
-            Toast.error("请输入新密码");
+            Toast.error("请输入新登录密码");
             return;
         }
         if (newPassword.length < 6) {
-            Toast.error("新密码长度不能少于6位");
+            Toast.error("新登录密码长度不能少于6位");
             return;
         }
         if (newPassword !== confirmPassword) {
-            Toast.error("两次输入的新密码不一致");
+            Toast.error("两次输入的新登录密码不一致");
             return;
         }
         if (oldPassword === newPassword) {
-            Toast.error("新密码不能与旧密码相同");
+            Toast.error("新登录密码不能与旧登录密码相同");
             return;
         }
 
@@ -946,10 +946,10 @@ export class UpdatePasswordPage extends Component<UpdatePasswordPageProps, {
                 password: oldPassword,
                 new_password: newPassword,
             });
-            Toast.success("密码修改成功");
+            Toast.success("登录密码修改成功");
             this.props.onBack();
         } catch (err: any) {
-            Toast.error(err?.msg || err?.message || String(err) || "密码修改失败，请检查旧密码是否正确");
+            Toast.error(err?.msg || err?.message || String(err) || "登录密码修改失败，请检查旧登录密码是否正确");
         } finally {
             this.setState({ loading: false });
         }
@@ -971,19 +971,19 @@ export class UpdatePasswordPage extends Component<UpdatePasswordPageProps, {
                     }}>
                         <BackIcon />
                     </div>
-                    <div className="wk-wallet-header-title">修改密码</div>
+                    <div className="wk-wallet-header-title">修改登录密码</div>
                     <div className="wk-wallet-header-right"></div>
                 </div>
 
                 <div className="wk-updatepwd-content">
                     <div className="wk-updatepwd-form">
                         <div className="wk-updatepwd-item">
-                            <div className="wk-updatepwd-label">旧密码</div>
+                            <div className="wk-updatepwd-label">旧登录密码</div>
                             <div className="wk-updatepwd-input-wrap">
                                 <input
                                     type="password"
                                     className="wk-updatepwd-input"
-                                    placeholder="请输入旧密码"
+                                    placeholder="请输入旧登录密码"
                                     value={oldPassword}
                                     onChange={(e) => this.setState({ oldPassword: e.target.value })}
                                     autoComplete="current-password"
@@ -991,12 +991,12 @@ export class UpdatePasswordPage extends Component<UpdatePasswordPageProps, {
                             </div>
                         </div>
                         <div className="wk-updatepwd-item">
-                            <div className="wk-updatepwd-label">新密码</div>
+                            <div className="wk-updatepwd-label">新登录密码</div>
                             <div className="wk-updatepwd-input-wrap">
                                 <input
                                     type="password"
                                     className="wk-updatepwd-input"
-                                    placeholder="请输入新密码（至少6位）"
+                                    placeholder="请输入新登录密码（至少6位）"
                                     value={newPassword}
                                     onChange={(e) => this.setState({ newPassword: e.target.value })}
                                     autoComplete="new-password"
@@ -1004,12 +1004,12 @@ export class UpdatePasswordPage extends Component<UpdatePasswordPageProps, {
                             </div>
                         </div>
                         <div className="wk-updatepwd-item">
-                            <div className="wk-updatepwd-label">确认密码</div>
+                            <div className="wk-updatepwd-label">确认新登录密码</div>
                             <div className="wk-updatepwd-input-wrap">
                                 <input
                                     type="password"
                                     className="wk-updatepwd-input"
-                                    placeholder="请再次输入新密码"
+                                    placeholder="请再次输入新登录密码"
                                     value={confirmPassword}
                                     onChange={(e) => this.setState({ confirmPassword: e.target.value })}
                                     autoComplete="new-password"
@@ -1019,7 +1019,7 @@ export class UpdatePasswordPage extends Component<UpdatePasswordPageProps, {
                     </div>
 
                     <div className="wk-updatepwd-tip">
-                        密码长度至少6位，建议使用字母、数字组合
+                        登录密码长度至少6位，建议使用字母、数字组合
                     </div>
 
                     <div
@@ -1044,6 +1044,10 @@ export class UpdatePayPasswordPage extends Component<UpdatePayPasswordPageProps,
     newPassword: string;
     confirmPassword: string;
     loading: boolean;
+    statusLoading: boolean;
+    statusError: boolean;
+    passwordSet: boolean;
+    isDefaultPassword: boolean;
 }> {
     constructor(props: UpdatePayPasswordPageProps) {
         super(props);
@@ -1052,13 +1056,37 @@ export class UpdatePayPasswordPage extends Component<UpdatePayPasswordPageProps,
             newPassword: "",
             confirmPassword: "",
             loading: false,
+            statusLoading: true,
+            statusError: false,
+            passwordSet: true,
+            isDefaultPassword: false,
         };
     }
 
-    private handleSubmit = async () => {
-        const { oldPassword, newPassword, confirmPassword } = this.state;
+    componentDidMount() {
+        this.loadPayPasswordStatus();
+    }
 
-        if (!oldPassword) {
+    private loadPayPasswordStatus = async () => {
+        this.setState({ statusLoading: true, statusError: false });
+        try {
+            const resp: any = await WKApp.apiClient.get("user/paypassword/status");
+            const passwordSet = resp?.set === true || resp?.set === 1;
+            const isDefaultPassword = resp?.is_default === true || resp?.is_default === 1;
+            this.setState({ passwordSet, isDefaultPassword, statusLoading: false, statusError: false });
+        } catch (err: any) {
+            this.setState({ statusLoading: false, statusError: true });
+            Toast.error(err?.msg || err?.message || "提现密码状态读取失败，请返回后重试");
+        }
+    };
+
+    private handleSubmit = async () => {
+        const { oldPassword, newPassword, confirmPassword, passwordSet, statusLoading, statusError } = this.state;
+
+        if (statusLoading || statusError) {
+            return;
+        }
+        if (passwordSet && !oldPassword) {
             Toast.error("请输入旧提现密码");
             return;
         }
@@ -1081,32 +1109,37 @@ export class UpdatePayPasswordPage extends Component<UpdatePayPasswordPageProps,
             Toast.error("两次输入的新提现密码不一致");
             return;
         }
-        if (oldPassword === newPassword) {
+        if (passwordSet && oldPassword === newPassword) {
             Toast.error("新提现密码不能与旧提现密码相同");
             return;
         }
 
         this.setState({ loading: true });
         try {
-            await WKApp.apiClient.put("user/paypassword/update", {
-                old_password: oldPassword,
-                new_password: newPassword,
-            });
-            Toast.success("提现密码修改成功");
+            if (passwordSet) {
+                await WKApp.apiClient.put("user/paypassword/update", {
+                    old_password: oldPassword,
+                    new_password: newPassword,
+                });
+            } else {
+                await WKApp.apiClient.post("user/paypassword/set", {
+                    pay_password: newPassword,
+                });
+            }
+            Toast.success(passwordSet ? "提现密码修改成功" : "提现密码设置成功");
             WKApp.loginInfo.payPasswordChanged = 1;
             WKApp.loginInfo.save();
             this.props.onBack();
         } catch (err: any) {
-            Toast.error(err?.msg || err?.message || String(err) || "提现密码修改失败，请检查旧密码是否正确");
+            Toast.error(err?.msg || err?.message || String(err) || "提现密码修改失败，请检查旧提现密码是否正确");
         } finally {
             this.setState({ loading: false });
         }
     };
 
     render(): ReactNode {
-        const { oldPassword, newPassword, confirmPassword, loading } = this.state;
-        const payPwdChanged = WKApp.loginInfo.payPasswordChanged === 1;
-        const isValid = oldPassword && newPassword && newPassword.length === 6 && newPassword === confirmPassword;
+        const { oldPassword, newPassword, confirmPassword, loading, statusLoading, statusError, passwordSet, isDefaultPassword } = this.state;
+        const isValid = !statusLoading && !statusError && (!passwordSet || !!oldPassword) && newPassword.length === 6 && newPassword === confirmPassword;
 
         return (
             <div className="wk-wallet">
@@ -1120,37 +1153,54 @@ export class UpdatePayPasswordPage extends Component<UpdatePayPasswordPageProps,
                     }}>
                         <BackIcon />
                     </div>
-                    <div className="wk-wallet-header-title">{payPwdChanged ? "修改提现密码" : "设置提现密码"}</div>
+                    <div className="wk-wallet-header-title">{passwordSet ? "修改提现密码" : "设置提现密码"}</div>
                     <div className="wk-wallet-header-right"></div>
                 </div>
 
                 <div className="wk-updatepwd-content">
-                    {!payPwdChanged && (
+                    {statusLoading && (
+                        <div className="wk-updatepwd-tip">
+                            正在读取提现密码状态...
+                        </div>
+                    )}
+                    {!statusLoading && statusError && (
+                        <div className="wk-updatepwd-tip">
+                            提现密码状态读取失败，请返回后重试
+                        </div>
+                    )}
+                    {!statusLoading && !statusError && !passwordSet && (
+                        <div className="wk-updatepwd-tip">
+                            请设置6位数字提现密码
+                        </div>
+                    )}
+                    {!statusLoading && !statusError && passwordSet && isDefaultPassword && (
                         <div className="wk-updatepwd-tip">
                             初始提现密码: 123456
                         </div>
                     )}
-                    {payPwdChanged && (
+                    {!statusLoading && !statusError && passwordSet && !isDefaultPassword && (
                         <div className="wk-updatepwd-tip">
-                            修改提现密码请联系客服
+                            请输入当前提现密码进行修改
                         </div>
                     )}
 
                     <div className="wk-updatepwd-form">
-                        <div className="wk-updatepwd-item">
-                            <div className="wk-updatepwd-label">旧提现密码</div>
-                            <div className="wk-updatepwd-input-wrap">
-                                <input
-                                    type="password"
-                                    className="wk-updatepwd-input"
-                                    placeholder="请输入旧提现密码"
-                                    value={oldPassword}
-                                    onChange={(e) => this.setState({ oldPassword: e.target.value })}
-                                    autoComplete="current-password"
-                                    maxLength={6}
-                                />
+                        {passwordSet && (
+                            <div className="wk-updatepwd-item">
+                                <div className="wk-updatepwd-label">旧提现密码</div>
+                                <div className="wk-updatepwd-input-wrap">
+                                    <input
+                                        type="password"
+                                        className="wk-updatepwd-input"
+                                        placeholder="请输入旧提现密码"
+                                        value={oldPassword}
+                                        onChange={(e) => this.setState({ oldPassword: e.target.value })}
+                                        autoComplete="current-password"
+                                        maxLength={6}
+                                    />
+                                </div>
                             </div>
-                        </div>
+                        )}
                         <div className="wk-updatepwd-item">
                             <div className="wk-updatepwd-label">新提现密码</div>
                             <div className="wk-updatepwd-input-wrap">

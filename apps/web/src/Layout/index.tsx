@@ -304,7 +304,7 @@ function ProfilePage({ onLogout }: { onLogout: () => void }) {
               <path d="M7 11V7a5 5 0 0 1 10 0v4" />
             </svg>
           </div>
-          <span className="profile-menu-item-label">修改密码</span>
+          <span className="profile-menu-item-label">修改登录密码</span>
           <div className="profile-menu-item-arrow">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <polyline points="9 18 15 12 9 6"/>
