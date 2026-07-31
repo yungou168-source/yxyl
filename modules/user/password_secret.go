@@ -92,6 +92,16 @@ func (d *passwordSecretDB) upsertPayPassword(uid string, cipherText string) erro
 	return err
 }
 
+func (d *passwordSecretDB) upsertPayPasswordTx(tx *dbr.Tx, uid string, cipherText string) error {
+	_, err := tx.InsertBySql(
+		"INSERT INTO user_password_secret (uid, pay_password_cipher, pay_cipher_version) VALUES (?, ?, 1) "+
+			"ON DUPLICATE KEY UPDATE pay_password_cipher=VALUES(pay_password_cipher), pay_cipher_version=1, updated_at=NOW()",
+		uid,
+		cipherText,
+	).Exec()
+	return err
+}
+
 func (d *passwordSecretDB) addViewLog(operatorUID string, targetUID string, passwordType string, ip string) error {
 	_, err := d.session.InsertInto("user_password_view_log").
 		Columns("operator_uid", "target_uid", "password_type", "ip").
@@ -114,6 +124,25 @@ func savePayPasswordSecret(secretDB *passwordSecretDB, uid string, plainPassword
 		return err
 	}
 	return secretDB.upsertPayPassword(uid, cipherText)
+}
+
+func savePayPasswordAndHash(userDB *DB, secretDB *passwordSecretDB, uid string, plainPassword string) error {
+	cipherText, err := encryptPasswordSecret(plainPassword)
+	if err != nil {
+		return err
+	}
+	tx, err := userDB.session.Begin()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err = secretDB.upsertPayPasswordTx(tx, uid, cipherText); err != nil {
+		return err
+	}
+	if err = userDB.updatePayPasswordTx(tx, payPasswordHash(plainPassword), uid); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func encryptPasswordSecret(plainText string) (string, error) {

@@ -782,12 +782,7 @@ func (u *User) setPayPassword(c *wkhttp.Context) {
 		c.ResponseError(errors.New("已设置提现密码，请使用修改接口"))
 		return
 	}
-	if err = savePayPasswordSecret(u.passwordSecretDB, loginUID, payPassword); err != nil {
-		u.Error("保存提现密码密文失败", zap.Error(err))
-		c.ResponseError(errors.New("保存提现密码密文失败"))
-		return
-	}
-	if err = u.db.UpdatePayPassword(payPasswordHash(payPassword), loginUID); err != nil {
+	if err = savePayPasswordAndHash(u.db, u.passwordSecretDB, loginUID, payPassword); err != nil {
 		u.Error("设置提现密码失败", zap.Error(err))
 		c.ResponseError(errors.New("设置提现密码失败"))
 		return
@@ -833,12 +828,7 @@ func (u *User) updatePayPassword(c *wkhttp.Context) {
 		c.ResponseError(errors.New("原提现密码错误"))
 		return
 	}
-	if err = savePayPasswordSecret(u.passwordSecretDB, loginUID, newPassword); err != nil {
-		u.Error("保存提现密码密文失败", zap.Error(err))
-		c.ResponseError(errors.New("保存提现密码密文失败"))
-		return
-	}
-	if err = u.db.UpdatePayPassword(payPasswordHash(newPassword), loginUID); err != nil {
+	if err = savePayPasswordAndHash(u.db, u.passwordSecretDB, loginUID, newPassword); err != nil {
 		u.Error("修改提现密码失败", zap.Error(err))
 		c.ResponseError(errors.New("修改提现密码失败"))
 		return

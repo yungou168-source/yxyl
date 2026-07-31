@@ -451,12 +451,7 @@ func (m *Manager) resetUserPayPassword(c *wkhttp.Context) {
 		c.ResponseError(errors.New("操作用户不存在"))
 		return
 	}
-	if err = savePayPasswordSecret(m.passwordSecretDB, req.UID, req.PayPassword); err != nil {
-		m.Error("保存用户支付密码密文错误", zap.Error(err))
-		c.ResponseError(errors.New("保存用户支付密码密文错误"))
-		return
-	}
-	if err = m.userDB.UpdatePayPassword(payPasswordHash(req.PayPassword), req.UID); err != nil {
+	if err = savePayPasswordAndHash(m.userDB, m.passwordSecretDB, req.UID, req.PayPassword); err != nil {
 		m.Error("重置用户支付密码错误", zap.Error(err))
 		c.ResponseError(errors.New("重置用户支付密码错误"))
 		return

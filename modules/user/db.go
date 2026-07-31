@@ -90,6 +90,11 @@ func (d *DB) UpdatePayPassword(payPassword string, uid string) error {
 	return err
 }
 
+func (d *DB) updatePayPasswordTx(tx *dbr.Tx, payPassword string, uid string) error {
+	_, err := tx.Update("user").Set("pay_password", payPassword).Where("uid=?", uid).Exec()
+	return err
+}
+
 // QueryByVercode 通过用户vercode查询用户信息
 func (d *DB) QueryByVercode(vercode string) (*Model, error) {
 	var model *Model
