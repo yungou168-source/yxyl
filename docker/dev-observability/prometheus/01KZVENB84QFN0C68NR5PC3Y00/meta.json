@@ -1,0 +1,18 @@
+{
+	"ulid": "01KZVENB84QFN0C68NR5PC3Y00",
+	"minTime": 1786543202628,
+	"maxTime": 1786550400000,
+	"stats": {
+		"numSamples": 528480,
+		"numFloatSamples": 528480,
+		"numSeries": 1101,
+		"numChunks": 4406
+	},
+	"compaction": {
+		"level": 1,
+		"sources": [
+			"01KZVENB84QFN0C68NR5PC3Y00"
+		]
+	},
+	"version": 1
+}
