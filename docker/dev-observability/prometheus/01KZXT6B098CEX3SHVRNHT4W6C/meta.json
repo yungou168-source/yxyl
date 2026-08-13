@@ -1,7 +1,7 @@
 {
-	"ulid": "01KZV7SM047S972MMGNWQ8NHMF",
-	"minTime": 1786536002628,
-	"maxTime": 1786543200000,
+	"ulid": "01KZXT6B098CEX3SHVRNHT4W6C",
+	"minTime": 1786622402628,
+	"maxTime": 1786629600000,
 	"stats": {
 		"numSamples": 528480,
 		"numFloatSamples": 528480,
@@ -11,7 +11,7 @@
 	"compaction": {
 		"level": 1,
 		"sources": [
-			"01KZV7SM047S972MMGNWQ8NHMF"
+			"01KZXT6B098CEX3SHVRNHT4W6C"
 		]
 	},
 	"version": 1
