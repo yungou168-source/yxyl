@@ -1,0 +1,18 @@
+{
+	"ulid": "01M05R876AWHTKPGVC8VFWP9PG",
+	"minTime": 1786888802626,
+	"maxTime": 1786896000000,
+	"stats": {
+		"numSamples": 528480,
+		"numFloatSamples": 528480,
+		"numSeries": 1101,
+		"numChunks": 4405
+	},
+	"compaction": {
+		"level": 1,
+		"sources": [
+			"01M05R876AWHTKPGVC8VFWP9PG"
+		]
+	},
+	"version": 1
+}
