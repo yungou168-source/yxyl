@@ -1,0 +1,18 @@
+{
+	"ulid": "01M2G6XAYAGN40WHZRCS58TP12",
+	"minTime": 1789387202626,
+	"maxTime": 1789394400000,
+	"stats": {
+		"numSamples": 528480,
+		"numFloatSamples": 528480,
+		"numSeries": 1101,
+		"numChunks": 4406
+	},
+	"compaction": {
+		"level": 1,
+		"sources": [
+			"01M2G6XAYAGN40WHZRCS58TP12"
+		]
+	},
+	"version": 1
+}
