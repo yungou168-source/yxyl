@@ -1,0 +1,18 @@
+{
+	"ulid": "01M41J6EG49Z9SC241919JPWR4",
+	"minTime": 1791043202628,
+	"maxTime": 1791050400000,
+	"stats": {
+		"numSamples": 528480,
+		"numFloatSamples": 528480,
+		"numSeries": 1101,
+		"numChunks": 4406
+	},
+	"compaction": {
+		"level": 1,
+		"sources": [
+			"01M41J6EG49Z9SC241919JPWR4"
+		]
+	},
+	"version": 1
+}
