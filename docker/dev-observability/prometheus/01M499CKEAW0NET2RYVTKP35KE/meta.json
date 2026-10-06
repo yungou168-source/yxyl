@@ -1,0 +1,18 @@
+{
+	"ulid": "01M499CKEAW0NET2RYVTKP35KE",
+	"minTime": 1791302402626,
+	"maxTime": 1791309600000,
+	"stats": {
+		"numSamples": 528480,
+		"numFloatSamples": 528480,
+		"numSeries": 1101,
+		"numChunks": 4406
+	},
+	"compaction": {
+		"level": 1,
+		"sources": [
+			"01M499CKEAW0NET2RYVTKP35KE"
+		]
+	},
+	"version": 1
+}
